@@ -1,0 +1,81 @@
+// P1 验证抓图:双画幅导出视图 + 编辑台竖屏安全区
+import puppeteer from "puppeteer";
+import fs from "node:fs";
+
+const BASE = "http://localhost:5177";
+const OUT = "/home/hatch/workspace/overlay-studio-review";
+const demo = JSON.parse(fs.readFileSync("/home/hatch/workspace/tools/overlay-studio-test/overlay-studio/motion-playground/public/demo/demo-overlay.json", "utf8"));
+const doc916 = { ...demo, aspect: "9:16" };
+
+const lic = fs.readFileSync("/home/hatch/workspace/tools/overlay-studio-test/overlay-studio/motion-playground/public/LICENSE.txt", "utf8");
+let h = 5381;
+for (let i = 0; i < lic.length; i++) h = ((h << 5) + h + lic.charCodeAt(i)) | 0;
+const eulaHash = String(h >>> 0);
+
+const browser = await puppeteer.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+
+// 1) 导出视图 · 9:16(t=10.5:计数器+圆环)
+{
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1080, height: 1920 });
+  await page.evaluateOnNewDocument((d) => { window.__EXPORT_DOC = JSON.stringify(d); }, doc916);
+  await page.goto(`${BASE}/?export=1&t=10.5`, { waitUntil: "networkidle0", timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 1200));
+  const dims = await page.evaluate(() => {
+    const el = document.querySelector(".export-stage");
+    return el ? { w: el.clientWidth, h: el.clientHeight } : null;
+  });
+  console.log("export 9:16 stage:", JSON.stringify(dims));
+  // 垫一层深色底再截(透明底在聊天里看不清),截完恢复
+  await page.evaluate(() => {
+    document.body.style.background = "radial-gradient(120% 90% at 50% 30%, #2a3550 0%, #141a2a 55%, #0a0e18 100%)";
+  });
+  await page.screenshot({ path: `${OUT}/p1_export_916.png` });
+  await page.close();
+}
+
+// 2) 导出视图 · 16:9 回归(t=7.5)
+{
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1920, height: 1080 });
+  await page.evaluateOnNewDocument((d) => { window.__EXPORT_DOC = JSON.stringify(d); }, demo);
+  await page.goto(`${BASE}/?export=1&t=7.5`, { waitUntil: "networkidle0", timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 1200));
+  const dims = await page.evaluate(() => {
+    const el = document.querySelector(".export-stage");
+    return el ? { w: el.clientWidth, h: el.clientHeight } : null;
+  });
+  console.log("export 16:9 stage:", JSON.stringify(dims));
+  await page.evaluate(() => {
+    document.body.style.background = "radial-gradient(120% 90% at 50% 30%, #2a3550 0%, #141a2a 55%, #0a0e18 100%)";
+  });
+  await page.screenshot({ path: `${OUT}/p1_export_169.png` });
+  await page.close();
+}
+
+// 3) 编辑台 · 竖屏 + 安全区 guide(用自动恢复种子一份 9:16 编排)
+{
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1600, height: 1000 });
+  await page.evaluateOnNewDocument((hash, doc) => {
+    localStorage.setItem("overlayStudioEulaAccepted", hash);
+    localStorage.setItem("overlayStudioAutosave", JSON.stringify({ overlay: doc, origin: null, savedAt: new Date().toISOString() }));
+  }, eulaHash, doc916);
+  await page.goto(`${BASE}/`, { waitUntil: "networkidle0", timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 2500));
+  const info = await page.evaluate(() => {
+    const stage = document.querySelector(".stage");
+    const safe = document.querySelector(".guide-safe916");
+    return {
+      stageStyle: stage ? { w: stage.style.width, h: stage.style.height } : null,
+      safe916: !!safe,
+      safeRect: safe ? { l: safe.style.left, t: safe.style.top, w: safe.style.width, h: safe.style.height } : null,
+    };
+  });
+  console.log("editor:", JSON.stringify(info));
+  await page.screenshot({ path: `${OUT}/p1_editor_916.png` });
+  await page.close();
+}
+
+await browser.close();
+console.log("done");
