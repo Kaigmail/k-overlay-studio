@@ -20,7 +20,7 @@
   --hud-ink: var(--hud-ink-doc, #ffffff);
   --hud-muted: var(--hud-muted-doc, rgba(255, 255, 255, 0.70));
   --hud-faint: var(--hud-faint-doc, rgba(255, 255, 255, 0.44));
-  --hud-font: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; /* Kai fork · P4 字体定版:思源黑体优先(doc.font 可覆盖) */
+  --hud-font: "Noto Sans SC", "Source Han Sans SC", "思源黑体", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; /* Kai fork · P4 字体定版:思源黑体优先(doc.font 可覆盖) */
   --hud-blue: #5fa0fa;
   --hud-teal: #45c6cf;
   --hud-violet: #8f86ea;
@@ -48,7 +48,7 @@
   --hud-ink: var(--hud-ink-doc, #1a2540);
   --hud-muted: var(--hud-muted-doc, rgba(26, 37, 64, 0.66));
   --hud-faint: var(--hud-faint-doc, rgba(26, 37, 64, 0.42));
-  --hud-font: "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --hud-font: "Noto Sans SC", "Source Han Sans SC", "思源黑体", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --hud-blue: #1e63d8;
   --hud-teal: #0a95a6;
   --hud-violet: #6353d6;

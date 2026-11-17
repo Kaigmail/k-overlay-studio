@@ -1,44 +1,168 @@
-# k-overlay-studio(Kai 的 9:16 竖屏融合版)
+# k-overlay-studio(Kai 的 9:16 竖屏口播动效工作台)
 
-基于 [jeszhou/overlay-studio](https://github.com/jeszhou/overlay-studio)(作者:一页枝鸥)的自用 fork:
-把原版 16:9 口播动效编辑台改造成以 **9:16 竖屏** 为主的工作流。原项目授权为 source-available
-(可免费使用、成片可商用、允许为自己修改;不得转售软件/搭同类对外服务)——**本仓库务必保持 private**。
+给口播视频加动效层的编辑工作台,基于 [jeszhou/overlay-studio](https://github.com/jeszhou/overlay-studio)
+(作者:一页枝鸥)改造的自用 fork,把原版 16:9 改造成以 **9:16 竖屏(抖音/视频号)** 为主的工作流。
 
-## 本地运行
+**它的核心方法**(原作者的设计):动效卡提前做好、调好、验证过,躺在卡库里;AI 只负责读你的
+字幕稿挑卡和对时间,不再现场生成动效。之后所有修改都在可视化编辑台里做——拖拽、滑杆、
+下拉,五秒见效,零 token。最后导出透明动效层,拖进剪映盖在原片上,原片一帧不压。
 
+> 授权:原项目为 source-available——可免费使用、成片可商用、允许为自己修改;
+> 不得转售软件、不得搭同类对外服务。**本仓库务必保持 private,不要公开、不要转发源码。**
+
+---
+
+## 开始前必读(原作者的三条,条条都踩过坑)
+
+1. **项目放在纯英文路径下**:不要有中文、不要有空格。Windows 建议 `D:\k-overlay-studio`,
+   别放桌面和「我的文档」;macOS 建议 `~/k-overlay-studio`。视频工具链对中文路径兼容差,
+   这一条能省掉后面一半的怪问题。
+2. **放项目的盘至少留 20GB**:导出先出 PNG 序列再合成,1 分钟成片中间产物约 4.5GB、
+   3 分钟约 9.6GB。空间不够只会得到一个半截文件,剪映只报「文件损坏」看不出原因。
+   成片出来后,`exports/` 里除 `output/` 外的目录都是中间产物,可以整个删掉回收空间。
+3. **字体要自己准备**(见下方「字体」一节):字体授权不允许随软件分发,所以仓库不带字体文件;
+   不装也能跑,但大标题的排版和粗细会和设计稿不一样。
+
+## 环境与安装
+
+需要两样:**Node.js ≥ 22.12**(装 LTS 版即可)和 **ffmpeg**(导出用;不装也能预览,导不出成片)。
+
+```powershell
+# Windows 装 ffmpeg(PowerShell):
+winget install --id Gyan.FFmpeg -e
+```
 ```bash
-git clone <本仓库> && cd k-overlay-studio
-node extra/restore-assets.mjs   # 先在仓库根目录跑一次:还原默认音效 mp3(见下)
-cd motion-playground
-npm install
-npm run dev                     # 编辑台 http://localhost:5177
+# macOS 装 ffmpeg:
+brew install ffmpeg
 ```
 
-- 环境:Node ≥ 22、ffmpeg(导出用)。
-- 字体:装免费的 **思源黑体(Noto Sans SC)** 后卡面自动走思源;没装回退苹方/雅黑。
-- 导出长片请在本机跑(云电脑逐帧导出算力不足,是已知限制)。
+```bash
+git clone https://github.com/Kaigmail/k-overlay-studio.git
+cd k-overlay-studio
+node extra/restore-assets.mjs     # ① 先还原默认音效(见文末「音效为什么要还原」)
+cd motion-playground
+npm install                       # ② 装依赖(首次会顺带下载导出用的 Chrome,约几分钟)
+npm run dev                       # ③ 启动编辑台
+```
+
+浏览器打开 **http://localhost:5177** 就是编辑台。之后每次用:
+`cd motion-playground && npm run dev`,或者双击 `motion-playground` 里的
+`start-overlay-studio.bat`(Windows)/`启动 Overlay Studio.command`(macOS)。
+
+> npm 下载慢:换国内镜像再装——
+> `npm config set registry https://registry.npmmirror.com`,装完可改回。
+
+## 先玩一遍示例(3 分钟)
+
+编辑台顶栏点 **「🎬 示例」**:一套 28 秒、17 张卡的演示编排会载入时间轴,按空格播放。
+随便点一张卡,在右侧面板改它的颜色、大小、出现时间,就明白这工具怎么回事了,不需要准备任何素材。
+
+## 字体(建议装,影响成片长相)
+
+默认字体栈已定版为思源黑体优先:`Noto Sans SC → Source Han Sans SC → 思源黑体 → 苹方/雅黑`。
+两种装法,任选其一:
+
+- **系统安装**:装 Noto Sans SC(思源黑体)到操作系统,编辑台和导出自动生效。
+- **丢进项目**(更稳,换电脑不丢):从
+  [adobe-fonts/source-han-sans Releases](https://github.com/adobe-fonts/source-han-sans/releases)
+  下载 OTF,放进 `motion-playground/src/assets/fonts/`,文件名按「家族名-字重数字」写,
+  如 `思源黑体-400.otf`、`思源黑体-700.otf`、`思源黑体-900.otf`——会自动注册成一个字体家族
+  (真字重渲染,大标题不糊),并出现在编辑台左栏「全局字体」下拉里;选中后会存进编排 JSON,
+  导出同步生效。
+
+## 做你自己的视频(完整工作流)
+
+```
+口播视频 → 导出 SRT 字幕 → AI 编排 JSON → Studio 导入微调 → 导出透明 MOV → 剪映置顶轨道
+```
+
+1. **拿 SRT**:剪映「识别字幕」后导出,或用 Whisper 转写。
+2. **AI 编排**:把**整个仓库根目录**(不是 `motion-playground` 子目录)交给你的 Agent,
+   说「根据 SRT 生成动效」。仓库内置 `overlay-fx-generator` skill,四个入口自动对应不同工具:
+
+   | Agent | 入口 |
+   |---|---|
+   | Claude Code | `.claude/skills/overlay-fx-generator/` |
+   | Codex 等通用 Agent Skills | `.agents/skills/overlay-fx-generator/` |
+   | CodeBuddy / WorkBuddy 企业版 | `.codebuddy/skills/overlay-fx-generator/` |
+   | WorkBuddy 桌面版 | `.workbuddy/skills/overlay-fx-generator/` |
+
+   每个入口里都有一份 **Kai 版《我的偏好.md》**(9:16 默认、安全区、色义、数据可信等定版规则),
+   AI 编排时自动遵循;想改规则就改这四个文件(内容保持一致),然后在 `motion-playground`
+   里跑 `npm run sync:cards` 同步校验。
+3. **导入微调**:把编排 JSON 拖进编辑台,逐卡改位置/大小/颜色/时间;左下角「体检」浮窗会
+   提示占位文案、时间越界、快闪等问题,不认同就点忽略——你的决定最大。
+4. **导出**:点「⬇ 导出透明 MOV」,成品在 `motion-playground/exports/output/`
+   (透明 ProRes MOV + WebM 各一份,音效已烘焙进去)。
+5. **合成**:把 MOV 拖进剪映,放在原片上方的轨道,零对位,完成。
+
+## 9:16 竖屏工作流(Kai 定版,与原版的区别)
+
+- **切画布**:编辑台左栏「画布」切换 16:9 / 9:16,选择存进编排 JSON 的 `aspect` 字段;
+  旧的横屏编排不写这个字段就是 16:9,行为和原版完全一致。9:16 导出自动 30fps(横屏 29.97)。
+- **安全区**:抖音竖屏关键内容必须落在 x 70–990、y 275–1470(1080×1920),编辑台竖屏模式
+  自动画出红框 guide,卡片落位已经按这个范围改造好,不用你操心。
+- **三带落位**:上带(y 275–700)放主卡,中带是人脸区默认不放卡,下带(y 1050–1470)放副卡;
+  编排里 `position: left` 的卡去上带、`right` 去下带;居中金句类卡挂在脸下方。
+  居中的普通卡会触发「盖脸」体检警告,可以单卡关掉。
+- **色义 A 案(定版)**:颜色不表涨跌——内容横跨 A 股与美股,红绿含义相反,必然误导一半观众。
+  **涨跌只用文字和箭头表达。** 四色含义固定:蓝=数据/中性、红=否定/风险、橙=转变、绿=达成/正向。
+- **默认开关**:章节条(chapter-bar)默认开;字幕条(caption-track)默认关——字幕在剪映里
+  另加,防止双字幕。
+- **数据可信(硬约束)**:卡面上的数字、涨跌幅、排名必须来自口播稿或可核查来源,禁止编造;
+  引语必须逐字来自稿件。这一条已写进《我的偏好.md》,AI 编排时会遵守。
+
+## 目录速览
+
+```
+k-overlay-studio/
+├─ motion-playground/     应用本体(编辑台 + 导出)
+│  ├─ src/                源码;assets/fonts/ 放自定义字体
+│  ├─ public/demo/        示例编排与字幕;public/sfx-default/ 默认音效(还原后)
+│  ├─ scripts/            导出脚本等
+│  ├─ exports/output/     导出的成片(透明 MOV/WebM)
+│  ├─ 使用指南.md          原作者的详细使用指南
+│  └─ package.json
+├─ .claude/ .agents/ .codebuddy/ .workbuddy/   skill 四入口(含 Kai 版《我的偏好.md》)
+├─ extra/                 音效 base64 包与还原脚本
+├─ 安装指南.md / 操作指南.md   原作者文档(图文版,配图未入库)
+├─ 修订计划-9x16竖屏融合.md    P1–P4 改造的完整计划与落地记录
+└─ README-KAI.md          本文件
+```
+
+## 常见问题
+
+- **编辑台打不开/端口被占**:5177 被别的程序占了,先关掉那个程序再 `npm run dev`。
+- **导出报「磁盘空间不够」**:脚本会预检空间;腾出地方,或先删 `exports/` 里的旧中间目录。
+- **导出失败或没反应**:先确认 `ffmpeg -version` 在终端里能跑(不在 PATH 是最常见原因),
+  Windows 装完 ffmpeg 要重开终端。
+- **字体没生效**:确认字体文件在 `src/assets/fonts/` 且改完重启了 `npm run dev`;
+  或系统装的字体名对不对(思源黑体的英文名 Noto Sans SC / Source Han Sans SC 都在默认栈里)。
+- **卡片没声音**:多半是没跑 `node extra/restore-assets.mjs`,或跑完没重启编辑台。
+- **想换自己的音效**:把 mp3 放 `public/sfx/`,与默认音效同名即替换。
+
+## 改了什么(P1–P4)
+
+- **P1 双画布**:`doc.aspect` 贯通编辑台/导出视图/导出脚本;安全区红框 guide;9:16 导出 30fps。
+- **P2 三带落位**:新增 `stageGeom()` 统一几何入口(横版数值与原版逐一相同、零回归);
+  章节条收进安全区、字幕抬高、versus 改上下对撞;lint 新增居中卡「盖脸」警告。
+- **P3 其余卡 + focus-card 重做**:20 张卡几何全量适配竖屏;focus-card 竖版人物框 920×760
+  居中上半屏、要点区下半屏安全区全宽。
+- **P4 色义/字体/偏好**:色义 A 案落码(恢复被原版别名掉的绿色通道);字体定版思源优先;
+  Kai 版《我的偏好.md》写入 skill 四入口。
+
+这是 fork,不跟上游同步(上游更新无法直接合并,换取竖屏改造的完整性)。
+`scripts/export-frames-nosandbox.mjs` 是云电脑 root 环境用的导出副本,本机用原版
+`export-frames.mjs` 即可,不用管它。
 
 ## 音效为什么要还原
 
-GitHub 快照推送只接受文本文件,15 个默认音效 mp3 以 base64 存在 `extra/sfx-pack.json`,
-clone 后跑一次 `node extra/restore-assets.mjs` 还原到 `motion-playground/public/sfx-default/`。
-文档配图(docs/*.png、操作指南图/)同理未入库,不影响运行。
+GitHub 的文件推送只接受文本,15 个默认音效 mp3 以 base64 形式存在 `extra/sfx-pack.json`,
+clone 后跑一次 `node extra/restore-assets.mjs` 还原到 `motion-playground/public/sfx-default/`
+(已验证与原文件逐字节一致)。文档配图(docs/*.png、操作指南图/)同理未入库,不影响运行。
 
-## 改了什么(P1–P4,详见《修订计划-9x16竖屏融合.md》)
+## 验证记录
 
-- **P1 双画布**:编排 JSON 加 `aspect` 字段(缺省 16:9,零回归),编辑台可切换画布,
-  9:16 时导出自动 30fps;编辑台带抖音安全区红框(x70–990 / y275–1470)。
-- **P2 三带落位**:新增 `stageGeom()` 统一几何入口;竖屏左锚→上带(y300)、右锚→下带
-  (底边 1350,避开字幕 1370–1460),章节条收进安全区,versus 改上下对撞;
-  lint 新增居中卡「盖脸」警告。
-- **P3 其余卡 + focus-card 重做**:20 张卡几何全改读 stageGeom;居中金句族挂脸下带
-  (y1090 起、底边封顶 1470);focus-card 竖版人物框 920×760 居中上半屏、要点区下半屏。
-- **P4 色义/字体/偏好**:色义定版 A 案——蓝=数据、红=否定/风险、橙=转变、绿=达成/正向,
-  **涨跌不用颜色、只用文字/箭头**;字体定版思源优先;`我的偏好.md`(Kai 版)已写进
-  skill 四个入口(`.claude/.agents/.codebuddy/.workbuddy`),AI 编排时自动遵循。
-
-## 注意
-
-- 这是 fork,不跟上游同步(上游更新无法直接合并,换取竖屏改造的完整性)。
-- `scripts/export-frames-nosandbox.mjs` 是云电脑 root 环境的导出副本,本机用原版
-  `scripts/export-frames.mjs` 即可。
+2026-11-17 已按仓库文件清单做过一次全新 clone 模拟(不带任何本地缓存):
+还原音效哈希一致 → `npm ci` 装依赖成功 → `npm run build` 与 `npm run check:cards` 通过 →
+编辑台启动正常 → 一份 9:16 测试编排导出成功(12 帧,ProRes 1080×1920,音效烘焙 2 处)。
