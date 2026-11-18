@@ -22,4 +22,6 @@ if not exist "node_modules" (
 )
 
 echo 🚀 启动本地服务器: http://localhost:5177/
+REM 4 秒后自动用默认浏览器打开(等服务器先起来)
+start "" /min cmd /c "timeout /t 4 /nobreak >nul && start http://localhost:5177/"
 call npm run dev
