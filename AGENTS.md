@@ -69,7 +69,7 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
    竖屏卡落在安全区内、横屏与改前一致。只看代码不算验证。
 3. 动了导出链:用 job JSON 跑一小段(12 帧即可)`scripts/export-frames.mjs`,
    确认 MOV 为对应画幅(9:16 → ProRes 1080×1920、30fps)。
-   本机非 root 用原版脚本;root/容器环境才用 `export-frames-nosandbox.mjs`。
+   本机非 root 用原版脚本;root/容器环境才用 `scripts/export-frames-nosandbox.mjs`。
 4. CI(GitHub Actions,`.github/workflows/ci.yml`)会在 push 后自动跑 build + check:cards,
    红了先看 CI 再继续。注意:该 workflow 文件须由仓库主人本人添加——GitHub 应用没有
    workflows 权限,Agent 无法代推 workflow 文件(会被 403 拒绝)。
