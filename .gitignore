@@ -49,6 +49,9 @@ motion-playground/public/logos/*.png
 motion-playground/public/sfx/*
 !motion-playground/public/sfx/README.md
 
+# 默认音效由 extra/restore-assets.mjs 从仓库里的音效包还原。
+motion-playground/public/sfx-default/*.mp3
+
 # Agent Skill 的个人偏好(只留本机)
 .claude/skills/overlay-fx-generator/我的偏好.md
 .agents/skills/overlay-fx-generator/经验规则.md

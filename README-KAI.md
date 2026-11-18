@@ -25,7 +25,7 @@
 
 ## 环境与安装
 
-需要两样:**Node.js ≥ 22.12**(装 LTS 版即可)和 **ffmpeg**(导出用;不装也能预览,导不出成片)。
+需要 **Git** 和 **Node.js 22 LTS（至少 22.12）**。视频导出还需要 **FFmpeg**，安装后在新终端运行 `ffmpeg -version` 和 `ffprobe -version` 确认两个命令都能用。
 
 ```powershell
 # Windows 装 ffmpeg(PowerShell):
@@ -36,12 +36,16 @@ winget install --id Gyan.FFmpeg -e
 brew install ffmpeg
 ```
 
+首次换机时，用有访问权限的 GitHub 账号登录 Git，再克隆私有仓库。Windows 可以用 GitHub CLI 完成登录和凭据配置，依次运行 `gh auth login`、`gh auth setup-git`。正式交接版本使用 `main`。
+
 ```bash
 git clone https://github.com/Kaigmail/k-overlay-studio.git
 cd k-overlay-studio
+git switch main
 node extra/restore-assets.mjs     # ① 先还原默认音效(见文末「音效为什么要还原」)
 cd motion-playground
-npm install                       # ② 装依赖(首次会顺带下载导出用的 Chrome,约几分钟)
+npm ci                            # ② 按锁文件安装(首次会下载导出用的 Chrome)
+npx puppeteer browsers install chrome  # 确保已安装锁定版本的导出浏览器
 npm run dev                       # ③ 启动编辑台
 ```
 
@@ -51,6 +55,15 @@ npm run dev                       # ③ 启动编辑台
 
 > npm 下载慢:换国内镜像再装——
 > `npm config set registry https://registry.npmmirror.com`,装完可改回。
+
+### 换机交接与验收
+
+1. 在旧电脑用编辑台导出在制编排 JSON。浏览器自动保存的数据留在旧电脑。把编排引用的源视频、卡片素材、自定义字体和音效一起带到新电脑。
+2. 在新电脑恢复字体和音效，导入编排 JSON，重新选择源视频。使用过上传卡片素材时，可以把旧电脑的 `motion-playground/public/_media/` 复制到相同位置，保留编排引用的文件名。仍有缺失时，在对应卡片重新选择本地素材。
+3. 打开内置横屏示例，再拖入 `motion-playground/public/demo/demo-916-overlay.json`。播放确认落位、字体与音效，然后导出一小段透明 MOV，在剪映里叠到视频上，确认画幅、透明通道与声音。
+4. 继续二次开发时，在 `motion-playground/` 运行 `npm run build` 和 `npm run check:cards`。要用 Spec Kit，再在仓库根目录用 Specify CLI 1.2.2 运行 `specify integration status`，确认 Codex 和 Claude Code 两套集成都完整。
+
+日常换电脑时，先在当前电脑提交并推送开发分支，再到另一台切换同一分支后执行 `git pull --ff-only`。依赖锁文件变更后重新运行 `npm ci`。
 
 ## 先玩一遍示例(3 分钟)
 
@@ -102,11 +115,8 @@ npm run dev                       # ③ 启动编辑台
 
 - **切画布**:编辑台左栏「画布」切换 16:9 / 9:16,选择存进编排 JSON 的 `aspect` 字段;
   旧的横屏编排不写这个字段就是 16:9,行为和原版完全一致。9:16 导出自动 30fps(横屏 29.97)。
-- **安全区**:抖音竖屏关键内容必须落在 x 70–990、y 275–1470(1080×1920),编辑台竖屏模式
-  自动画出红框 guide,卡片落位已经按这个范围改造好,不用你操心。
-- **三带落位**:上带(y 275–700)放主卡,中带是人脸区默认不放卡,下带(y 1050–1470)放副卡;
-  编排里 `position: left` 的卡去上带、`right` 去下带;居中金句类卡挂在脸下方。
-  居中的普通卡会触发「盖脸」体检警告,可以单卡关掉。
+- **安全区**：按《画板 1》取 1080×1920 透明区域，上边 y=268，下边 y=1483，左边 x=59。右边在 y=769 处从 x=1017 收到 x=887，给平台按钮让位。编辑台的遮罩显示这个缺口；白模和遮罩仅用于预览。
+- **落位**：章节条占 y=284–338；上带 y=352–690 放主卡，中间留人脸，下带 y=1010–1350 放副卡，字幕用 y=1370–1460。右锚和居中卡进下带。内容太大时会等比缩小，原编排的尺寸和微调参数仍保留。
 - **色义 A 案(定版)**:颜色不表涨跌——内容横跨 A 股与美股,红绿含义相反,必然误导一半观众。
   **涨跌只用文字和箭头表达。** 四色含义固定:蓝=数据/中性、红=否定/风险、橙=转变、绿=达成/正向。
 - **默认开关**:章节条(chapter-bar)默认开;字幕条(caption-track)默认关——字幕在剪映里
@@ -159,9 +169,7 @@ k-overlay-studio/
 
 ## 音效为什么要还原
 
-GitHub 的文件推送只接受文本,15 个默认音效 mp3 以 base64 形式存在 `extra/sfx-pack.json`,
-clone 后跑一次 `node extra/restore-assets.mjs` 还原到 `motion-playground/public/sfx-default/`
-(已验证与原文件逐字节一致)。文档配图(docs/*.png、操作指南图/)同理未入库,不影响运行。
+15 个默认 MP3 以 base64 形式保存在 `extra/sfx-pack.json`。克隆后运行 `node extra/restore-assets.mjs`，恢复到 `motion-playground/public/sfx-default/`。生成的 MP3 由 Git 忽略，音效来源与授权说明随仓库保存。
 
 ## 验证记录
 
