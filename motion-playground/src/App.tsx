@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
+import { Preparation } from "./components/Preparation";
+import { productionRequest, type ProductionContext } from "./overlay/production";
 import { Sidebar } from "./components/Sidebar";
 import { Canvas } from "./components/Canvas";
 import { ParamsPanel } from "./components/ParamsPanel";
@@ -29,6 +31,7 @@ const LINT_CFG = mergeLintConfig(
 );
 import "./effects/hud/hud.css";
 import "./App.css";
+import "./Production.css";
 
 /** 新卡默认多长:整段演示类的卡要 15 秒才够看完一轮,其余 5 秒。
     右栏那颗「加到 x:xx,时长 n 秒」按钮和真正的插入逻辑共用这一个数,
@@ -38,6 +41,16 @@ function addSecFor(kind: string) {
 }
 
 export default function App() {
+  const [screen, setScreen] = useState<"prepare" | "edit">("prepare");
+  const [example, setExample] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [preparationKey, setPreparationKey] = useState(0);
+  const [production, setProduction] = useState<ProductionContext | null>(null);
+  const [applied, setApplied] = useState<string | null>(null);
+  const [trialAspect, setTrialAspect] = useState<Aspect | null>(null);
+  const [delivery, setDelivery] = useState<{ path: string; error?: string; retry?: string; camNote?: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [committedDraft, setCommittedDraft] = useState<OverlayDoc | null>(null);
   // 明牌双模式:编辑台(视频+时间轴,像剪映)/ 效果库(挑卡调样式)
   const [tab, setTab] = useState<StudioTab>("edit");
   const [selectedId, setSelectedId] = useState(EFFECTS[0].id);
@@ -50,6 +63,7 @@ export default function App() {
   const [showPerson, setShowPerson] = useState(true);
   // 导入的本地视频(object URL):编辑台=停在首帧等播放;效果库=静音循环当背景
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const uploadedVideo = useRef<File | null>(null);
   // 视频落盘期间锁住导入按钮。以前这里没有任何状态:传一条几百 MB 的口播要几十秒,
   // 界面全程毫无反应(画面里的视频还先被清掉了),换谁都会再点一次 —— 而同一个素材
   // 传第二遍正好是把后台搞死的那个操作。别的三个上传入口早就有这个锁,只有它漏了。
@@ -84,9 +98,9 @@ export default function App() {
   // 所有载入路径(导入/示例/自动恢复/切换画布)都只改 overlay,这一个 effect 统一兜住。
   const [, setStageTick] = useState(0);
   useEffect(() => {
-    setStage(aspectOfDoc(overlay));
+    setStage(trialAspect ?? (overlay ? aspectOfDoc(overlay) : "9:16"));
     setStageTick((t) => t + 1);
-  }, [overlay?.aspect]);
+  }, [overlay?.aspect, !!overlay, trialAspect]);
   const [curT, setCurT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [selCardId, setSelCardId] = useState<string | null>(null);
@@ -102,12 +116,11 @@ export default function App() {
   // ---- 字幕稿(SRT):点句跳转 / 标记覆盖情况 ----
   const [srt, setSrt] = useState<SrtLine[] | null>(null);
 
-  // ---- 自动保存:编排随手存进浏览器,下次打开自动恢复 ----
+  // 浏览器草稿由准备页显式恢复。
   const AUTOSAVE_KEY = "overlayStudioAutosave";
   // 「学一下」是这套工具里唯一一个用户发现不了的能力 —— 不主动说,它就等于不存在。
   // 每次导出都会落一份 review-log(初选 vs 终选),但用户不说那三个字就没人去读。
   // 第 1 次和第 3 次导出各提醒一次:第 1 次让他知道有这回事,第 3 次他已经攒够改动了。
-  const WELCOME_KEY = "overlayStudioWelcomed";
   const LEARN_TIP_KEY = "overlayStudioLearnTipCount";
   const maybeShowLearnTip = () => {
     let n = 1;
@@ -184,32 +197,6 @@ export default function App() {
     }
   }, [form, palette]);
 
-  // 首次挂载:恢复上次的编排 + 字幕稿 + 视频
-  // 首次打开引导:什么都没有的新用户,先把 60 秒示例端到面前。
-  // 空画布 + 一排陌生按钮是最劝退的第一屏;示例一载入,时间轴/画布/参数面板一眼就懂。
-  // 只在「没有任何存档」时提一次(WELCOME_KEY 记一次性标记,和「学一下」提示同一套做法)。
-  const loadDemoRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    // 标记要等真正弹过再写:StrictMode 下 effect 会挂载两次,先写标记的话,
-    // 第一次写完、第二次看到标记退出,而第一次的定时器又被 cleanup 清掉 —— 谁都弹不出来
-    const t = setTimeout(() => {
-      try {
-        if (localStorage.getItem(AUTOSAVE_KEY) || localStorage.getItem(WELCOME_KEY)) return;
-        localStorage.setItem(WELCOME_KEY, "1");
-      } catch {
-        return; // 隐私模式:不打扰
-      }
-      if (
-        window.confirm(
-          "👋 第一次来?\n\n先载入一套 60 秒的示例编排吧 —— 按空格播放,点画布上的卡片改参数,\n时间轴、拖拽、导出都能直接上手试。\n\n(顶栏「🎬 示例」随时能再载入;取消则从空白开始)",
-        )
-      )
-        loadDemoRef.current();
-    }, 600);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // 心跳:每 10 秒探一次后台(切到别的标签页时不探,省得白费请求)。
   // 回到这个标签页立刻补探一次 —— 「昨天的页面被浏览器恢复了、服务其实没起」
   // 正是最常见的那一幕,这时候第一时间告诉他,别等他点了导入才失败。
@@ -238,34 +225,32 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
+  const [canRestore, setCanRestore] = useState(() => {
     try {
-      const raw = localStorage.getItem(AUTOSAVE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      if (saved.overlay?.cards?.length) {
-        // 也走一遍 parseOverlay:导入 JSON 会做的补默认值和「认不出的卡跳过」,
-        // 刷新恢复也得做同一套,不然旧草稿会绕过这些处理。
-        const { doc: migrated, dropped } = parseOverlay(saved.overlay);
-        if (dropped?.length)
-          console.warn("恢复上次编排时跳过了认不出的卡:", dropped.map((d) => `${d.kind}×${d.n}`).join(", "));
-        setOverlay(migrated ?? saved.overlay);
-        originRef.current = saved.origin ?? null;
-        if (Array.isArray(saved.srt) && saved.srt.length) setSrt(saved.srt);
-        setSelCardId(saved.overlay.cards[0]?.id ?? null);
-      }
-      // 视频:落盘过的走 /_media/ 真实路径,刷新后直接恢复,不用重新导入。
-      // 先探一下还在不在(用户可能清过 public/_media),不在就当没存过,别留个坏的 <video>。
+      const item = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
+      return !!item?.overlay?.cards?.length || typeof item?.videoUrl === "string";
+    } catch { return false; }
+  });
+
+  const restoreDraft = () => {
+    if (overlay?.cards.length && !confirm("恢复草稿会替换当前编排，继续吗？")) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
+      if (!saved) throw new Error("没有可恢复的草稿。");
+      const result = saved.overlay ? parseOverlay(saved.overlay) : null;
+      if (result?.error) throw new Error(result.error);
+      resetSource();
+      openDocument(result?.doc ?? { version: 1, aspect: "9:16", cards: [] }, result?.dropped);
+      originRef.current = saved.origin ?? null;
+      setSrt(Array.isArray(saved.srt) && saved.srt.length ? saved.srt : null);
       if (typeof saved.videoUrl === "string" && saved.videoUrl.startsWith("/_media/")) {
-        fetch(saved.videoUrl, { method: "HEAD" })
-          .then((r) => r.ok && setVideoUrl(saved.videoUrl))
-          .catch(() => {});
+        const url = saved.videoUrl;
+        fetch(url, { method: "HEAD" }).then((r) => r.ok && setVideoUrl(url)).catch(() => {});
       }
-    } catch {
-      /* 坏数据直接忽略,不打扰 */
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      setProduction(null);
+      setApplied(null);
+    } catch (error) { alert(String(error)); }
+  };
 
   // 落盘过的预览视频自动当全局「口播视频」:运镜卡导出时要烤的,和预览里那条
   // 本来就是同一条。放在 effect 里而不是导入回调里,是因为「先导视频后导编排」
@@ -282,42 +267,45 @@ export default function App() {
     setOverlay((o) => (o && !o.cam ? { ...o, cam: videoUrl } : o));
   }, [overlay, videoUrl]);
 
-  // 任何改动后 800ms 自动落盘;删空卡片则清掉存档
+  // 独立示例不占用用户的浏览器草稿。
+  const saveBrowserDraft = () => {
+    if (example || !overlay?.cards.length) return;
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
+        overlay,
+        origin: originRef.current,
+        srt,
+        videoUrl: videoUrl?.startsWith("/_media/") ? videoUrl : undefined,
+        savedAt: new Date().toISOString(),
+      }));
+      setCanRestore(true);
+    } catch {
+      /* 存储异常不打扰编辑 */
+    }
+  };
+
   useEffect(() => {
-    const id = setTimeout(() => {
-      try {
-        if (!overlay) return;
-        if (overlay.cards.length === 0) {
-          localStorage.removeItem(AUTOSAVE_KEY);
-          return;
-        }
-        localStorage.setItem(
-          AUTOSAVE_KEY,
-          JSON.stringify({
-            overlay,
-            origin: originRef.current,
-            srt,
-            // 只存落盘过的真实路径;blob 地址刷新即失效,存了也是坏的
-            videoUrl: videoUrl?.startsWith("/_media/") ? videoUrl : undefined,
-            savedAt: new Date().toISOString(),
-          }),
-        );
-      } catch {
-        /* 存储异常不打扰编辑 */
-      }
-    }, 800);
+    const id = setTimeout(saveBrowserDraft, 800);
     return () => clearTimeout(id);
     // videoUrl 也要在依赖里:少了它,「清除视频」之后不会重新落盘,存档里留着旧地址,
     // 刷新一次视频又回来了 —— 用户看到的就是「清了个寂寞」。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay, srt, videoUrl]);
+  }, [overlay, srt, videoUrl, example]);
 
   // ---- 撤销/重做(⌘Z / ⇧⌘Z):存 overlay + 字幕稿 快照 ----
   // 字幕稿也要进快照:「清空」会把它一起清掉,而弹窗承诺了能 ⌘Z 撤销 ——
   // 只记 overlay 的话,撤销回来卡片在、字幕稿没了,自动存档还会顺手把最后一份也覆盖掉。
-  type Snap = { overlay: OverlayDoc | null; srt: SrtLine[] | null };
-  const snapRef = useRef<Snap>({ overlay: null, srt: null });
-  snapRef.current = { overlay, srt };
+  type Snap = {
+    overlay: OverlayDoc | null;
+    srt: SrtLine[] | null;
+    production: ProductionContext | null;
+    applied: string | null;
+    origin: OverlayDoc | null;
+    example: boolean;
+  };
+  const snap = { overlay, srt, production, applied, origin: originRef.current, example };
+  const snapRef = useRef<Snap>(snap);
+  snapRef.current = snap;
   const undoRef = useRef<Snap[]>([]);
   const redoRef = useRef<Snap[]>([]);
   const lastEditRef = useRef(0);
@@ -337,8 +325,14 @@ export default function App() {
   };
 
   const applySnap = (s: Snap) => {
+    if (s.production?.directory.root !== snapRef.current.production?.directory.root) resetSource();
     setOverlay(s.overlay);
     setSrt(s.srt);
+    setProduction(s.production);
+    setApplied(s.applied);
+    setExample(s.example);
+    setTrialAspect(null);
+    originRef.current = s.origin;
   };
   const undo = () => {
     if (!undoRef.current.length) return;
@@ -473,6 +467,7 @@ export default function App() {
   // 空格 = 编辑台播放/暂停,效果库重放动画;← → = 快退/快进 0.5s,按住 Shift = 3s
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (screen === "prepare") return;
       const el = e.target as HTMLElement;
       const tag = el.tagName;
       const typing =
@@ -516,9 +511,14 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [screen]);
 
-  const handleImportJson = async (file: File | null) => {
+  const handleImportJson = async (
+    file: File | null,
+    context?: ProductionContext | null,
+    sourceVideo?: File | null,
+    lines?: SrtLine[] | null,
+  ) => {
     if (!file) return;
     const text = await file.text();
     const { doc, error, dropped } = parseOverlay(text);
@@ -529,7 +529,27 @@ export default function App() {
     // 和「载入示例」一样先问一句。这个入口以前不问:拖错一个 JSON 进窗口,当前编排立刻被换掉,
     // 800ms 后自动存档也跟着被盖 —— ⌘Z 能救,刷新一次就救不回了。
     if (overlay?.cards.length && !confirm("导入这份编排会替换当前编排(可撤销),继续吗?")) return;
+    if (context !== undefined) {
+      if (production?.directory.root !== context?.directory.root) resetSource();
+      setProduction(context);
+      setApplied(null);
+      setSrt(lines ?? null);
+    }
+    openDocument(doc, dropped);
+    if (sourceVideo) void handleVideo(sourceVideo, false);
+  };
+
+  const enterEditor = () => {
+    setStarted(true);
+    setScreen("edit");
+  };
+
+  const openDocument = (doc: OverlayDoc, dropped?: { kind: string; n: number }[]) => {
     pushHistory(true);
+    setExample(false);
+    setTrialAspect(null);
+    setCommittedDraft(doc);
+    enterEditor();
     camClearedRef.current = false; // 新编排:口播视频该挂还得挂
     setOverlay(doc);
     originRef.current = structuredClone(doc); // AI 初选快照,学习闭环用
@@ -603,18 +623,14 @@ export default function App() {
       // 留这行 warn 当信号,别让示例悄悄少几张卡还没人发现。
       if (dropped?.length)
         console.warn("[示例] 跳过了认不出的卡:", dropped.map((d) => `${d.kind}×${d.n}`).join(", "));
+      saveBrowserDraft();
+      resetSource();
+      setProduction(null);
+      setApplied(null);
+      openDocument(doc);
+      setExample(true);
       const lines = parseSrt(srtText);
-      pushHistory(true);
-      camClearedRef.current = false;
       setSrt(lines.length ? lines : null);
-      setOverlay(doc);
-      originRef.current = structuredClone(doc);
-      setSelCardId(doc.cards[0]?.id ?? null);
-      setTab("edit");
-      seek(0);
-      setPlaying(false);
-      setLintIssues(lintOverlay(doc, LINT_CFG, { duration: durRef.current || undefined }));
-      setLintCollapsed(false);
     } catch (e) {
       alert(`❌ 示例载入失败:${e}`);
     }
@@ -660,16 +676,28 @@ export default function App() {
     setTab("edit");
   };
 
-  const handleExportJson = () => {
-    if (!overlay) return;
-    const blob = new Blob([JSON.stringify(overlay, null, 2)], {
-      type: "application/json",
-    });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "overlay.json";
-    a.click();
-    URL.revokeObjectURL(a.href);
+  const handleExportJson = async () => {
+    if (!overlay || saving) return false;
+    if (production) {
+      setSaving(true);
+      try {
+        const result = await productionRequest<{ path: string }>("save-json", {
+          root: production.directory.root, subtitle: production.subtitle?.relative, doc: overlay,
+        });
+        setDelivery({ path: result.path });
+      } catch (error) {
+        setDelivery({ path: "", error: String(error) });
+        return false;
+      } finally { setSaving(false); }
+    } else {
+      const blob = new Blob([JSON.stringify(overlay, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "overlay.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+    setCommittedDraft(overlay);
     // 学习闭环:AI 初选 + 用户终选 一起落盘(失败不打扰导出)
     fetch("/api/review-log", {
       method: "POST",
@@ -680,7 +708,8 @@ export default function App() {
         final: overlay,
       }),
     }).catch(() => {});
-    maybeShowLearnTip();
+    if (!production) maybeShowLearnTip();
+    return true;
   };
 
   const handleClearOverlay = () => {
@@ -690,15 +719,18 @@ export default function App() {
     if (!confirm("清空这条编排?\n\n卡片和字幕稿都会清掉(导入的视频不受影响)。\n可以用 ⌘Z 撤销。"))
       return;
     pushHistory(true);
-    localStorage.removeItem(AUTOSAVE_KEY);
-    setOverlay(null);
+    if (!example) {
+      try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* 浏览器可能禁用存储 */ }
+      setCanRestore(false);
+    }
+    setOverlay((doc) => doc ? { ...doc, cards: [] } : null);
+    setTrialAspect(null);
     setSrt(null);
     setPlaying(false);
     setSelCardId(null);
     seek(0);
   };
 
-  loadDemoRef.current = handleLoadDemo;
 
   // 当前时间点应显示的卡片(编辑台)
   // 提前 0.05s 挂载:进场动画要等 2 帧才触发,提前量让"可见的出现"正卡在 start 上
@@ -765,9 +797,15 @@ export default function App() {
   // 画布尺寸由上面的 effect 统一跟随;可 ⌘Z 撤销。注意:切换只换画布,卡片落位
   // 仍是横屏逻辑——竖屏三带落位是 P2 的事,别指望切完卡片自动排好。
   const handleAspect = (aspect: Aspect) => {
-    if (!overlay) return;
+    setPlaying(false);
+    setTrialAspect(aspect === (overlay ? aspectOfDoc(overlay) : "9:16") ? null : aspect);
+  };
+
+  const confirmAspect = () => {
+    if (!trialAspect) return;
     pushHistory(true);
-    setOverlay({ ...overlay, aspect: aspect === "16:9" ? undefined : aspect });
+    setOverlay((doc) => ({ ...(doc ?? { version: 1, cards: [] }), aspect: trialAspect }));
+    setTrialAspect(null);
   };
 
   // 全局底色:一键统一所有卡片的亮/暗(覆盖每张卡的单独设置,可 ⌘Z 撤销)
@@ -885,7 +923,7 @@ export default function App() {
     setOverlay((o) =>
       o
         ? { ...o, cards: [...o.cards, card].sort((a, b) => a.start - b.start) }
-        : { version: 1 as const, theme: paramsById[selectedId]?.theme, cards: [card] },
+        : { version: 1 as const, aspect: "9:16" as const, theme: paramsById[selectedId]?.theme, cards: [card] },
     );
     setSelCardId(card.id);
     // 以前这里 setTab("edit") 把人甩回编辑台:点一下整个界面就变了,是最容易
@@ -894,14 +932,14 @@ export default function App() {
   };
 
   const handleExport = async () => {
-    if (exporting) return;
+    if (exporting || trialAspect) return;
     if (!overlay || overlay.cards.length === 0) {
       alert("时间轴上还没有卡片:先 📥 导入 JSON,或去 ✨ 效果库 ➕ 加入卡片。");
       return;
     }
     setExporting(true);
     // 完成时发系统通知(切去别的应用也能收到);先申请权限
-    if ("Notification" in window && Notification.permission === "default")
+    if (!production && "Notification" in window && Notification.permission === "default")
       Notification.requestPermission().catch(() => {});
     // 每秒轮询导出进度,驱动右下角进度浮窗
     const poll = window.setInterval(async () => {
@@ -923,7 +961,8 @@ export default function App() {
         final: overlay,
       }),
     }).catch(() => {});
-    maybeShowLearnTip();
+    if (!production) maybeShowLearnTip();
+    setDelivery(null);
     try {
       // 导出帧率:横屏相机素材是 NTSC 29.97fps(30000/1001),动效层按 30 导会
       // 越走越快 —— 166s 累计漂移约 5 帧,片尾能看出动效和口型对不上。
@@ -939,6 +978,7 @@ export default function App() {
         speed: animSpeed,
         fps: EXPORT_FPS,
         duration: Math.max(...overlay.cards.map((c) => c.end)) + 0.5,
+        delivery: production ? { root: production.directory.root, subtitle: production.subtitle?.relative } : undefined,
       };
       const res = await fetch("/api/export", {
         method: "POST",
@@ -957,6 +997,10 @@ export default function App() {
       }
       const data = await res.json();
       if (data.ok) {
+        if (production && data.mov) {
+          setDelivery({ path: data.delivered ?? data.mov, error: data.deliveryError, retry: data.retry, camNote: data.camNote });
+          return;
+        }
         if ("Notification" in window && Notification.permission === "granted")
           new Notification("✅ 动效层导出完成", {
             body: data.mov ? `MOV 已就绪:${String(data.mov).split("/").pop()}` : "PNG 序列已就绪",
@@ -994,8 +1038,21 @@ export default function App() {
     }
   };
 
-  const handleVideo = async (file: File | null) => {
+  const retryDelivery = async () => {
+    if (!delivery?.retry || saving) return;
+    setSaving(true);
+    try {
+      const result = await productionRequest<{ path: string }>("retry-mov", { retry: delivery.retry });
+      setDelivery({ path: result.path, camNote: delivery.camNote });
+    } catch (error) {
+      setDelivery({ ...delivery, error: String(error) });
+    } finally { setSaving(false); }
+  };
+
+  const handleVideo = async (file: File | null, replacePrevious = true) => {
     if (videoBusy) return;
+    if (file && file === uploadedVideo.current) return;
+    uploadedVideo.current = null;
     camClearedRef.current = false; // 换了视频,之前那次「清除」不作数
     // 记住换之前的主视频:下面落盘成功后,如果全局「口播视频」(overlay.cam)就是它,要跟着换。
     // 以前不换 —— 自动挂载只在 cam 为空时生效,换视频后 cam 还指着上一条:预览里运镜卡
@@ -1025,8 +1082,9 @@ export default function App() {
       // 以前 `r.ok ? … : null` 直接把它扔了,页面一声不吭退回 blob,用户以为导入成功了
       const d = await r.json().catch(() => null);
       if (d?.ok && d.url) {
+        uploadedVideo.current = file;
         setVideoUrl(d.url);
-        setOverlay((o) => (o && o.cam && o.cam === prevUrl ? { ...o, cam: d.url } : o));
+        if (replacePrevious) setOverlay((o) => (o && o.cam && o.cam === prevUrl ? { ...o, cam: d.url } : o));
         return;
       }
       alert(
@@ -1065,6 +1123,62 @@ export default function App() {
     setPlayToken((t) => t + 1);
   };
 
+  const resetSource = () => {
+    uploadedVideo.current = null;
+    if (videoUrl?.startsWith("blob:")) URL.revokeObjectURL(videoUrl);
+    setVideoUrl(null);
+    setVideoDur(0);
+    setSrt(null);
+    setDelivery(null);
+  };
+
+  const startManual = (context: ProductionContext | null, aspect: Aspect, video: File | null, lines: SrtLine[] | null) => {
+    if (overlay?.cards.length && !confirm("开始手动编排会替换当前编排，继续吗？")) return;
+    resetSource();
+    setProduction(context);
+    setApplied(null);
+    openDocument({ version: 1, aspect, cards: [] });
+    setSrt(lines);
+    if (video) void handleVideo(video);
+  };
+
+  const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null) => {
+    if (overlay?.cards.length && !confirm("用这份候选替换当前编排？当前手调内容会被替换。")) return false;
+    if (production?.directory.root !== context?.directory.root) resetSource();
+    setProduction(context);
+    openDocument(doc);
+    setSrt(lines);
+    setApplied(identity);
+    if (video) void handleVideo(video);
+    return true;
+  };
+
+  const startOver = async () => {
+    if (overlay?.cards.length && overlay !== committedDraft) {
+      if (confirm("本次有未导出的手调稿。先导出编排 JSON？")) {
+        if (!await handleExportJson()) return;
+        if (production) return; // 保留导出路径提示，再点一次即可重新开始。
+      } else if (!confirm("确认放弃尚未导出的手调稿并重新开始？")) return;
+    }
+    resetSource();
+    setOverlay(null);
+    setSelCardId(null);
+    setPlaying(false);
+    setTrialAspect(null);
+    setProduction(null);
+    setApplied(null);
+    setStarted(false);
+    setExample(false);
+    setLintIssues([]);
+    setCommittedDraft(null);
+    undoRef.current = [];
+    redoRef.current = [];
+    originRef.current = null;
+    seek(0);
+    setPreparationKey((key) => key + 1);
+    setScreen("prepare");
+  };
+
   // 参数面板:编辑台改选中的卡,效果库改当前效果
   const inEdit = tab === "edit";
   const panelEffect =
@@ -1075,8 +1189,14 @@ export default function App() {
   const panelOnChange = inEdit && selCard ? handleCardParamChange : handleParamChange;
 
   return (
+    <>
+    <div hidden={screen !== "prepare"}>
+      <Preparation key={preparationKey} hasEditor={started} canRestore={canRestore} applied={applied}
+        onResume={enterEditor} onManual={startManual} onApply={applyCandidate} onImport={handleImportJson}
+        onDemo={handleLoadDemo} onRestore={restoreDraft} />
+    </div>
     <div
-      className="app"
+      className="app production-editor" hidden={screen !== "edit"}
       /* 拖文件进窗口即导入:视频 → 垫底预览,JSON → 时间轴 */
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -1104,6 +1224,16 @@ export default function App() {
         </div>
       )}
       <TopBar
+        productionName={production?.directory.name}
+        aspect={trialAspect ?? (overlay ? aspectOfDoc(overlay) : "9:16")}
+        trial={!!trialAspect}
+        onAspect={handleAspect}
+        onConfirmAspect={confirmAspect}
+        onCancelAspect={() => setTrialAspect(null)}
+        onPreparation={() => { setPlaying(false); setScreen("prepare"); }}
+        onStartOver={startOver}
+        onExportJson={handleExportJson}
+        saving={saving}
         tab={tab}
         onTab={setTab}
         curT={curT}
@@ -1179,6 +1309,7 @@ export default function App() {
       <div className="app-body">
       <Sidebar
         tab={tab}
+        onTab={setTab}
         effects={EFFECTS}
         selectedId={selectedId}
         onSelect={handleSelect}
@@ -1193,7 +1324,6 @@ export default function App() {
         overlay={overlay}
         selCardId={selCardId}
         onGlobalTheme={handleGlobalTheme}
-        onAspect={handleAspect}
         cam={overlay?.cam ?? ""}
         onSetCam={(src) => {
           camClearedRef.current = !src; // 清空 = 用户主动清过,自动挂载别再填回来
@@ -1241,17 +1371,6 @@ export default function App() {
           onNudge={handleNudge}
           onPickCard={setSelCardId}
         />
-        {/* 时间线两个模式都常驻:效果库里它标记 ➕ 的插入位置 */}
-        <TimelineBar
-          duration={duration}
-          t={curT}
-          cards={overlay?.cards ?? []}
-          selectedId={selCardId}
-          shown={activeCards.length}
-          onSeek={seek}
-          onSelect={setSelCardId}
-          onTimes={handleCardTimes}
-        />
       </main>
 
       <ParamsPanel
@@ -1272,6 +1391,31 @@ export default function App() {
       />
       </div>
 
+        <TimelineBar
+          duration={duration}
+          t={curT}
+          cards={overlay?.cards ?? []}
+          selectedId={selCardId}
+          shown={activeCards.length}
+          onSeek={seek}
+          onSelect={(id) => {
+            setTab("edit");
+            setPlaying(false);
+            setSelCardId(id);
+            const card = overlay?.cards.find((item) => item.id === id);
+            if (card && (curT < card.start || curT >= card.end)) seek(card.start + Math.min(0.01, (card.end - card.start) / 2));
+          }}
+          onTimes={handleCardTimes}
+        />
+
+      {delivery && <div className="production-delivery" role={delivery.error ? "alert" : "status"}>
+        <strong>{delivery.error ? (delivery.retry ? "MOV 已生成，交付失败" : "写入失败") : "已保存"}</strong>
+        {delivery.error && <p>{delivery.error}</p>}
+        {delivery.path && <p>{delivery.path}</p>}
+        {delivery.camNote && <p>运镜片段合成说明：{delivery.camNote}</p>}
+        {delivery.retry && <button onClick={retryDelivery} disabled={saving}>重试交付 MOV</button>}
+        <button onClick={() => setDelivery(null)}>关闭</button>
+      </div>}
       {/* 导出进度浮窗(右下角):渲染帧数 + 预计剩余 + 合成阶段 */}
       {exporting && <ExportProgress prog={exportProg} />}
 
@@ -1287,6 +1431,7 @@ export default function App() {
         />
       )}
     </div>
+    </>
   );
 }
 

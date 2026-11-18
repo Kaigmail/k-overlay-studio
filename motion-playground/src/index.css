@@ -35,6 +35,18 @@
   text-rendering: optimizeLegibility;
 }
 
+/* 选择其他外壳配色时仍使用原来的配色表。画布和卡片自身的色义独立。 */
+:root:not([data-palette]) .production-editor {
+  --bg-app: #15181b;
+  --bg-panel: #1c2024;
+  --bg-canvas: #121518;
+  --bg-elev: #252b30;
+  --hairline: #333940;
+  --hairline-strong: #485159;
+  --accent: #a7dfc5;
+  --on-accent: #14251e;
+}
+
 /* ---- 配色:一份令牌取值表 = 一个配色,挂在 <html data-palette> 上 ----
    配色只管颜色,不管形状 —— 形状是另一根轴(<html data-form>,规则在 App.css)。
    两根轴可以任意组合,比如 iOS 骨架 + 象牙陶土配色。

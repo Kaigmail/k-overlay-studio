@@ -1,10 +1,12 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { deliverMov, deliveryTarget, localRequest, productionApi } from './scripts/production-api.ts'
 
 /** 上传落盘:写草稿 → 誊正。两件事必须守住 ——
  *
@@ -145,12 +147,11 @@ function overlayExport(): Plugin {
         const raw = String(req.headers['x-filename'] ?? 'video')
         // 文件名只留安全字符,防止 ../ 之类写到目录外
         const safe = decodeURIComponent(raw).replace(/[^\w.\-\u4e00-\u9fff]/g, '_').slice(-80)
+        // 新版素材使用独立地址，避免同名上传改掉已导出编排里的素材引用。
+        const name = `${randomUUID()}-${safe}`
         const dir = path.join(server.config.root, 'public', '_media')
         fs.mkdirSync(dir, { recursive: true })
-        // 以前这儿有一条「同名 + 大小一样就当同一个文件,直接复用旧的」的近路。
-        // 它把「换了一版、恰好差不多大」的素材挡在门外:界面报成功,用的还是旧文件。
-        // 省下的那点时间不值这个误判,老老实实每次都写。
-        saveUpload(req, res, path.join(dir, safe), `/_media/${encodeURIComponent(safe)}`)
+        saveUpload(req, res, path.join(dir, name), `/_media/${encodeURIComponent(name)}`)
       })
 
       server.middlewares.use('/api/export-status', (_req, res) => {
@@ -169,11 +170,21 @@ function overlayExport(): Plugin {
           return
         }
         let body = ''
+        req.setEncoding('utf8')
         req.on('data', (c) => (body += c))
-        req.on('end', () => {
+        req.on('end', async () => {
+          if (busy) {
+            res.statusCode = 429
+            res.setHeader('Content-Type', 'application/json')
+            res.end(JSON.stringify({ ok: false, error: '已有导出任务在进行中' }))
+            return
+          }
           busy = true
           try {
             const job = JSON.parse(body || '{}')
+            if (job.delivery && !localRequest(req)) throw new Error('本期交付仅限本机工作台')
+            const target = job.delivery ? await deliveryTarget(job.delivery) : null
+            delete job.delivery
             job.base = `http://localhost:${server.config.server.port ?? 5177}`
             const jobFile = path.join(os.tmpdir(), `overlay-export-${Date.now()}.json`)
             fs.writeFileSync(jobFile, JSON.stringify(job))
@@ -227,19 +238,23 @@ function overlayExport(): Plugin {
               kick()
               err += d
             })
-            child.on('close', (code) => {
+            child.once('error', (error) => { err += String(error) })
+            child.on('close', async (code) => {
               clearTimeout(idle)
-              busy = false
-              prog = { ...prog, running: false, stage: 'done', ok: code === 0 }
-              fs.rmSync(jobFile, { force: true })
               res.setHeader('Content-Type', 'application/json')
-              if (code === 0) {
-                // 取脚本最后一行 JSON 作为结果
+              try {
+                if (code !== 0) throw new Error(err.slice(-800) || '渲染进程退出')
                 const lines = out.trim().split('\n')
-                res.end(lines[lines.length - 1])
-              } else {
+                const result = JSON.parse(lines[lines.length - 1])
+                if (result.ok && target && result.mov) Object.assign(result, await deliverMov(result.mov, target))
+                res.end(JSON.stringify(result))
+              } catch (error) {
                 res.statusCode = 500
-                res.end(JSON.stringify({ ok: false, error: err.slice(-800) }))
+                res.end(JSON.stringify({ ok: false, error: String(error) }))
+              } finally {
+                busy = false
+                prog = { ...prog, running: false, stage: 'done', ok: code === 0 }
+                fs.promises.rm(jobFile, { force: true }).catch(console.error)
               }
             })
           } catch (e) {
@@ -318,7 +333,7 @@ function reviewLog(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), sfxFallback(), overlayExport(), demoUpload(), reviewLog()],
+  plugins: [react(), sfxFallback(), productionApi(), overlayExport(), demoUpload(), reviewLog()],
   server: {
     port: 5177, // Overlay Studio 固定端口,避免和其他项目的 5173/5174 混淆
     // 端口被占时**报错退出**,不许自己顺延到 5178。

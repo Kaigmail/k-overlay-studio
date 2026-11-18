@@ -58,6 +58,16 @@ export const LEGACY_SKIN_MAP: Record<string, { form: string; palette: string }> 
 };
 
 interface TopBarProps {
+  productionName?: string;
+  aspect: "9:16" | "16:9";
+  trial: boolean;
+  onAspect: (aspect: "9:16" | "16:9") => void;
+  onConfirmAspect: () => void;
+  onCancelAspect: () => void;
+  onPreparation: () => void;
+  onStartOver: () => void;
+  onExportJson: () => void;
+  saving: boolean;
   tab: StudioTab;
   onTab: (t: StudioTab) => void;
   /* 编辑台 */
@@ -188,6 +198,16 @@ function fmt(t: number) {
  * 读数全部等宽字;信号橙只给「正在发生的事」:密度、选中卡、主按钮。
  */
 export function TopBar({
+  productionName,
+  aspect,
+  trial,
+  onAspect,
+  onConfirmAspect,
+  onCancelAspect,
+  onPreparation,
+  onStartOver,
+  onExportJson,
+  saving,
   tab,
   onTab,
   curT,
@@ -236,6 +256,28 @@ export function TopBar({
   const videoRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
   return (
+    <>
+    <header className="production-editbar">
+      <div className="production-editname">
+        <button onClick={onPreparation} disabled={exporting || saving || videoBusy}>准备页</button>
+        <h1 title={productionName}>{productionName || "编辑台"}</h1>
+      </div>
+      <div className="production-editactions">
+        <button onClick={onStartOver} disabled={exporting || saving || videoBusy}>重新开始</button>
+        <select aria-label="画幅" value={aspect} disabled={exporting}
+          onChange={(event) => onAspect(event.target.value as "9:16" | "16:9")}>
+          <option value="9:16">竖屏 9:16</option><option value="16:9">横屏 16:9</option>
+        </select>
+        {trial && <>
+          <button className="production-primary" onClick={onConfirmAspect}>确认画幅</button>
+          <button onClick={onCancelAspect}>取消试切</button>
+        </>}
+        <button onClick={onExportJson} disabled={!hasDoc || saving}>导出编排 JSON</button>
+        <button className="production-primary" onClick={onExport} disabled={exporting || trial || videoBusy || !total}>
+          {exporting ? "导出中…" : "导出透明 MOV"}
+        </button>
+      </div>
+    </header>
     <div className="topbar">
       <div className="tb-brand">
         OVERLAY<em>/</em>STUDIO
@@ -512,11 +554,6 @@ export function TopBar({
         >
           {videoBusy ? "⏳ 上传中…" : hasVideo ? "换视频" : "导入视频"}
         </button>
-        {tab === "edit" && (
-          <button className="tb-btn tb-btn--primary" onClick={onExport} disabled={exporting}>
-            {exporting ? "导出中…" : "⬇ 导出透明 MOV"}
-          </button>
-        )}
       </div>
 
       <input
@@ -542,5 +579,6 @@ export function TopBar({
         }}
       />
     </div>
+    </>
   );
 }

@@ -38,7 +38,7 @@ interface SidebarProps {
   /** 全局底色:一键统一所有卡片亮/暗 */
   onGlobalTheme: (theme: "dark" | "light") => void;
   /** 画布比例(Kai fork · P1 双画布):写进编排文件,导出跟随 */
-  onAspect: (aspect: "16:9" | "9:16") => void;
+  onTab: (tab: StudioTab) => void;
   /** 全局口播视频(H264):运镜卡导出共用,传一次即可 */
   cam: string;
   onSetCam: (src: string) => void;
@@ -79,7 +79,7 @@ export function Sidebar({
   overlay,
   selCardId,
   onGlobalTheme,
-  onAspect,
+  onTab,
   cam,
   onSetCam,
   srt,
@@ -202,6 +202,10 @@ export function Sidebar({
   }, [tab, view, selectedId, selCardId]);
   return (
     <aside className="panel panel-left">
+      <div className="production-shelf-tabs" aria-label="工作区左栏">
+        <button aria-pressed={tab === "edit"} onClick={() => onTab("edit")}>素材与编排</button>
+        <button aria-pressed={tab === "library"} onClick={() => onTab("library")}>卡库</button>
+      </div>
       {tab === "edit" ? (
         /* 编辑台:卡片列表 / 字幕稿 双视图 */
         <>
@@ -461,30 +465,6 @@ export function Sidebar({
           <button className="play-btn" onClick={onReplay}>
             <span className="play-tri" /> 重放动画
           </button>
-        )}
-
-        {/* 画布比例(Kai fork · P1):切换只换画布尺寸并写进编排,导出跟随;
-            卡片落位仍是横屏逻辑,竖屏三带落位在 P2 改,别在这里暗示已排好 */}
-        {tab === "edit" && overlay && (
-          <div className="ctrl scale-row">
-            <div className="ctrl-head">
-              <span>画布(整期编排)</span>
-            </div>
-            <div className="seg">
-              <button
-                className={`seg-btn ${overlay.aspect !== "9:16" ? "is-on" : ""}`}
-                onClick={() => onAspect("16:9")}
-              >
-                🖥 横屏 16:9
-              </button>
-              <button
-                className={`seg-btn ${overlay.aspect === "9:16" ? "is-on" : ""}`}
-                onClick={() => onAspect("9:16")}
-              >
-                📱 竖屏 9:16
-              </button>
-            </div>
-          </div>
         )}
 
         {/* 全局底色:一键统一所有卡的亮/暗(单卡可在右栏再单独覆盖) */}

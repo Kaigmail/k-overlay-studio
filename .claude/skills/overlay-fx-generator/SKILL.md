@@ -12,6 +12,14 @@ description: 特效生成——当用户提供 SRT 字幕文件(或带时间戳�
 
 把 SRT 字幕自动编排成动效卡片时间轴,输出 **overlay JSON**,用户在 Overlay Studio(仓库里的 `motion-playground`,双击「启动 Overlay Studio.command」或 `npm run dev`)里点「📥 导入 JSON」即可预览微调。
 
+## 工作台单文件交接
+
+收到准备页复制的指令时，以该指令提供的本期目录、所选 SRT、画幅和唯一交付路径为准。读取指令提供的规则和偏好，先分段，再按可信字幕或可核查素材选择现有卡。写稿前重新计算 SRT 原始字节的 SHA-256；与指令不一致时请用户重新扫描和复制。
+
+本模式只写 `Projects/overlay-studio/agent/overlay.json`，按需创建父目录。顶层保留 `version: 1`、显式 `aspect` 和 `cards`，增加 `handoff`，其中 `srt` 为字幕相对路径，`srtSha256` 为核对后的摘要，`missing` 为简短待补文字数组，无待补项填 `[]`。分段和素材梳理在内部完成，待补项写入 `missing`。本模式跳过下方生成 STATUS、分段表、独立素材清单和独立交稿文件的步骤。完成后提示用户回工作台读取编排。
+
+独立提供 SRT 或时间戳文字稿时，沿用以下独立工作流。
+
 ## 开工与收工(每次会话的固定动作)
 
 - **开工先读 STATUS.md**:在这期视频的素材目录里找 `STATUS.md`(和 SRT/JSON 同目录)。有就先读,按里面的「当前阶段」和「待办」接着干,不要求用户重新交代;没有就从同目录 `STATUS.template.md`(本 skill 目录下)复制一份创建,填上已知信息。

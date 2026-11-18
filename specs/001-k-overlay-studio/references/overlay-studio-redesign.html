@@ -1,0 +1,350 @@
+<div id="overlay-redesign" lang="zh-CN">
+  <header class="os-bar">
+    <button class="os-brand" data-to="home" aria-label="返回项目首页"><i data-lucide="layers-3" aria-hidden="true"></i> Overlay Studio</button>
+    <nav aria-label="工作区">
+      <button data-to="home">项目</button><button data-to="prep">项目准备</button><button data-to="edit" aria-current="page">编辑台</button>
+    </nav>
+    <span class="os-save" aria-live="polite">已保存到本地</span>
+  </header>
+
+  <section class="os-home os-page" data-page="home" hidden>
+    <div class="os-heading"><div><p class="os-note">Overlay Studio</p><h1>本地项目</h1></div><button class="os-main" data-new>新建项目</button></div>
+    <h2>最近项目</h2>
+    <button class="os-recent" data-to="edit"><span class="os-cover"><i data-lucide="film" aria-hidden="true"></i></span><span><strong>封面怎么做，观众才会点开？</strong><small>9:16 · 已编排 · 00:38</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+    <button class="os-recent" data-to="edit"><span class="os-cover"><i data-lucide="play-square" aria-hidden="true"></i></span><span><strong>打开竖屏示例</strong><small>体验卡片、预览与时间轴</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+  </section>
+
+  <section class="os-page os-prep" data-page="prep" hidden>
+    <div class="os-heading"><div><p class="os-note">项目准备</p><h1>准备这一期视频</h1></div><button data-to="edit">进入编辑台</button></div>
+    <div class="os-prepgrid">
+      <div class="os-panel os-form">
+        <h2>项目与素材</h2>
+        <label>项目名称<input data-name value="封面怎么做，观众才会点开？"></label>
+        <label>画幅<select data-shape><option value="9:16">竖屏 9:16</option><option value="16:9">横屏 16:9</option></select></label>
+        <div class="os-field"><div><strong>口播字幕</strong><small data-srtname>口播.srt · 14 条 · 00:38</small></div><button data-srt>使用示例 SRT</button></div>
+        <div class="os-field"><div><strong>源视频</strong><small data-video-name>可稍后添加</small></div><button data-video>使用示例素材</button></div>
+        <label>本期要求 <small>可选</small><textarea data-request rows="2">开场突出问题，结尾保留一张总结卡。</textarea></label>
+      </div>
+      <div class="os-panel os-agent">
+        <h2>交给 Agent 编排</h2>
+        <ol>
+          <li><strong>复制给 Agent</strong><p>将指令粘贴到旁边打开的 Codex 或 Claude Code。</p><button class="os-main" data-copy>复制给 Agent</button><textarea data-prompt rows="4" readonly aria-label="Agent 指令" hidden></textarea></li>
+          <li><strong>读取编排结果</strong><p>Agent 完成后，从当前项目读取草稿。</p><button data-read>载入示例结果</button></li>
+        </ol>
+        <div class="os-result" data-result hidden><strong>编排草稿已读取</strong><p>3 张动效卡 · 1 项待补素材</p><button class="os-main" data-to="edit" data-apply>应用到时间轴</button></div>
+        <p class="os-notice" data-notice role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="os-page os-editor" data-page="edit">
+    <div class="os-editbar">
+      <h1 data-title>封面怎么做，观众才会点开？</h1>
+      <div class="os-actions"><label class="os-shapelabel"><span class="os-sr">画幅</span><select data-shape><option value="9:16">竖屏 9:16</option><option value="16:9">横屏 16:9</option></select></label><button class="os-main" data-export><i data-lucide="upload" aria-hidden="true"></i> 导出</button></div>
+    </div>
+    <div class="os-work">
+      <aside class="os-shelf" aria-label="素材与卡库">
+        <div class="os-tabs"><button data-shelf="media" aria-pressed="true">素材</button><button data-shelf="cards" aria-pressed="false">动效卡</button></div>
+        <div class="os-shelfcontents" data-shelf-page="media">
+          <button class="os-add" data-to="prep"><i data-lucide="plus" aria-hidden="true"></i> 准备素材</button>
+          <div class="os-asset"><span class="os-file"><i data-lucide="captions" aria-hidden="true"></i></span><span><strong>口播.srt</strong><small>14 条字幕 · 00:38</small></span></div>
+          <div class="os-asset"><span class="os-file"><i data-lucide="file-json" aria-hidden="true"></i></span><span><strong>编排草稿</strong><small data-draft>3 张动效卡</small></span></div>
+          <div class="os-missing"><i data-lucide="image" aria-hidden="true"></i><div><strong>待补 1 项</strong><small>00:12 · 封面对照图</small></div></div>
+        </div>
+        <div class="os-shelfcontents" data-shelf-page="cards" hidden>
+          <button class="os-kit" data-clip="0">章节标题</button><button class="os-kit" data-clip="1">对比卡</button><button class="os-kit" data-clip="2">金句收尾</button>
+        </div>
+      </aside>
+
+      <div class="os-monitor" aria-label="画布预览">
+        <div class="os-monitorbar"><span>画布预览</span><button data-guide aria-pressed="true">安全区</button></div>
+        <div class="os-view"><div class="os-frame" data-frame>
+          <div class="os-guide" data-guideline></div>
+          <div class="os-scene">
+            <span class="os-preview-label" data-previewlabel>章节标题</span>
+            <strong data-preview-title>封面怎么做，<br>观众才会点开？</strong>
+            <span class="os-preview-rule"></span>
+          </div>
+          <span class="os-caption" data-caption>先让人一眼看懂你要讲什么。</span>
+        </div></div>
+        <div class="os-transport"><span data-clock>00:04 / 00:38</span><button data-play aria-label="播放预览"><span data-play-label>播放</span></button><span data-dim>1080 × 1920</span></div>
+      </div>
+
+      <aside class="os-inspector" aria-label="选中卡片参数">
+        <div class="os-tabs"><span>卡片参数</span></div>
+        <div class="os-ins-body">
+          <h2 data-ins-name>章节标题</h2>
+          <p class="os-note" data-ins-time>00:00 – 00:07</p>
+          <label>卡面文案<textarea rows="2" data-cardtext>封面怎么做，观众才会点开？</textarea></label>
+          <label>缩放 <output data-size-label>100%</output><input aria-label="卡片缩放" type="range" min="70" max="115" value="100" data-size></label>
+          <div class="os-property"><span>落位</span><strong data-ins-band>上带</strong></div>
+        </div>
+      </aside>
+    </div>
+    <section class="os-timeline" aria-label="时间轴">
+      <div class="os-timelinehead"><h2>时间轴</h2><span>00:38</span></div>
+      <div class="os-trackgrid">
+        <div class="os-tracknames"><span>轨道</span><span>动效</span><span>字幕</span></div>
+        <div class="os-lanes">
+          <div class="os-ruler" aria-hidden="true"><span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span></div>
+          <div class="os-clips">
+            <button class="os-clip os-c1" data-clip="0" aria-pressed="true">章节标题</button><button class="os-clip os-c2" data-clip="1" aria-pressed="false">封面对比</button><button class="os-clip os-c3" data-clip="2" aria-pressed="false">金句收尾</button>
+          </div>
+          <div class="os-subtrack"><span>口播字幕 · 14 条</span></div>
+          <div class="os-playhead" data-head></div>
+          <input class="os-scrub" type="range" min="0" max="38" value="4" data-scrub aria-label="时间轴播放位置">
+        </div>
+      </div>
+    </section>
+    <div class="os-export" data-export-panel hidden>
+      <div><strong>透明 MOV</strong><small data-export-meta>1080 × 1920 · 30 fps · ProRes 4444</small></div>
+      <span>原型预览</span><button data-close-export>关闭</button>
+    </div>
+  </section>
+</div>
+
+<style>
+#overlay-redesign{--base:#15181b;--surface:#1c2024;--inset:#121518;--line:#333940;--fg:#edf1f0;--muted:#a4afb5;--mint:#a7dfc5;--mint-ink:#14251e;--selection:#2d433b;color:var(--fg);background:var(--base);font:14px/1.45 "Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;color-scheme:dark;border:1px solid var(--line);border-radius:12px;overflow:hidden;isolation:isolate}
+#overlay-redesign *{box-sizing:border-box}
+#overlay-redesign [hidden]{display:none!important}
+#overlay-redesign h1,#overlay-redesign h2,#overlay-redesign p{margin:0}
+#overlay-redesign h1{font-size:24px;font-weight:600;line-height:1.25}
+#overlay-redesign h2{font-size:14px;font-weight:600}
+#overlay-redesign small{font-size:11px;color:var(--muted);display:block}
+#overlay-redesign button,#overlay-redesign select,#overlay-redesign input,#overlay-redesign textarea{font:inherit}
+#overlay-redesign button,#overlay-redesign select{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:6px;min-height:32px}
+#overlay-redesign button{padding:5px 10px;display:inline-flex;align-items:center;gap:7px;justify-content:center;text-align:left}
+#overlay-redesign button:hover{background:#31383d}
+#overlay-redesign button:disabled{opacity:.48}
+#overlay-redesign button:focus-visible,#overlay-redesign select:focus-visible,#overlay-redesign textarea:focus-visible,#overlay-redesign input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+#overlay-redesign button.os-main{background:var(--mint);border-color:var(--mint);color:var(--mint-ink);font-weight:600}
+#overlay-redesign button.os-main:hover{background:#c2efd8}
+#overlay-redesign svg{width:15px;height:15px;flex:none}
+#overlay-redesign select{padding:3px 6px;max-width:100%}
+#overlay-redesign .os-bar{min-height:54px;display:flex;align-items:center;gap:16px;justify-content:space-between;padding:8px 13px;border-bottom:1px solid var(--line);background:var(--surface)}
+#overlay-redesign .os-bar nav{display:flex;gap:4px}
+#overlay-redesign .os-bar button,#overlay-redesign .os-tabs button{background:transparent;border-color:transparent}
+#overlay-redesign .os-brand{font-weight:600;white-space:nowrap}
+#overlay-redesign .os-brand svg{color:var(--mint)}
+#overlay-redesign .os-bar [aria-current=page],#overlay-redesign .os-tabs [aria-pressed=true]{background:var(--selection);color:var(--mint)}
+#overlay-redesign .os-save,#overlay-redesign .os-note{color:var(--muted);font-size:12px}
+#overlay-redesign .os-home,#overlay-redesign .os-prep{padding:26px 21px 42px;min-height:560px}
+#overlay-redesign .os-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+#overlay-redesign .os-heading .os-note{margin-bottom:5px}
+#overlay-redesign .os-home h2{margin:0 0 10px}
+#overlay-redesign .os-recent{display:grid;grid-template-columns:45px 1fr 16px;gap:12px;width:min(100%,620px);margin-bottom:8px;padding:10px}
+#overlay-redesign .os-recent strong{display:block}
+#overlay-redesign .os-cover,#overlay-redesign .os-file{display:grid;place-items:center;background:var(--selection);color:var(--mint);border-radius:5px;aspect-ratio:1}
+#overlay-redesign .os-prepgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#overlay-redesign .os-panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:15px}
+#overlay-redesign .os-form,#overlay-redesign .os-agent{display:grid;gap:10px;align-content:start}
+#overlay-redesign label{display:grid;gap:5px;color:var(--fg);font-size:12px}
+#overlay-redesign label small{display:inline}
+#overlay-redesign input:not([type=range]),#overlay-redesign textarea{background:var(--inset);border:1px solid var(--line);border-radius:5px;color:var(--fg);padding:6px 8px;width:100%;min-width:0;resize:vertical}
+#overlay-redesign .os-field{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:9px}
+#overlay-redesign .os-agent ol{margin:0;padding-left:19px;display:grid;gap:16px}
+#overlay-redesign .os-agent li p,#overlay-redesign .os-result p{margin:3px 0 7px;color:var(--muted);font-size:12px}
+#overlay-redesign .os-agent textarea{margin-top:8px}
+#overlay-redesign .os-result{padding:11px;border-top:1px solid var(--line)}
+#overlay-redesign .os-notice{font-size:12px;color:var(--mint)}
+#overlay-redesign .os-editbar{height:auto;min-height:54px;display:flex;justify-content:space-between;align-items:center;gap:9px;padding:9px 14px;border-bottom:1px solid var(--line)}
+#overlay-redesign .os-editbar h1{font-size:16px}
+#overlay-redesign .os-actions{display:flex;align-items:center;gap:7px;flex:none}
+#overlay-redesign .os-work{display:grid;grid-template-columns:minmax(140px,20%) minmax(0,1fr) minmax(162px,22%);min-height:359px}
+#overlay-redesign .os-shelf,#overlay-redesign .os-inspector{background:var(--surface);min-width:0}
+#overlay-redesign .os-shelf{border-right:1px solid var(--line)}
+#overlay-redesign .os-inspector{border-left:1px solid var(--line)}
+#overlay-redesign .os-tabs{height:43px;display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);padding:6px 9px;font-weight:600}
+#overlay-redesign .os-shelfcontents,#overlay-redesign .os-ins-body{padding:10px;display:grid;gap:10px;align-content:start}
+#overlay-redesign .os-add{width:100%}
+#overlay-redesign .os-asset,#overlay-redesign .os-missing{display:flex;align-items:center;gap:8px;min-width:0}
+#overlay-redesign .os-file{width:30px;flex:none}
+#overlay-redesign .os-asset strong,#overlay-redesign .os-missing strong{font-size:12px}
+#overlay-redesign .os-missing{padding:9px 3px;border-top:1px solid var(--line);color:#f2c48d}
+#overlay-redesign .os-ins-body output{color:var(--muted)}
+#overlay-redesign input[type=range]{accent-color:var(--mint);width:100%;margin:0}
+#overlay-redesign .os-property{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px;font-size:12px}
+#overlay-redesign .os-monitor{min-width:0;display:grid;grid-template-rows:auto 1fr auto;background:var(--inset)}
+#overlay-redesign .os-monitorbar,#overlay-redesign .os-transport{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 11px;color:var(--muted);font-size:11px}
+#overlay-redesign .os-monitorbar button,#overlay-redesign .os-transport button{font-size:11px;min-height:28px}
+#overlay-redesign .os-monitorbar button[aria-pressed=true]{color:var(--mint)}
+#overlay-redesign .os-view{min-height:270px;display:grid;place-items:center;padding:6px 10px;container-type:inline-size}
+#overlay-redesign .os-frame{height:266px;max-width:100%;aspect-ratio:9/16;position:relative;overflow:hidden;background-color:#23312d;background-image:linear-gradient(145deg,#2c4135 5%,#1c2b27 58%,#16211f 100%);border:1px solid #50615a;border-radius:4px;display:grid;align-items:center;padding:14px;container-type:inline-size}
+#overlay-redesign .os-frame.os-landscape{width:min(100%,430px);height:auto;aspect-ratio:16/9;padding:22px}
+#overlay-redesign .os-guide{position:absolute;inset:10% 8% 14%;border:1px dashed #a7dfc588;pointer-events:none}
+#overlay-redesign .os-scene{z-index:1;transform:scale(var(--card-scale,1));transform-origin:left center}
+#overlay-redesign .os-preview-label{display:inline-block;color:#b8e9d2;font-size:11px;letter-spacing:.05em;margin-bottom:7px}
+#overlay-redesign .os-scene strong{display:block;color:#f6f5e9;font-size:clamp(14px,14cqw,26px);line-height:1.23;overflow-wrap:anywhere;font-weight:700}
+#overlay-redesign .os-landscape .os-scene strong{font-size:clamp(17px,8cqw,28px)}
+#overlay-redesign .os-preview-rule{display:block;background:#a7dfc5;height:2px;width:28px;margin-top:10px}
+#overlay-redesign .os-caption{position:absolute;bottom:16%;left:10%;right:10%;text-align:center;font-size:11px;color:#eff3ec;text-wrap:balance}
+#overlay-redesign .os-transport{border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#overlay-redesign .os-timeline{background:var(--surface);border-top:1px solid var(--line);padding:8px 12px 12px}
+#overlay-redesign .os-timelinehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+#overlay-redesign .os-timelinehead span{color:var(--muted);font-size:11px}
+#overlay-redesign .os-trackgrid{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px}
+#overlay-redesign .os-tracknames,#overlay-redesign .os-lanes{display:grid;grid-template-rows:23px 38px 29px;gap:4px;position:relative;min-width:0}
+#overlay-redesign .os-tracknames span{display:flex;align-items:center;color:var(--muted);font-size:11px}
+#overlay-redesign .os-ruler{display:flex;justify-content:space-between;padding:0 15% 0 0;align-items:center;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#overlay-redesign .os-clips,#overlay-redesign .os-subtrack{position:relative;background:var(--inset);border-radius:4px}
+#overlay-redesign .os-clip{position:absolute;top:3px;bottom:3px;min-height:0;min-width:0;white-space:nowrap;overflow:hidden;justify-content:flex-start;border-color:transparent;background:#32404a;font-size:11px;padding:3px 5px}
+#overlay-redesign .os-clip[aria-pressed=true]{background:#435e52;border-color:var(--mint)}
+#overlay-redesign .os-c1{left:0;width:19%}#overlay-redesign .os-c2{left:31.6%;width:27%}#overlay-redesign .os-c3{left:75%;width:25%}
+#overlay-redesign .os-subtrack span{display:block;background:#373d45;border-radius:4px;margin:3px;padding:3px 6px;font-size:11px;color:#d4dce0}
+#overlay-redesign .os-playhead{position:absolute;top:0;bottom:0;left:10.5%;width:1px;background:var(--mint);pointer-events:none;z-index:1}
+#overlay-redesign .os-scrub{position:absolute;inset:0 0 auto;height:23px;opacity:0;z-index:2}
+#overlay-redesign .os-scrub:focus-visible{opacity:.8}
+#overlay-redesign .os-export{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line);background:var(--surface)}
+#overlay-redesign .os-export div{margin-right:auto}
+#overlay-redesign .os-export span{font-size:12px;color:var(--muted)}
+#overlay-redesign .os-sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+@media(max-width:620px){#overlay-redesign .os-bar{gap:5px;flex-wrap:wrap}#overlay-redesign .os-save{display:none}#overlay-redesign .os-brand{padding-inline:4px}#overlay-redesign .os-work{grid-template-columns:minmax(0,1fr) minmax(134px,34%)}#overlay-redesign .os-shelf{grid-column:1/-1;border:0;border-bottom:1px solid var(--line)}#overlay-redesign .os-shelfcontents{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}#overlay-redesign .os-prepgrid{grid-template-columns:1fr}}
+@media(max-width:405px){#overlay-redesign .os-editbar{flex-wrap:wrap}#overlay-redesign .os-editbar h1{flex-basis:100%}#overlay-redesign .os-work{grid-template-columns:minmax(0,1fr)}#overlay-redesign .os-inspector{border:0;border-top:1px solid var(--line)}#overlay-redesign .os-ins-body{grid-template-columns:1fr 1fr}#overlay-redesign .os-ins-body h2,#overlay-redesign .os-ins-body p{grid-column:1/-1}#overlay-redesign .os-home,#overlay-redesign .os-prep{padding:16px 10px}#overlay-redesign .os-trackgrid{grid-template-columns:34px minmax(0,1fr)}}
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById("overlay-redesign");
+  const find = selector => root.querySelector(selector);
+  const all = selector => [...root.querySelectorAll(selector)];
+  const label = (selector, value) => { find(selector).textContent = value; };
+  const cards = [
+    { name: "章节标题", text: "封面怎么做，观众才会点开？", caption: "先让人一眼看懂你要讲什么。", start: 0, end: 7, band: "上带", size: 100 },
+    { name: "封面对比", text: "一个封面，只讲一个重点", caption: "把最重要的那句话放到最显眼的位置。", start: 12, end: 22, band: "下带", size: 100 },
+    { name: "金句收尾", text: "先让人看懂，再让人想点开", caption: "让别人一眼知道点开能看到什么。", start: 29, end: 38, band: "下带", size: 100 }
+  ];
+  let selection = 0;
+  let time = 4;
+  let shape = "9:16";
+  let hasSrt = true;
+  let hasVideo = false;
+  let timer = null;
+  let playing = false;
+  const stamp = value => "00:" + String(value).padStart(2, "0");
+
+  function seek(value, selectActive = true) {
+    time = Number(value);
+    const active = cards.findIndex(card => time >= card.start && time <= card.end);
+    if (selectActive && active >= 0 && active !== selection) renderCard(active);
+    find("[data-scrub]").value = time;
+    find("[data-head]").style.left = time / 38 * 100 + "%";
+    label("[data-clock]", stamp(time) + " / 00:38");
+  }
+  function play(next) {
+    playing = next;
+    clearInterval(timer);
+    label("[data-play-label]", playing ? "暂停" : "播放");
+    find("[data-play]").setAttribute("aria-label", playing ? "暂停预览" : "播放预览");
+    if (!playing) return;
+    if (time >= 38) seek(0);
+    timer = setInterval(() => {
+      seek(Math.min(time + 1,38));
+      if (time >= 38) play(false);
+    }, 1000);
+  }
+  function renderCard(index) {
+    selection = index;
+    const card = cards[index];
+    label("[data-ins-name]", card.name);
+    label("[data-ins-time]", stamp(card.start) + " – " + stamp(card.end));
+    label("[data-ins-band]", card.band);
+    label("[data-previewlabel]", card.name);
+    label("[data-preview-title]", card.text);
+    label("[data-caption]", card.caption);
+    label("[data-size-label]", card.size + "%");
+    find("[data-cardtext]").value = card.text;
+    find("[data-size]").value = card.size;
+    find("[data-frame]").style.setProperty("--card-scale",card.size / 100);
+    all(".os-clip").forEach(node => node.setAttribute("aria-pressed", Number(node.dataset.clip) === index));
+  }
+  function open(page) {
+    all("[data-page]").forEach(node => { node.hidden = node.dataset.page !== page; });
+    all(".os-bar nav [data-to]").forEach(node => {
+      if (node.dataset.to === page) node.setAttribute("aria-current","page");
+      else node.removeAttribute("aria-current");
+    });
+    if (page !== "edit") play(false);
+  }
+  function readiness() {
+    label("[data-srtname]", hasSrt ? "口播.srt · 14 条 · 00:38" : "添加带时间戳的字幕");
+    label("[data-video-name]", hasVideo ? "口播示例.mp4 · 已添加" : "可稍后添加");
+    find("[data-copy]").disabled = !hasSrt;
+    find("[data-read]").disabled = !hasSrt;
+  }
+  function setShape(value) {
+    shape = value;
+    all("[data-shape]").forEach(node => { node.value = value; });
+    find("[data-frame]").classList.toggle("os-landscape", value === "16:9");
+    label("[data-dim]", value === "9:16" ? "1080 × 1920" : "1920 × 1080");
+    label("[data-export-meta]", value === "9:16" ? "1080 × 1920 · 30 fps · ProRes 4444" : "1920 × 1080 · 29.97 fps · ProRes 4444");
+  }
+  all("[data-to]").forEach(node => node.addEventListener("click", () => {
+    if (node.hasAttribute("data-apply")) label("[data-draft]", "3 张动效卡 · 已应用");
+    open(node.dataset.to);
+  }));
+  all("[data-shape]").forEach(node => node.addEventListener("change", () => setShape(node.value)));
+  all("[data-shelf]").forEach(node => node.addEventListener("click", () => {
+    all("[data-shelf]").forEach(tab => tab.setAttribute("aria-pressed",tab === node));
+    all("[data-shelf-page]").forEach(panel => { panel.hidden = panel.dataset.shelfPage !== node.dataset.shelf; });
+  }));
+  all("[data-clip]").forEach(node => node.addEventListener("click", () => {
+    const index = Number(node.dataset.clip);
+    renderCard(index);
+    seek(cards[index].start,false);
+  }));
+  find("[data-scrub]").addEventListener("input", event => seek(event.target.value));
+  find("[data-play]").addEventListener("click", () => play(!playing));
+  find("[data-guide]").addEventListener("click", event => {
+    const shown = event.currentTarget.getAttribute("aria-pressed") === "true";
+    find("[data-guideline]").hidden = shown;
+    event.currentTarget.setAttribute("aria-pressed",!shown);
+  });
+  find("[data-cardtext]").addEventListener("input", event => {
+    cards[selection].text = event.target.value;
+    label("[data-preview-title]",event.target.value);
+  });
+  find("[data-size]").addEventListener("input", event => {
+    cards[selection].size = Number(event.target.value);
+    label("[data-size-label]",event.target.value + "%");
+    find("[data-frame]").style.setProperty("--card-scale",Number(event.target.value) / 100);
+  });
+  find("[data-new]").addEventListener("click", () => {
+    find("[data-name]").value = "";
+    find("[data-request]").value = "";
+    find("[data-prompt]").hidden = true;
+    find("[data-result]").hidden = true;
+    label("[data-notice]","");
+    hasSrt = false;
+    hasVideo = false;
+    readiness();
+    setShape("9:16");
+    open("prep");
+    find("[data-name]").focus();
+  });
+  find("[data-name]").addEventListener("input", event => label("[data-title]",event.target.value.trim() || "未命名项目"));
+  find("[data-srt]").addEventListener("click", () => { hasSrt = true; readiness(); });
+  find("[data-video]").addEventListener("click", () => { hasVideo = true; readiness(); });
+  find("[data-copy]").addEventListener("click", async () => {
+    const prompt = find("[data-prompt]");
+    const name = find("[data-name]").value.trim() || "未命名项目";
+    const brief = find("[data-request]").value.trim();
+    prompt.value = ["请用 overlay-fx-generator 为「" + name + "」编排动效。","字幕：项目目录内的 口播.srt。画幅：" + shape + "。",brief ? "本期要求：" + brief : "本期要求：沿用已有偏好。","按真实字幕时间分段选卡，将编排 JSON 和待补素材清单保存到项目目录。"].join("\n");
+    prompt.hidden = false;
+    try {
+      await navigator.clipboard.writeText(prompt.value);
+      label("[data-notice]","指令已复制。请粘贴到 Agent。");
+    } catch {
+      prompt.focus();
+      prompt.select();
+      label("[data-notice]","指令已选中，可以按 Ctrl+C 复制。");
+    }
+  });
+  find("[data-read]").addEventListener("click", () => {
+    find("[data-result]").hidden = false;
+    label("[data-notice]","示例编排已读取，确认后可以应用。");
+  });
+  find("[data-export]").addEventListener("click", () => { find("[data-export-panel]").hidden = false; });
+  find("[data-close-export]").addEventListener("click", () => { find("[data-export-panel]").hidden = true; });
+  readiness();
+})();
+</script>

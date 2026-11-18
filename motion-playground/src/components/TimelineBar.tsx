@@ -1,6 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { OverlayCard } from "../overlay/types";
 import { kindColor } from "../effects/kindColor";
+import { EFFECTS } from "../effects/registry";
+
+const effectNames = new Map(EFFECTS.map((effect) => [effect.id, effect.name]));
 
 interface TimelineBarProps {
   duration: number;
@@ -232,7 +235,7 @@ export function TimelineBar({
   };
 
   return (
-    <div className="tlb">
+    <section className="tlb" aria-label="时间轴">
       <div
         className={`tlb-resize ${resizing ? "is-drag" : ""}`}
         onPointerDown={startResize}
@@ -241,6 +244,7 @@ export function TimelineBar({
         <span />
       </div>
       <div className="tlb-info">
+        <strong>时间轴</strong>
         <span>当前 {fmt(t)}</span>
         <span>总时长 {fmt(duration)}</span>
         <span>显示 {shown}</span>
@@ -292,7 +296,9 @@ export function TimelineBar({
                 }}
                 title={`${c.kind} ${fmt(c.start)}–${fmt(c.end)}(拖=平移,拖边缘=改起止,Delete=删除)`}
                 onPointerDown={(e) => startDrag(e, c)}
-              />
+              >
+                <span className="tlb-card-label">{effectNames.get(c.kind) ?? c.kind}</span>
+              </div>
             ))}
           </div>
           {/* 刻度条:已播进度 */}
@@ -305,7 +311,7 @@ export function TimelineBar({
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
