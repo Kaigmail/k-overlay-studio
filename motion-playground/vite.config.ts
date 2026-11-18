@@ -335,7 +335,7 @@ function reviewLog(): Plugin {
 export default defineConfig({
   plugins: [react(), sfxFallback(), productionApi(), overlayExport(), demoUpload(), reviewLog()],
   server: {
-    port: 5177, // Overlay Studio 固定端口,避免和其他项目的 5173/5174 混淆
+    port: 5177, // K-Overlay-Studio 固定端口,避免和其他项目的 5173/5174 混淆
     // 端口被占时**报错退出**,不许自己顺延到 5178。
     // 顺延是个隐蔽的坑:localStorage 按 origin 隔离,5177 和 5178 是两套存档,
     // 编排会"看起来丢了";启动器又是写死 curl/open 5177 的,顺延后浏览器还会打不开。

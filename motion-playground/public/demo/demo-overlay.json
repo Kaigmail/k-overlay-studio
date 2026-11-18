@@ -19,7 +19,7 @@
       "start": 0,
       "end": 28,
       "params": {
-        "lines": "0|2.8|口播视频最头疼的,是*后期动效*|Motion graphics is the worst part of talking-head editing\n2.8|5.5|一个个拖*关键帧*,拖到眼花|Dragging keyframes one by one, until your eyes glaze over\n5.5|8.7|Overlay Studio 把它变成*三步*|Overlay Studio turns it into three steps\n8.7|11.9|一整套*做好的动效卡*,即插即用|A full set of ready-made overlay cards, plug and play\n11.9|15|把字幕稿丢给 AI,按*语义*自动编排|Hand the SRT to AI, it arranges by meaning\n15|18.2|在画布上*拖一拖*,改改颜色和大小|Drag on the canvas, tweak color and size\n18.2|21.5|哪张不顺眼,点忽略,*你说了算*|Don't like a card? Ignore it. You decide\n21.5|24.8|导出*透明动效层*,拖进剪映就能用|Export a transparent overlay, drop it into any editor\n24.8|28|原片 4K *一帧不压*,现在就试试|Your 4K footage is never re-encoded. Try it now",
+        "lines": "0|2.8|口播视频最头疼的,是*后期动效*|Motion graphics is the worst part of talking-head editing\n2.8|5.5|一个个拖*关键帧*,拖到眼花|Dragging keyframes one by one, until your eyes glaze over\n5.5|8.7|K-Overlay-Studio 把它变成*三步*|K-Overlay-Studio turns it into three steps\n8.7|11.9|一整套*做好的动效卡*,即插即用|A full set of ready-made overlay cards, plug and play\n11.9|15|把字幕稿丢给 AI,按*语义*自动编排|Hand the SRT to AI, it arranges by meaning\n15|18.2|在画布上*拖一拖*,改改颜色和大小|Drag on the canvas, tweak color and size\n18.2|21.5|哪张不顺眼,点忽略,*你说了算*|Don't like a card? Ignore it. You decide\n21.5|24.8|导出*透明动效层*,拖进剪映就能用|Export a transparent overlay, drop it into any editor\n24.8|28|原片 4K *一帧不压*,现在就试试|Your 4K footage is never re-encoded. Try it now",
         "accent": "blue"
       },
       "lintOff": [
@@ -187,7 +187,7 @@
       "end": 24.8,
       "params": {
         "position": "left",
-        "chips": "light|Overlay Studio|透明动效层\ndark|剪映 · PR · 达芬奇|拖进去就能用",
+        "chips": "light|K-Overlay-Studio|透明动效层\ndark|剪映 · PR · 达芬奇|拖进去就能用",
         "note": "EXPORT|PRORES 4444 · ALPHA",
         "stepMs": 500,
         "vsText": "→",
@@ -232,7 +232,7 @@
       "params": {
         "side": "right",
         "quote": "原片 4K|一帧不压,|现在就试试。",
-        "author": "— Overlay Studio",
+        "author": "— K-Overlay-Studio",
         "accent": "blue"
       }
     }

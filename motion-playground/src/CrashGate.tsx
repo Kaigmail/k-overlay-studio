@@ -19,7 +19,7 @@ export class CrashGate extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(err: Error, info: ErrorInfo) {
-    console.error("[Overlay Studio] 渲染崩溃:", err, info.componentStack);
+    console.error("[K-Overlay-Studio] 渲染崩溃:", err, info.componentStack);
   }
 
   render() {

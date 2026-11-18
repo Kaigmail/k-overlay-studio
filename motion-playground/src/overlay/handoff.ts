@@ -6,7 +6,7 @@ import { parseOverlay } from "./types";
 export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect: Aspect, brief: string, media: string, externalSubtitle = false) {
   if (!subtitle) return "";
   return [
-    "请为这期视频编排 Overlay Studio 动效。先读下列规则及所选 SRT，先分段，再使用现有卡选配，事实和数字须来自字幕或可核查素材。",
+    "请为这期视频编排 K-Overlay-Studio 动效。先读下列规则及所选 SRT，先分段，再使用现有卡选配，事实和数字须来自字幕或可核查素材。",
     `本期目录：${directory.root}`,
     `字幕绝对路径：${subtitle.path}`,
     `字幕相对路径：${subtitle.relative}`,

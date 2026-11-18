@@ -44,15 +44,21 @@
 
 ## 阶段五 · US3 统一名称与入口（P2，本期交付）
 
-独立验收为核对现行自称、用新名实际启停、打开旧编排及示例、查看完整授权。Windows 和 macOS 各自只走一次真实启动/停止。
+独立验收为核对现行自称、在 Windows 实际启停、打开旧编排及示例、查看完整授权。Kai 确认取消本轮 macOS 实机验证。
 
-- [ ] T016 [P] [US3] 统一 `motion-playground/start-overlay-studio.bat`、`motion-playground/停止 Overlay Studio.bat`、`motion-playground/stop-overlay-studio.ps1`、`motion-playground/启动 Overlay Studio.command` 的文件名和互相调用为 K-Overlay-Studio；保留 macOS 前台 Ctrl+C 停止方式及可执行权限。
-- [ ] T017 [P] [US3] 以 `motion-playground/index.html`、`README-KAI.md`、`安装指南.md`、`操作指南.md`、`更新指南.md`、`AGENTS.md` 和 `.claude/skills/overlay-fx-generator/SKILL.md` 为入口扫描现行自称，一并更新界面、示例、开发交接与其余维护中文档，提供旧入口到新入口说明并同步四套技能。关于页提供原署名与完整许可；保留历史证据、授权原文和旧数据兼容标识。
-- [ ] T018 [US3] 按 `specs/001-k-overlay-studio/quickstart.md` 用名称扫描与命令行实际启动/停止核对 T016、T017；以 HTTP 就绪及停止结果确认服务，复用无头浏览器打开关于、旧稿和示例（SC-006）。另一系统缺席时把真实启停标待验，脚本语法检查单列。
+- [X] T016 [P] [US3] 提供 `start-k-overlay-studio.bat`、`stop-k-overlay-studio.bat`、`stop-k-overlay-studio.ps1` 和 `start-k-overlay-studio.command`。旧脚本转到新入口。macOS 继续用 Ctrl+C 停止，两个启动文件在 Git 中均为 LF、可执行。
+- [X] T017 [P] [US3] 统一浏览器标题、编辑台、内置示例、Agent 指令、四套技能及现行使用说明为 K-Overlay-Studio。安装指南提供新旧文件名对照。保留上游出处、原署名、许可全文、历史记录和旧数据兼容标识。
+- [X] T018 [US3] 按[验证指南](quickstart.md)核对命名和入口，实测 Windows 启停并通过浏览器核对关于、旧稿和示例（SC-006）。
+
+### P2 本机验收记录
+
+- Windows 用新启动和停止脚本实测通过，旧启动和停止入口也成功转到新脚本。5177 返回新标题，停止后端口释放。另用临时 Node 服务占用 5177，确认停止器拒绝操作，该服务仍可访问。PowerShell 脚本语法检查通过。
+- Edge 核对准备页和编辑台名称，打开「关于」确认原作者和原授权可查看，加载 17 张卡的横屏示例和 10 张卡的竖屏示例，并导入缺省画幅的旧稿确认仍为横屏。
+- `npm run build`、`npm run check:cards` 和差异格式检查通过。macOS 脚本已核对文件名、调用关系、LF 和 Git 执行权限。因无 Mac，按 Kai 决定取消本轮实机验证。P2 沿用 P1 剪映实测结果。
 
 ## 阶段六 · 收尾
 
-- [ ] T019 · 001 整体验收。P1 的 build、check:cards 和剪映抽验均已通过，见本机验收记录。待 US3 完成后重跑 build、check:cards，结合 `specs/001-k-overlay-studio/quickstart.md` 汇总 P2 的平台启停验证及仍缺环境的项目。若 P2 改动涉及导出，再检查剪映透明和音效。
+- [X] T019 · 001 整体验收。Windows 启停、浏览器检查、最终 build、check:cards 和差异格式检查通过。剪映透明叠加和声音采用 P1 的实测记录。按调整后的验收范围，001 已收尾。
 
 ## 依赖、并行与交付顺序
 
@@ -70,7 +76,7 @@ flowchart LR
 - US1 中 T003、T004、T005 可并行，T006 接入读写和解析，T007 接入应用，T008 使用最终指令。首个可用增量是从一份 SRT 拿到能在现有时间轴打开的编排。
 - US2 中 T009 与 T010 可并行。T011～T013 合入工作区，T014、T015 复用同一短样。跨故事修改 App.tsx 或 vite.config.ts 时按文件顺序合入；完整的候选替换联调使用 T007。可先用普通 JSON 开发编辑与输出。
 - US3 中先确定统一的新文件名，T016 改脚本，T017 可同时处理文档与入口清单；界面及技能的最终文字在相应文件功能改动后合入。T018 实际核对新入口。
-- 第一版可用于实际交片的范围是 US1＋US2，001 完成交付包含 US3。外部 Agent、另一操作系统或剪映暂不可用时，其真实验收任务保持未勾选。其他开发及本机检查照常推进。延期范围见 [research.md](research.md)。
+- 第一版可用于实际交片的范围是 US1＋US2，001 完成交付包含 US3。按最终范围，实测覆盖真实 Agent、剪映及 Windows 启停。延期范围见 [research.md](research.md)。
 
 ## 阶段七 · P1 查缺补漏
 
@@ -81,4 +87,4 @@ flowchart LR
 - [X] T024 · FR-006 · 清空当前编排后保留已确认的画幅。
 - [X] T025 · FR-002/004 · 准备页增加「选择 SRT 文件」与「选择 JSON 文件」。Windows Edge 通过文件选择器验证制作根目录留空和已读取两种情况，覆盖任意位置的 UTF-16 SRT、旧版 JSON、损坏文件、字幕不匹配、候选确认及重复应用保护。两份真实 Agent 交稿的固定路径读取回归通过。
 
-P1 收尾通过。Windows 浏览器复测上述边界，重读并应用两份真实 Agent 交稿，复跑手调 JSON 导出与导回、B-roll 交付失败后的复制重试、同名输出加序号及横竖实帧。横屏实帧和原基准逐像素相同，竖屏样张位于安全区。最终 build 和 check:cards 通过，剪映实测结果见本机验收记录。P2 统一名称与入口及 001 整体验收仍待执行。
+P1 收尾通过。Windows 浏览器复测上述边界，重读并应用两份真实 Agent 交稿，复跑手调 JSON 导出与导回、B-roll 交付失败后的复制重试、同名输出加序号及横竖实帧。横屏实帧和原基准逐像素相同，竖屏样张位于安全区。最终 build 和 check:cards 通过，剪映实测结果见本机验收记录。

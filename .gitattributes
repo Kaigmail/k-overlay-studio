@@ -2,3 +2,4 @@
 /.specify/** text eol=lf
 /.agents/skills/speckit-*/SKILL.md text eol=lf
 /.claude/skills/speckit-*/SKILL.md text eol=lf
+/motion-playground/*.command text eol=lf

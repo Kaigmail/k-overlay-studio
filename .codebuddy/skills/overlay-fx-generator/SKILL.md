@@ -1,6 +1,6 @@
 ---
 name: overlay-fx-generator
-description: 特效生成——当用户提供 SRT 字幕文件(或带时间戳的口播文字稿)时,根据字幕内容和时间自动生成 Overlay Studio 可直接导入的动效卡片 JSON(overlay JSON)。触发词:特效生成、根据SRT生成动效、生成overlay JSON、给这期视频配动效卡。
+description: 特效生成——当用户提供 SRT 字幕文件(或带时间戳的口播文字稿)时,根据字幕内容和时间自动生成 K-Overlay-Studio 可直接导入的动效卡片 JSON(overlay JSON)。触发词:特效生成、根据SRT生成动效、生成overlay JSON、给这期视频配动效卡。
 ---
 
 <!--
@@ -10,7 +10,7 @@ description: 特效生成——当用户提供 SRT 字幕文件(或带时间戳�
 
 # 特效生成:SRT → Overlay JSON
 
-把 SRT 字幕自动编排成动效卡片时间轴,输出 **overlay JSON**,用户在 Overlay Studio(仓库里的 `motion-playground`,双击「启动 Overlay Studio.command」或 `npm run dev`)里点「📥 导入 JSON」即可预览微调。
+把 SRT 字幕自动编排成动效卡片时间轴，输出 **overlay JSON**。用户可在 `motion-playground` 用 `start-k-overlay-studio.bat`（Windows）、`start-k-overlay-studio.command`（macOS）或 `npm run dev` 启动 K-Overlay-Studio，在准备页点「导入已有编排」预览微调。
 
 ## 工作台单文件交接
 
@@ -318,4 +318,4 @@ description: 特效生成——当用户提供 SRT 字幕文件(或带时间戳�
 
 ## 交付方式
 
-生成后把 JSON 存为 `<视频名>-overlay.json` 交给用户,并提示:「在 Overlay Studio 点 📥 导入 JSON 预览,点卡片可微调参数,改完 📤 导出保存」。
+生成后把 JSON 存为 `<视频名>-overlay.json` 交给用户，提示在 K-Overlay-Studio 准备页点「导入已有编排」。点卡片可微调参数，改完点「导出编排 JSON」。

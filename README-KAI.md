@@ -1,4 +1,4 @@
-# k-overlay-studio(Kai 的 9:16 竖屏口播动效工作台)
+# K-Overlay-Studio（Kai 的 9:16 竖屏口播动效工作台）
 
 给口播视频加动效层的编辑工作台,基于 [jeszhou/overlay-studio](https://github.com/jeszhou/overlay-studio)
 (作者:一页枝鸥)改造的自用 fork,把原版 16:9 改造成以 **9:16 竖屏(抖音/视频号)** 为主的工作流。
@@ -51,7 +51,11 @@ npm run dev                       # ③ 启动编辑台
 
 浏览器打开 **http://localhost:5177** 就是编辑台。之后每次用:
 `cd motion-playground && npm run dev`,或者双击 `motion-playground` 里的
-`start-overlay-studio.bat`(Windows)/`启动 Overlay Studio.command`(macOS)。
+`start-k-overlay-studio.bat`（Windows）或 `start-k-overlay-studio.command`（macOS）。
+
+- Windows 双击 `stop-k-overlay-studio.bat` 停止。它调用同目录的 `stop-k-overlay-studio.ps1`。
+- macOS 在启动工作台的终端按 Ctrl+C 停止。
+- 旧快捷方式仍可用。新旧文件名对照见[安装指南](安装指南.md#第-5-步启动和停止)。
 
 > npm 下载慢:换国内镜像再装——
 > `npm config set registry https://registry.npmmirror.com`,装完可改回。

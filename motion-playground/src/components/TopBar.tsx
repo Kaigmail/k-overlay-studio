@@ -280,7 +280,7 @@ export function TopBar({
     </header>
     <div className="topbar">
       <div className="tb-brand">
-        OVERLAY<em>/</em>STUDIO
+        K-Overlay-Studio
         <span className="tb-ver" title={VERSION_TITLE}>{VERSION_LABEL}</span>
       </div>
 
@@ -303,9 +303,9 @@ export function TopBar({
           href={PROMO_URL}
           target="_blank"
           rel="noreferrer"
-          title="去官网看基础版和专业版差在哪,以及怎么联系作者"
+          title="打开原作者一页枝鸥的版本指南"
         >
-          官网 ↗
+          上游官网 ↗
         </a>
       ) : null}
 

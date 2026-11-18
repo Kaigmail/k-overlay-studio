@@ -200,7 +200,7 @@ export function Preparation(props: Props) {
           <button disabled={busy || awaitingDirectory} onClick={() => importFile.current?.click()}>导入已有编排</button>
           <button disabled={busy} onClick={props.onDemo}>打开示例</button>
           {props.canRestore && <button disabled={busy} onClick={props.onRestore}>恢复上次草稿</button>}
-          <a href="/LICENSE.txt" target="_blank" rel="noreferrer" title="一页枝鸥 · 完整授权">关于</a>
+          <a href="/LICENSE.txt" target="_blank" rel="noreferrer" title="K-Overlay-Studio · 原作者一页枝鸥 · 完整授权">关于</a>
           <input ref={importFile} hidden type="file" accept=".json,application/json" onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
