@@ -1,6 +1,6 @@
 import { useId } from "react";
 import type { EffectProps } from "../types";
-import { stageGeom, SAFE_ZONE_916 } from "../../stage";
+import { stageGeom, VERTICAL_LAYOUT } from "../../stage";
 import { useCardElapsed } from "./useTimelineTime";
 import { ACCENT_SWATCH, ACCENT_VAR, offsetVars } from "./accent";
 import type { PinBoardParams } from "./PinBoard";
@@ -172,7 +172,7 @@ function PinBoardPlate({ params, playToken }: EffectProps<PinBoardParams>) {
   const SG = stageGeom();
   const SH = SG.sh;
   // 高度上限:横版 = 画布高 − 下边距 − 顶部锚点;竖版钉板从上带顶(topEdge)往下钉,底不越安全区底边
-  const maxH = ((SG.vertical ? SAFE_ZONE_916.y + SAFE_ZONE_916.h - SG.topEdge : SH - V_MARGIN - SG.topEdge) - oy) / Math.max(0.2, s);
+  const maxH = ((SG.vertical ? VERTICAL_LAYOUT.upper.bottom - SG.topEdge : SH - V_MARGIN - SG.topEdge) - oy) / Math.max(0.2, s);
   const layout = (tight: number) => {
     const pFs = tight >= 2 ? 30 : L.plateFs;
     const pLH = tight >= 2 ? 38 : 42;

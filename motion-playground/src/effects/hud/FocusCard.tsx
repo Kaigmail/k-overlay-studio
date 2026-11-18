@@ -1,6 +1,6 @@
 import type { EffectDef, EffectProps } from "../types";
 import { FxVideo } from "./MediaImg";
-import { STAGE, SAFE_ZONE_916 } from "../../stage";
+import { STAGE, VERTICAL_LAYOUT } from "../../stage";
 import { useId } from "react";
 import { fcBez, focusCamBox, focusCamGeomAt, focusCardTimes } from "./camGeom";
 import { useCardElapsed } from "./useTimelineTime";
@@ -143,15 +143,19 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
   const ox = Number(p.offsetX) || 0;
   const oy = Number(p.offsetY) || 0;
   // 竖版:要点区在人物框下方的下半屏(安全区左起、全宽);横版照原作走侧边
-  const L = V ? SAFE_ZONE_916.x : side === "right" ? 150 : B.x + B.w + 100;
-  const faceW = V ? SAFE_ZONE_916.w : (side === "right" ? B.x - 70 : SW - 110) - L;
-  const wr = Math.max(240, Math.min(faceW, (SW - 48 - L - ox) / sc));
-  const regTop = V ? B.y + B.h + 36 : 100; const regBot = V ? SAFE_ZONE_916.y + SAFE_ZONE_916.h : SH - 100;
+  const lower = VERTICAL_LAYOUT.lower;
+  const L = V ? lower.left : side === "right" ? 150 : B.x + B.w + 100;
+  const faceW = V ? lower.right - lower.left : (side === "right" ? B.x - 70 : SW - 110) - L;
+  const wr = V ? faceW : Math.max(240, Math.min(faceW, (SW - 48 - L - ox) / sc));
+  const regTop = V ? lower.top : 100; const regBot = V ? lower.bottom : SH - 100;
   const avH = Math.max(200, Math.min(regBot - regTop, (SH - 96) / sc));
   const lay = fcLayout(items, !!eyebrow, wr, avH);
   const { f, m } = lay;
   const cy = V ? (regTop + regBot) / 2 : B.y + B.h / 2;
-  const blockTop = Math.max(regTop, Math.min(regBot - lay.blockH, cy - lay.blockH / 2));
+  const copyScale = V ? Math.min(sc, faceW / wr, (regBot - regTop) / Math.max(1, lay.blockH)) : sc;
+  const copyTop = Math.max(regTop, Math.min(regBot - lay.blockH * (V ? copyScale : 1), cy - lay.blockH * (V ? copyScale : 1) / 2));
+  const copyX = V ? fcClamp(L + ox, lower.left, lower.right - wr * copyScale) : L;
+  const copyY = V ? fcClamp(copyTop + oy, regTop, regBot - lay.blockH * copyScale) : copyTop;
 
   // 背景:随镜头一起「打开」,收尾时一起淡出(被满屏画面盖住)
   const open = fcEaseOut(fcSeg(t, 0.1, 1.0)) * (1 - fcSeg(t, end - 0.5, end));
@@ -223,9 +227,11 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
 
       {/* 要点区 */}
       <div
+        data-focus-copy
         style={{
-          position: "absolute", left: L, top: blockTop, width: wr, height: lay.blockH,
-          transformOrigin: "0 50%", transform: ox || oy || sc !== 1 ? `translate(${ox}px, ${oy}px) scale(${sc})` : undefined,
+          position: "absolute", left: copyX, top: copyY, width: wr, height: lay.blockH,
+          transformOrigin: V ? "top left" : "0 50%",
+          transform: V ? `scale(${copyScale})` : ox || oy || sc !== 1 ? `translate(${ox}px, ${oy}px) scale(${sc})` : undefined,
           filter: undefined,
         }}
       >
@@ -323,7 +329,7 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
       )}
 
       {/* 口播框投影:z 7 压在画布的口播小窗之上(外投影不画进框内) */}
-      <div style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.r, zIndex: 7, pointerEvents: "none", boxShadow: "0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04)" }} />
+      <div data-focus-frame style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.r, zIndex: 7, pointerEvents: "none", boxShadow: "0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04)" }} />
       {/* 框线:柔光 / 描边 / 绕框光点(「显示口播落位框」关掉就不画) */}
       {p.showRing !== false && <svg viewBox={`0 0 ${SW} ${SH}`} style={{ position: "absolute", left: 0, top: 0, width: SW, height: SH, overflow: "visible", zIndex: 7, pointerEvents: "none" }}>
         <rect {...fr(7)} fill="none" style={{ stroke: acc }} strokeOpacity={0.22} strokeWidth={10} opacity={(draw * frameOut * (0.6 + 0.4 * Math.sin(t * 1.6))).toFixed(3)} />

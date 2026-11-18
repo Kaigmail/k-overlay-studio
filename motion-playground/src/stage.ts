@@ -39,22 +39,43 @@ export function aspectOfDoc(doc?: { aspect?: string} | null): Aspect {
 return doc?.aspect === "9:16"? "9:16": "16:9";
 }
 
-/**
-* 抖音/视频号竖屏安全区(Kai 定版,源自他给的参考图与成片被截断的教训):
-* 1080×1920 画布上,关键文字/数字/卡片整体须落在 x 70–990、y 275–1470
-* (宽约 6%–92%、高约 14%–77%);顶部平台栏、底部标题/互动区、右侧按钮列不放关键信息。
-* 编辑台在竖屏时把它画成参考框(Canvas),卡片落位改造(P2)按此框设计。
-*/
-/**
- * 当前画布的落位几何(Kai fork · P2):各卡内部原本写死的 1920/1080/人脸线
- * 700/1220/锚点边距 120 都从这里取,横版返回值与原版常量逐一相等(零回归),
- * 竖版换成安全区口径:
- *   - edge 锚点离边:横 120 → 竖 80(与 hud.css 的竖屏锚点覆盖一致)
- *   - maxRightX 左锚卡右缘上限:横 700(人脸线)→ 竖 990(安全区右缘)
- *   - minLeftX 右锚卡左缘下限:横 1220(人脸线)→ 竖 70(安全区左缘)
- *   - topEdge 顶部锚点 y:横 96 → 竖 300(安全区顶 275 之下、章节条之下)
- * 渲染时现读(不要在模块顶层缓存):STAGE 由 setStage 原地改值,读晚了才是新画布。
- */
+/** 画板 1.png（1080×1920）的透明区域。右侧按钮从 y=769 开始占位。 */
+export const VERTICAL_VISIBLE = { left: 59, top: 268, right: 1017, bottom: 1483, notchX: 887, notchY: 769 };
+
+export const VERTICAL_PERSON = {
+  left: 330, top: 712, width: 420, bottom: 1460, head: 250, gap: 12,
+};
+
+/** 布局线与平台遮挡之间留出空隙，容纳描边、阴影和轻微动画。 */
+export const VERTICAL_LAYOUT = {
+  chapter: { left: 79, top: 284, right: 997, bottom: 338 },
+  upper: { left: 79, top: 352, right: 997, bottom: 690 },
+  lower: { left: 79, top: 1010, right: 867, bottom: 1350 },
+  caption: { left: 79, top: 1370, right: 867, bottom: 1460 },
+} as const;
+
+export type VerticalBand = keyof typeof VERTICAL_LAYOUT;
+
+export function verticalBand(kind: string, params: Record<string, unknown>): VerticalBand {
+  if (kind === "chapter-bar") return "chapter";
+  if (kind === "caption-track") return "caption";
+  const position = params.position ?? params.side;
+  return position === "right" || position === "center" || position === "bottom" || params.centerOnStage === true ||
+    kind === "versus-card" || kind === "ui-callout"
+    ? "lower"
+    : "upper";
+}
+
+export const VERTICAL_STAGE_VARS = {
+  "--vertical-left": `${VERTICAL_LAYOUT.upper.left}px`,
+  "--vertical-right": `${STAGES["9:16"].w - VERTICAL_LAYOUT.upper.right}px`,
+  "--vertical-top": `${VERTICAL_LAYOUT.upper.top}px`,
+  "--vertical-lower-center": `${(VERTICAL_LAYOUT.lower.left + VERTICAL_LAYOUT.lower.right) / 2}px`,
+  "--vertical-lower-right": `${STAGES["9:16"].w - VERTICAL_LAYOUT.lower.right}px`,
+  "--vertical-lower-bottom": `${STAGES["9:16"].h - VERTICAL_LAYOUT.lower.bottom}px`,
+  "--vertical-caption-bottom": `${STAGES["9:16"].h - VERTICAL_LAYOUT.caption.bottom}px`,
+} as Record<string, string>;
+
 export interface StageGeom {
   sw: number;
   sh: number;
@@ -67,9 +88,8 @@ export interface StageGeom {
 
 export function stageGeom(): StageGeom {
   const vertical = STAGE.h > STAGE.w;
+  const { left, right, top } = VERTICAL_LAYOUT.upper;
   return vertical
-    ? { sw: STAGE.w, sh: STAGE.h, vertical, edge: 80, maxRightX: 990, minLeftX: 70, topEdge: 300 }
+    ? { sw: STAGE.w, sh: STAGE.h, vertical, edge: left, maxRightX: right, minLeftX: left, topEdge: top }
     : { sw: STAGE.w, sh: STAGE.h, vertical, edge: 120, maxRightX: 700, minLeftX: 1220, topEdge: 96 };
 }
-
-export const SAFE_ZONE_916 = { x: 70, y: 275, w: 990 - 70, h: 1470 - 275 };

@@ -1,5 +1,5 @@
 import type { EffectProps } from "../types";
-import { STAGE, SAFE_ZONE_916 } from "../../stage";
+import { STAGE, VERTICAL_LAYOUT } from "../../stage";
 import { useTimelineTime } from "./useTimelineTime";
 import { ACCENT_VAR, offsetVars } from "./accent";
 import type { ChapterBarParams } from "./ChapterBar";
@@ -77,11 +77,11 @@ export function ChapterBarPlate({ params, playToken }: EffectProps<ChapterBarPar
 
   // ---------- 水平微调:通栏条整体平移会把一截推出画,改成「被推的那一侧往里收」——
   //            往右拖左沿右移、右沿贴住画面右边;往左拖反过来;最多收到剩 40% 宽,永不出画 ----------
-  const ox = clamp(Number(params.offsetX) || 0, -SW * 0.6, SW * 0.6);
-  // 竖屏(Kai fork · P2):通栏条收进安全区(左 70、宽 920),不再满幅出血到平台 UI 区
   const vertical = STAGE.h > STAGE.w;
-  const BX0 = vertical ? SAFE_ZONE_916.x : 0;
-  const BW0 = vertical ? SAFE_ZONE_916.w : SW;
+  const region = VERTICAL_LAYOUT.chapter;
+  const BX0 = vertical ? region.left : 0;
+  const BW0 = vertical ? region.right - region.left : SW;
+  const ox = clamp(Number(params.offsetX) || 0, -BW0 * 0.6, BW0 * 0.6);
   const BX = BX0 + Math.max(0, ox);
   const BW = BW0 - Math.abs(ox);
 
@@ -162,7 +162,7 @@ export function ChapterBarPlate({ params, playToken }: EffectProps<ChapterBarPar
         ...offsetVars(params),
         position: "absolute",
         left: BX,
-        top: vertical ? SAFE_ZONE_916.y : 0, // 竖屏下移到安全区顶(横版仍贴顶)
+        top: vertical ? region.top : 0, // 竖屏下移到安全区顶(横版仍贴顶)
         width: BW,
         height: BAR_H,
         zIndex: 70,

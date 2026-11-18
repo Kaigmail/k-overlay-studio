@@ -1,5 +1,5 @@
 import type { EffectDef, EffectProps } from "../types";
-import { stageGeom } from "../../stage";
+import { stageGeom, VERTICAL_LAYOUT } from "../../stage";
 import { useId, type CSSProperties } from "react";
 import { useCardElapsed } from "./useTimelineTime";
 import {
@@ -110,8 +110,8 @@ function odWidthWithin(SW: number, position: string, s: number, ox: number, limi
 }
 const odMix = (c: string, pct: number, to = "transparent") => `color-mix(in srgb, ${c} ${odClamp(pct, 0, 100).toFixed(1)}%, ${to})`;
 
-/** 居中:锚点改成顶边挂在人脸下方(横版 y712;竖版 y1090 = 中带之下、安全区之内),水平仍居中;缩放从顶边往下 */
-const OD_BELOW_TOP = () => (stageGeom().vertical ? 1090 : 712);
+/** 居中时从脸下带顶部往下排。 */
+const OD_BELOW_TOP = () => (stageGeom().vertical ? VERTICAL_LAYOUT.lower.top : 712);
 const OD_BELOW_FACE = () => ({ top: OD_BELOW_TOP(), bottom: "auto", ["--anchor-tf" as string]: "translateX(-50%)", transformOrigin: "50% 0" }) as CSSProperties;
 function Odometer({ params, playToken }: EffectProps<OdometerParams>) {
   const { position, kicker, value, unit, label, accent } = params;
@@ -175,7 +175,7 @@ function Odometer({ params, playToken }: EffectProps<OdometerParams>) {
   };
   // 人脸下方的高只按默认大小(scale=1)算;拉大后快出画就整块往上挪(盖脸是用户自己选的),挪到顶还放不下才整体缩小
   const SH = stageGeom().sh;
-  const BOT_LIM = stageGeom().vertical ? 1470 : SH - 40; // 竖版:脸下带底边守安全区 1470,不沉进字幕区
+  const BOT_LIM = stageGeom().vertical ? VERTICAL_LAYOUT.lower.bottom : SH - 40;
   const maxH = BOT_LIM - OD_BELOW_TOP() - 6; // 6 = 落位轻震余量
   if (below) while (u > 0.19 && cardH(u) > maxH) u = Math.max(0.19, u - 0.01);
   if (below) unitF = unitFAt(u);

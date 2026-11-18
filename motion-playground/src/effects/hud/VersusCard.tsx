@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { EffectDef, EffectProps } from "../types";
-import { stageGeom, SAFE_ZONE_916 } from "../../stage";
+import { stageGeom, VERTICAL_LAYOUT } from "../../stage";
 import { useCardElapsed } from "./useTimelineTime";
 import {
   ACCENT_OPTIONS,
@@ -160,7 +160,7 @@ function VersusCard({ params, playToken }: EffectProps<VersusCardParams>) {
       Math.min(
         Math.max(VS_W, need(aKicker, aTitle, aSub, roleA), need(bKicker, bTitle, bSub, roleB)),
         // 横版:两卡并排,单卡宽 ≤ (整组 − 间距)/2;竖版:单卡全宽,上限 = 安全区宽
-        V ? Math.min(maxTotal, SG.maxRightX - SG.minLeftX) : (maxTotal - VS_GAP) / 2,
+        V ? Math.min(maxTotal, VERTICAL_LAYOUT.lower.right - VERTICAL_LAYOUT.lower.left) : (maxTotal - VS_GAP) / 2,
       ),
     ),
   );
@@ -171,8 +171,7 @@ function VersusCard({ params, playToken }: EffectProps<VersusCardParams>) {
   // 整组高:横版 = 单卡高(并排);竖版 = 两卡高 + 间距(上下叠)
   const GH = V ? LA.h + VS_GAP + LB.h : H;
   // 纵向:整组放进安全带;放不下就整体再缩(k),胜方弹大时往上多留 4%
-  // 竖版的安全带 = 抖音安全区纵段(275–1470)
-  const [bandTop, bandBottom] = V ? [SAFE_ZONE_916.y, SAFE_ZONE_916.y + SAFE_ZONE_916.h] : VS_BAND;
+  const [bandTop, bandBottom] = V ? [VERTICAL_LAYOUT.lower.top, VERTICAL_LAYOUT.lower.bottom] : VS_BAND;
   // 安全带(躲脸)只按默认大小算:用户拉大就真的变大;按真实大小只防出画(上下各留 48,放不下才整体缩)
   const SH = SG.sh;
   const oy = params.offsetY ?? 0;

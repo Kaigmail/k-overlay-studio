@@ -288,21 +288,26 @@
   border: 1px dashed rgba(245, 245, 247, 0.28);
   border-radius: 8px;
 }
-/* 竖屏抖音安全区(Kai fork · P1):红框 = 关键内容必须落入的区域,框外会被平台界面截断 */
+/* 用外轮廓画编辑器边框，保持竖屏画布原点和导出视图对齐。 */
+.stage.is-vertical:not(.is-export) {
+  border: 0;
+  outline: 1px solid var(--hairline);
+}
 .guide-safe916 {
-  border: 2px solid rgba(255, 77, 79, 0.55);
-  border-radius: 8px;
+  inset: 0;
+  background: rgba(39, 28, 40, 0.24);
 }
-.guide-safe916::after {
-  content: "抖音安全区";
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 15px;
-  letter-spacing: 0.3em;
-  color: rgba(255, 77, 79, 0.75);
+.stage.is-vertical .person { transform: none; padding: 0; }
+.stage.is-vertical .person-body {
+  width: 100%;
+  height: calc(100% - var(--person-head) - var(--person-gap));
 }
+.stage.is-vertical .person-body::before {
+  width: var(--person-head);
+  height: var(--person-head);
+  top: calc(-1 * (var(--person-head) + var(--person-gap)));
+}
+.stage.is-vertical .person-tag { display: none; }
 .guide-safe::after {
   content: "SAFE";
   position: absolute;

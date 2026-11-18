@@ -35,8 +35,6 @@ export interface LintConfig {
   warnCaptionTrack: boolean;
   /** 文案里出现精确小数百分比时提醒口语化取整 */
   warnDecimalPercent: boolean;
-  /** 竖屏编排里居中落位的卡提醒:中带是人脸区(Kai fork · P2) */
-  warnVerticalCenter: boolean;
 }
 
 export const LINT_DEFAULTS: LintConfig = {
@@ -48,7 +46,6 @@ export const LINT_DEFAULTS: LintConfig = {
   scaleTolerance: 0.06,
   warnCaptionTrack: true,
   warnDecimalPercent: true,
-  warnVerticalCenter: true,
 };
 
 export function mergeLintConfig(...parts: (Partial<LintConfig> | null | undefined)[]): LintConfig {
@@ -212,23 +209,6 @@ export function lintOverlay(
         cardId: c.id,
         rule: "scale-tier",
         message: `「${c.id}」scale=${scale} 不在约定档位 [${cfg.scaleTiers.join("/")}],尺寸跳来跳去是"乱"的主要来源`,
-      });
-    }
-
-    // warn: 竖屏居中落位(Kai fork · P2)——中带是人脸区,居中卡会盖脸;
-    // 金句类(blur-text / quote-lockup / type-shift)天生居中、versus 已改上下对撞,不报。
-    if (
-      cfg.warnVerticalCenter &&
-      doc.aspect === "9:16" &&
-      !ruleOff(c, "vertical-center") &&
-      c.params?.position === "center" &&
-      !["blur-text", "quote-lockup", "type-shift", "versus-card"].includes(c.kind)
-    ) {
-      push({
-        level: "warn",
-        cardId: c.id,
-        rule: "vertical-center",
-        message: `「${c.id}」(${c.kind}) 在竖屏里居中落位,会盖住人脸(中带);改 position 为 left(上带)或 right(下带),确实要居中就加 "lintOff": ["vertical-center"]`,
       });
     }
 

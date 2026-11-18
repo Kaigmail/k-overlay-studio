@@ -6,6 +6,5 @@
   "scaleTiers": [],
   "scaleTolerance": 0.06,
   "warnCaptionTrack": true,
-  "warnDecimalPercent": true,
-  "warnVerticalCenter": true
+  "warnDecimalPercent": true
 }

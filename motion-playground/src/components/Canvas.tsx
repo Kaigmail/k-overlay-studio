@@ -9,7 +9,8 @@ import {
 } from "react";
 import type { EffectDef } from "../effects/types";
 import { EFFECTS } from "../effects/registry";
-import { STAGE, SAFE_ZONE_916 } from "../stage";
+import { STAGE, VERTICAL_VISIBLE, VERTICAL_PERSON, VERTICAL_STAGE_VARS, VERTICAL_LAYOUT, verticalBand } from "../stage";
+import { VerticalCardFit } from "./VerticalCardFit";
 import { focusCamGeomAt } from "../effects/hud/camGeom";
 import { outroFade, type OverlayCard } from "../overlay/types";
 import { useEnter } from "../effects/useAnimation";
@@ -157,15 +158,16 @@ function CardShell({
             snap = { m0: toStage(moved.getBoundingClientRect()), others };
           }
         }
+        const band = (e.currentTarget as HTMLElement).closest<HTMLElement>("[data-band]")?.dataset.band;
         const move = (ev: PointerEvent) => {
           let dx = (ev.clientX - start.x) / stageScale;
           let dy = (ev.clientY - start.y) / stageScale;
           const g = { v: [] as number[], h: [] as number[] };
           if (snap) {
             const { m0, others } = snap;
-            // 吸附目标:左列脊柱线 x120 / 画布中线 x960 / 段头基线 y96 / 画布中线 y540 + 其他元素的边和中心
-            const vCands = [120, STAGE_W / 2, ...others.flatMap((o) => [o.l, (o.l + o.r) / 2, o.r])];
-            const hCands = [96, STAGE_H / 2, ...others.flatMap((o) => [o.t, (o.t + o.b) / 2, o.b])];
+            const region = band ? VERTICAL_LAYOUT[band as keyof typeof VERTICAL_LAYOUT] : undefined;
+            const vCands = [region?.left ?? 120, region ? (region.left + region.right) / 2 : STAGE_W / 2, ...others.flatMap((o) => [o.l, (o.l + o.r) / 2, o.r])];
+            const hCands = [region?.top ?? 96, region ? (region.top + region.bottom) / 2 : STAGE_H / 2, ...others.flatMap((o) => [o.t, (o.t + o.b) / 2, o.b])];
             const pick = (edges: number[], cands: number[]) => {
               let best: { d: number; adj: number; at: number } | null = null;
               for (const ed of edges)
@@ -274,6 +276,9 @@ export function Canvas({
       v.pause();
     }
   }, [overlayMode, videoUrl]);
+  const vertical = STAGE_H > STAGE_W;
+  const v = VERTICAL_VISIBLE;
+  const person = VERTICAL_PERSON;
   const isHud = overlayMode || effect.selfPosition === true;
   const theme = overlayMode ? (overlayTheme ?? "dark") : (params.theme ?? "dark");
 
@@ -304,6 +309,7 @@ export function Canvas({
           transform: `translate(-50%, -50%) scale(${scale})`,
           ["--hud-scale" as string]: fxScale,
           ...(font ? { ["--hud-font" as string]: `"${font}"` } : {}),
+          ...(vertical ? VERTICAL_STAGE_VARS : {}),
           ...inkVars(inkColor),
         }}
       >
@@ -368,26 +374,28 @@ export function Canvas({
 
         {/* 没有真实视频时的人物占位:提醒别把卡放到脸上 */}
         {showPerson && !videoUrl && (
-          <div className="person">
+          <div className="person" style={vertical ? {
+            left: person.left,
+            top: person.top,
+            width: person.width,
+            height: person.bottom - person.top,
+            "--person-head": `${person.head}px`,
+            "--person-gap": `${person.gap}px`,
+          } as React.CSSProperties : undefined}>
             <div className="person-body" />
             <span className="person-tag">人物安全区</span>
           </div>
         )}
 
-        {/* 参考线:安全区边界。横屏 = 中央人物区 + 左右槽位;
-            竖屏(Kai fork · P1)= 抖音安全区红框(见 stage.ts 的 SAFE_ZONE_916),
-            槽位参考线是横屏落位概念,竖屏三带落位 P2 再补,先不画免得误导 */}
+        {/* 竖屏遮挡层按画板轮廓挖空，右下缺口对应平台按钮。 */}
         {showGuides &&
-          (STAGE_H > STAGE_W ? (
-            <div
-              className="guide guide-safe916"
-              style={{
-                left: SAFE_ZONE_916.x,
-                top: SAFE_ZONE_916.y,
-                width: SAFE_ZONE_916.w,
-                height: SAFE_ZONE_916.h,
-              }}
-            />
+          (vertical ? (
+            <div className="guide guide-safe916" style={{
+              clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+                ${v.left}px ${v.top}px, ${v.right}px ${v.top}px,
+                ${v.right}px ${v.notchY}px, ${v.notchX}px ${v.notchY}px,
+                ${v.notchX}px ${v.bottom}px, ${v.left}px ${v.bottom}px, ${v.left}px ${v.top}px)`,
+            }} />
           ) : (
             <>
               <div className="guide guide-safe" />
@@ -422,27 +430,28 @@ export function Canvas({
                 // 退场淡出:卡片走到 end 就被卸掉,先在这最后一小段把它淡走
                 const outro = now === undefined ? 1 : outroFade(now, card);
                 return (
-                  <CardShell
-                    key={card.id}
-                    cardId={card.id}
-                    params={card.params}
-                    stageScale={scale}
-                    fxScale={fxScale}
-                    animSpeed={animSpeed ?? 1}
-                    past={(Number(card.params.dimAt) || 0) > 0 && (now ?? 0) >= Number(card.params.dimAt)}
-                    outro={outro < 1 ? outro : undefined}
-                    onNudge={onNudge}
-                    onPick={onPickCard}
-                    snapCtx={snapCtx}
-                  >
-                    {def.selfPosition ? (
-                      <C params={cardParams} playToken={1} />
-                    ) : (
-                      <div className={`slot slot-${cardSide}`}>
+                  <VerticalCardFit key={card.id} band={vertical && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined}>
+                    <CardShell
+                      cardId={card.id}
+                      params={card.params}
+                      stageScale={scale}
+                      fxScale={fxScale}
+                      animSpeed={animSpeed ?? 1}
+                      past={(Number(card.params.dimAt) || 0) > 0 && (now ?? 0) >= Number(card.params.dimAt)}
+                      outro={outro < 1 ? outro : undefined}
+                      onNudge={onNudge}
+                      onPick={onPickCard}
+                      snapCtx={snapCtx}
+                    >
+                      {def.selfPosition ? (
                         <C params={cardParams} playToken={1} />
-                      </div>
-                    )}
-                  </CardShell>
+                      ) : (
+                        <div className={`slot slot-${cardSide}`}>
+                          <C params={cardParams} playToken={1} />
+                        </div>
+                      )}
+                    </CardShell>
+                  </VerticalCardFit>
                 );
               };
               // 分组:同 seg 的卡进一个竖排容器;容器位置 = 段头(首成员)的 offset,拖段头即拖整段
@@ -458,37 +467,40 @@ export function Canvas({
                 const members = overlayCards.filter((c) => c.seg === card.seg);
                 const head = members[0];
                 out.push(
-                  <div
-                    key={`seg-${card.seg}`}
-                    className="seg-stack"
-                    style={{
-                      transform: `translate(${Number(head.params.offsetX) || 0}px, ${Number(head.params.offsetY) || 0}px)`,
-                    }}
-                  >
-                    {members.map(renderOne)}
-                  </div>,
+                  <VerticalCardFit key={`seg-${card.seg}`} band={vertical ? "upper" : undefined}>
+                    <div
+                      className="seg-stack"
+                      style={{
+                        transform: `translate(${Number(head.params.offsetX) || 0}px, ${Number(head.params.offsetY) || 0}px)`,
+                      }}
+                    >
+                      {members.map(renderOne)}
+                    </div>
+                  </VerticalCardFit>,
                 );
               }
               return out;
             })()
           : /* 单特效预览:HUD 族自锚定;极简族落进左右槽 */
-            <CardShell
-              cardId={null}
-              params={params}
-              stageScale={scale}
-              fxScale={fxScale}
-              animSpeed={animSpeed ?? 1}
-              onNudge={onNudge}
-              snapCtx={snapCtx}
-            >
-              {effect.selfPosition ? (
-                <Effect params={params} playToken={playToken} />
-              ) : (
-                <div className={`slot slot-${side}`}>
+            <VerticalCardFit band={vertical && effect.id !== "focus-card" ? verticalBand(effect.id, params) : undefined}>
+              <CardShell
+                cardId={null}
+                params={params}
+                stageScale={scale}
+                fxScale={fxScale}
+                animSpeed={animSpeed ?? 1}
+                onNudge={onNudge}
+                snapCtx={snapCtx}
+              >
+                {effect.selfPosition ? (
                   <Effect params={params} playToken={playToken} />
-                </div>
-              )}
-            </CardShell>}
+                ) : (
+                  <div className={`slot slot-${side}`}>
+                    <Effect params={params} playToken={playToken} />
+                  </div>
+                )}
+              </CardShell>
+            </VerticalCardFit>}
       </div>
     </div>
     </BreathContext.Provider>

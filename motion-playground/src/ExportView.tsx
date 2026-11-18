@@ -5,7 +5,8 @@ import "./fonts"; // 自定义字体注册:导出端也要有 @font-face,成片�
 import { EFFECTS } from "./effects/registry";
 import { FxSpeedScope } from "./effects/FxSpeedScope";
 import { outroFade, parseOverlay, type OverlayDoc } from "./overlay/types";
-import { STAGE, setStage, aspectOfDoc } from "./stage";
+import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS, verticalBand } from "./stage";
+import { VerticalCardFit } from "./components/VerticalCardFit";
 import "./effects/hud/hud.css";
 import "./App.css";
 
@@ -23,6 +24,7 @@ function renderCard(
     kind: string;
     start?: number;
     end?: number;
+    seg?: string;
     params: Record<string, unknown>;
   },
   fxScale: number,
@@ -50,30 +52,32 @@ function renderCard(
     t === undefined || card.end === undefined
       ? 1
       : outroFade(t, { start: card.start ?? 0, end: card.end });
+  const band = STAGE.h > STAGE.w && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined;
   return (
-    <div
-      key={card.id}
-      style={{
-        display: "contents",
-        ["--hud-scale" as string]: scale,
-        ["--fx-outro" as string]: outro < 1 ? outro : undefined,
-      }}
-      /* 逐卡主题:与 Studio 预览一致 */
-      data-card-theme={(card.params.theme as string) || undefined}
-      data-past={past ? "1" : undefined}
-      data-outro={outro < 1 ? "1" : undefined}
-      data-dim-mode={(card.params.dimMode as string) || undefined}
-    >
-      <FxSpeedScope speed={speed}>
-        {def.selfPosition ? (
-          <C params={params} playToken={1} />
-        ) : (
-          <div className={`slot slot-${side}`}>
+    <VerticalCardFit key={card.id} band={band}>
+      <div
+        style={{
+          display: "contents",
+          ["--hud-scale" as string]: scale,
+          ["--fx-outro" as string]: outro < 1 ? outro : undefined,
+        }}
+        /* 逐卡主题:与 Studio 预览一致 */
+        data-card-theme={(card.params.theme as string) || undefined}
+        data-past={past ? "1" : undefined}
+        data-outro={outro < 1 ? "1" : undefined}
+        data-dim-mode={(card.params.dimMode as string) || undefined}
+      >
+        <FxSpeedScope speed={speed}>
+          {def.selfPosition ? (
             <C params={params} playToken={1} />
-          </div>
-        )}
-      </FxSpeedScope>
-    </div>
+          ) : (
+            <div className={`slot slot-${side}`}>
+              <C params={params} playToken={1} />
+            </div>
+          )}
+        </FxSpeedScope>
+      </div>
+    </VerticalCardFit>
   );
 }
 
@@ -86,6 +90,7 @@ const stageStyle = (scale: number) => {
     width: w,
     height: h,
     ["--hud-scale" as string]: scale,
+    ...(h > w ? VERTICAL_STAGE_VARS : {}),
   } as React.CSSProperties;
 };
 
@@ -137,15 +142,16 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
     const members = active.filter((m) => m.seg === c.seg);
     const head = members[0];
     rendered.push(
-      <div
-        key={`seg-${c.seg}`}
-        className="seg-stack"
-        style={{
-          transform: `translate(${Number(head.params.offsetX) || 0}px, ${Number(head.params.offsetY) || 0}px)`,
-        }}
-      >
-        {members.map((m) => renderCard(m, scale, speed, t, doc.cam))}
-      </div>,
+      <VerticalCardFit key={`seg-${c.seg}`} band={doc.aspect === "9:16" ? "upper" : undefined}>
+        <div
+          className="seg-stack"
+          style={{
+            transform: `translate(${Number(head.params.offsetX) || 0}px, ${Number(head.params.offsetY) || 0}px)`,
+          }}
+        >
+          {members.map((m) => renderCard(m, scale, speed, t, doc.cam))}
+        </div>
+      </VerticalCardFit>,
     );
   }
   return (

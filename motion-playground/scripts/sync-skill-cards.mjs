@@ -146,7 +146,8 @@ function buildSection(groups, old) {
 
 const byVar = scanEffects();
 const groups = scanGroups(byVar);
-const md = fs.readFileSync(SKILL, "utf8");
+const rawMd = fs.readFileSync(SKILL, "utf8");
+const md = rawMd.replace(/\r\n/g, "\n");
 const old = parseExisting(cardsRegion(md));
 
 const { body, count } = buildSection(groups, old);
@@ -190,6 +191,6 @@ if (check) {
   process.exit(1);
 }
 
-fs.writeFileSync(SKILL, next);
+fs.writeFileSync(SKILL, rawMd.includes("\r\n") ? next.replace(/\n/g, "\r\n") : next);
 console.log(`✓ 已写入 SKILL.md:${count} 种卡`);
 if (todos.length) console.log(`\n⬜ 这 ${todos.length} 张卡还缺「触发条件」,需要人工补一句:\n   ${todos.join("\n   ")}`);

@@ -148,20 +148,28 @@
 .hud-anchor--bottom { left: 50%; bottom: 120px; --anchor-tf: translateX(-50%); }
 .hud-anchor--center { left: 50%; top: 50%; --anchor-tf: translate(-50%, -50%); }
 
-/* ---- 竖屏三带落位(Kai fork · P2):9:16 画布(.stage.is-vertical)时 ----
-   左锚 → 上带:安全区顶部 y300 起、向下长;右锚 → 下带:底边对齐 y1350、向上长
-   (下带底边不压到 1470:字幕条占 y1370–1460,两者同屏不打架);
-   左上/右上 → 上带顶部;底部锚 → 下带;居中不变(中带是人脸区,只给金句类)。
-   数值与 stage.ts 的 stageGeom()/SAFE_ZONE_916 同源,改一处要同步另一处。 */
-.stage.is-vertical .hud-anchor--top-left  { left: 80px; top: 300px; }
-.stage.is-vertical .hud-anchor--top-right { right: 80px; top: 300px; }
-.stage.is-vertical .hud-anchor--left  { left: 80px; top: 300px; --anchor-tf: translate(0, 0); transform-origin: left top; }
-.stage.is-vertical .hud-anchor--right { right: 80px; top: auto; bottom: 570px; --anchor-tf: translate(0, 0); transform-origin: right bottom; }
-.stage.is-vertical .hud-anchor--top    { top: 300px; }
-.stage.is-vertical .hud-anchor--bottom { bottom: 570px; }
-.stage.is-vertical .seg-stack { left: 80px; top: 300px; }
-/* 字幕条:横版贴底 44px 在竖屏会沉进抖音底部文案区,抬到安全区底边(1920−460=1460)之上 */
-.stage.is-vertical .ctrack { bottom: 460px; }
+/* 竖屏锚点跟随 stage.ts；实测尺寸由 VerticalCardFit 约束。 */
+.stage.is-vertical .hud-anchor--top-left { left: var(--vertical-left); top: var(--vertical-top); }
+.stage.is-vertical .hud-anchor--top-right { right: var(--vertical-right); top: var(--vertical-top); }
+.stage.is-vertical .hud-anchor--left { left: var(--vertical-left); top: var(--vertical-top); --anchor-tf: translate(0, 0); transform-origin: left top; }
+.stage.is-vertical .hud-anchor--right { right: var(--vertical-lower-right); top: auto; bottom: var(--vertical-lower-bottom); --anchor-tf: translate(0, 0); transform-origin: right bottom; }
+.stage.is-vertical .hud-anchor--top { top: var(--vertical-top); }
+.stage.is-vertical .hud-anchor--bottom { bottom: var(--vertical-lower-bottom); }
+.stage.is-vertical [data-band="lower"] :is(.hud-anchor--bottom, .hud-anchor--center) {
+  left: var(--vertical-lower-center);
+}
+.stage.is-vertical .seg-stack { left: var(--vertical-left); top: var(--vertical-top); max-height: none; }
+.stage.is-vertical .ctrack {
+  left: var(--vertical-left);
+  right: var(--vertical-lower-right);
+  bottom: var(--vertical-caption-bottom);
+}
+.stage.is-vertical .ctrack-cue { max-width: 100%; overflow-wrap: anywhere; }
+
+.vertical-card-fit { position: absolute; inset: 0; transform-origin: top left; pointer-events: none; z-index: 2; }
+.vertical-card-fit :is(.hud-anchor, .slot) { pointer-events: auto; }
+.vertical-card-fit[data-band="chapter"] { z-index: 60; }
+.vertical-card-fit[data-band="caption"] { z-index: 65; }
 
 /* ---- 共享进场动画 ---- */
 .hud { --ease: cubic-bezier(0.22, 1, 0.36, 1); }

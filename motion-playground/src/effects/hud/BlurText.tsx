@@ -1,5 +1,5 @@
 import type { EffectDef, EffectProps } from "../types";
-import { stageGeom } from "../../stage";
+import { stageGeom, VERTICAL_LAYOUT, VERTICAL_PERSON } from "../../stage";
 import type { CSSProperties } from "react";
 import { useCardElapsed } from "./useTimelineTime";
 import {
@@ -195,8 +195,8 @@ function BlurText({ params, playToken }: EffectProps<BlurTextParams>) {
   const SG = stageGeom(); // Kai fork · P3:画布/人脸带改读 stageGeom(横版与原写死值相等)
   const SW = SG.sw;
   const SH = SG.sh;
-  const BELOW_TOP = SG.vertical ? 1090 : 712; // 人脸下方挂点:竖版 = 中带(700–1050)之下、安全区之内
-  const FACE_BOT = SG.vertical ? 1050 : 700; // 人脸带下缘
+  const BELOW_TOP = SG.vertical ? VERTICAL_LAYOUT.lower.top : 712;
+  const FACE_BOT = SG.vertical ? VERTICAL_PERSON.top + VERTICAL_PERSON.head : 700;
   const cx = SW / 2 + ox;
   // 人脸线 / 脸下方那条带只按默认大小、默认位置(scale=1、offset=0)算:手动拖开或拉大排版锁住,
   // 拖开只平移、拉大就真变大;只有出画按真实 scale 和 offset 算
@@ -206,8 +206,8 @@ function BlurText({ params, playToken }: EffectProps<BlurTextParams>) {
   const box = (H: number, oyv = oy, sv = s) => {
     let cy: number;
     if (below) cy = BELOW_TOP + oyv + (H * sv) / 2;
-    else if (position === "top") cy = (SG.vertical ? 300 : 110) + oyv + H / 2; // 竖版 --top 锚点 top:300(hud.css)
-    else if (position === "bottom") cy = SH - (SG.vertical ? 570 : 120) + oyv - H / 2; // 竖版 --bottom 锚点 bottom:570
+    else if (position === "top") cy = (SG.vertical ? VERTICAL_LAYOUT.upper.top : 110) + oyv + H / 2;
+    else if (position === "bottom") cy = (SG.vertical ? VERTICAL_LAYOUT.lower.bottom : SH - 120) + oyv - H / 2;
     else cy = SH / 2 + oyv;
     return { topE: cy - (H * sv) / 2, botE: cy + (H * sv) / 2 };
   };
@@ -252,7 +252,7 @@ function BlurText({ params, playToken }: EffectProps<BlurTextParams>) {
   const { rows, W, H } = lay as BpL;
   // 脸下方那条带(712~1040)最小字号也放不下:最后才整块缩小
   // 拉大 / 拖动后快出画(按真实 scale、offset):先整块挪回画内(底离画面底 40、顶离画面顶 24),还放不下再缩小
-  const BOT_LIM = SG.vertical ? 1470 : SH - 40; // 竖版:脸下带底边守安全区 1470
+  const BOT_LIM = SG.vertical ? VERTICAL_LAYOUT.lower.bottom : SH - 40;
   const fitK = below ? Math.min(1, (BOT_LIM - BELOW_TOP) / H, (SH - 40 - 24) / (H * s)) : 1;
   const bTop = BELOW_TOP + oy;
   const bBot = bTop + H * s * fitK;

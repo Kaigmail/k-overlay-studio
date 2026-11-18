@@ -27,7 +27,7 @@ npm run sync:cards   # 改了卡表或默认文案后同步 skill 四入口
 
 | 位置 | 职责 |
 |---|---|
-| `motion-playground/src/stage.ts` | 画布唯一源头:`STAGE`/`setStage(aspect)`/`aspectOfDoc()`、安全区常量 `SAFE_ZONE_916`、**几何唯一入口 `stageGeom()`** |
+| `motion-playground/src/stage.ts` | 画布唯一源头:`STAGE`/`setStage(aspect)`/`aspectOfDoc()`、画板可见区 `VERTICAL_VISIBLE` 和落位区 `VERTICAL_LAYOUT`、**几何入口 `stageGeom()`** |
 | `motion-playground/src/effects/hud/hud.css` | 卡的共享锚点 CSS(`.hud-anchor--*`);`.stage.is-vertical` 段是竖屏三带落位覆盖 |
 | `motion-playground/src/effects/hud/accent.ts` | 强调色语义(色义 A,见不变量) |
 | `motion-playground/src/effects/hud/camGeom.ts` | focus-card 人物框几何(含竖屏分支) |
@@ -43,14 +43,13 @@ npm run sync:cards   # 改了卡表或默认文案后同步 skill 四入口
 
 1. **横屏零回归**:16:9 时 `stageGeom()` 的返回值必须与原版常量逐一相等
    (edge 120 / maxRightX 700 / minLeftX 1220 / topEdge 96)。改任何几何先想横屏会不会变。
-2. **安全区常量不许动**:9:16 关键内容区 x 70–990、y 275–1470(1080×1920)。
-   竖屏下带底边是 **1350**(不是 1470):字幕条占 y 1370–1460,1470 会撞字幕;
-   字幕条底边 1460。这两个数是实测定的,别改回去。
+2. **竖屏安全区以《画板 1》为准**：1080×1920 上，可见区 x=59–1017、y=268–1483；从 y=769 起，右界收至 x=887。
+   共享几何在 `stage.ts`；下带底边 y=1350，字幕 y=1370–1460。白模脸在上下带之间。
 3. **色义 A 案**:颜色不表涨跌(内容横跨 A 股与美股,红绿含义相反)。
    蓝=数据/中性、红=否定/风险、橙=转变、绿=达成/正向。涨跌只能用文字/箭头。
    `accent.ts` 里 green 映射到 `--hud-green` 是刻意恢复的,别再别名回蓝色。
 4. **卡内几何只走 `stageGeom()`**:不许在卡组件里写死 1920/1080/画布边距/人脸线;
-   新卡同样处理。居中金句族挂「脸下带」(竖版 y 1090 起、底边封顶 1470)。
+   新卡同样处理。竖屏预览和导出都用同一套落位约束，居中卡进脸下带。
 5. **改卡必同步**:改卡表、默认文案、卡参数后跑 `npm run sync:cards`,
    并保证 `check:cards` 通过(它会校验四个 skill 入口一致)。
 6. **《我的偏好.md》四份保持一致且必须入库**:根 `.gitignore` 已加 fork 例外放行;
@@ -75,7 +74,6 @@ npm run sync:cards   # 改了卡表或默认文案后同步 skill 四入口
 
 ## 已知边界(是取舍,不是 bug)
 
-- 竖屏上带卡顶部与章节条约 40px 纵向交叠:章节条层级更高、标签可读,单卡可用 offsetY 拉开。
 - focus-card 竖屏要点区超高时走滚动模式,这是设计内行为。
 - 导出很吃磁盘(1 分钟成片约 4.5GB 中间 PNG)和 CPU:长片导出只在本机跑;
   `exports/` 里除 `output/` 外都是可删的中间产物。

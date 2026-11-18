@@ -69,7 +69,8 @@ function ownerOf(lines, i, isCss) {
 function scan() {
   const hits = [];
   for (const file of walk(SRC)) {
-    const rel = path.relative(ROOT, file);
+    // 登记表统一使用正斜杠，Windows 检查时也生成同一份指纹。
+    const rel = path.relative(ROOT, file).split(path.sep).join("/");
     const isCss = file.endsWith(".css");
     const lines = fs.readFileSync(file, "utf8").split("\n");
     lines.forEach((raw, i) => {

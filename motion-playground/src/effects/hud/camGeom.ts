@@ -1,4 +1,4 @@
-import { STAGE } from "../../stage";
+import { STAGE, VERTICAL_LAYOUT } from "../../stage";
 
 /**
  * 运镜几何 —— 画布(预览)和卡片(导出)共用,两边必须算出同一个结果。
@@ -25,13 +25,11 @@ export interface FocusCamGeomInput {
  */
 export function focusCamGeom(p: FocusCamGeomInput) {
   const { w: SW, h: SH } = STAGE;
-  // Kai fork · P3 竖屏重做:竖版人物框缩到上半屏(安全区内居中 920×760,y=300),要点改走下半屏。
-  // camW/camH 仍是出厂默认对 (700,700) 时按竖版默认走;用户改过任一值则尊重其尺寸、位置居中。
   const vertical = SH > SW;
   const stockSize = (Number(p.camW) || 700) === 700 && (Number(p.camH) || 700) === 700;
-  const w = vertical && stockSize ? 920 : Number(p.camW) || 700;
-  const h = vertical && stockSize ? 760 : Number(p.camH) || 700;
-  const y = vertical ? 300 : 190;
+  const w = vertical && stockSize ? 760 : Number(p.camW) || 700;
+  const h = vertical && stockSize ? 620 : Number(p.camH) || 700;
+  const y = vertical ? VERTICAL_LAYOUT.upper.top : 190;
   const x = vertical ? (SW - w) / 2 : (p.side ?? "left") === "right" ? SW - 110 - w : 110;
   return {
     x: x + (Number(p.camDX) || 0),
@@ -55,6 +53,21 @@ export function focusCamBox(p: FocusCamAtInput) {
   const B = focusCamGeom(p);
   const { w: SW, h: SH } = STAGE;
   const k0 = Math.max(60, Math.min(160, Number(p.camSize) || 100)) / 100;
+  if (SH > SW) {
+    // 运镜停稳时，人物框与下方要点分开，并让出右侧按钮列。
+    const left = VERTICAL_LAYOUT.lower.left;
+    const right = VERTICAL_LAYOUT.lower.right;
+    const top = VERTICAL_LAYOUT.upper.top;
+    const bottom = VERTICAL_LAYOUT.lower.top - 18;
+    const scale = Math.min(k0, (right - left) / B.w, (bottom - top) / B.h);
+    const w = B.w * scale;
+    const h = B.h * scale;
+    return {
+      x: Math.max(left, Math.min(right - w, B.x + (B.w - w) / 2)),
+      y: Math.max(top, Math.min(bottom - h, B.y + (B.h - h) / 2)),
+      w, h, r: B.r,
+    };
+  }
   const k = Math.min(k0, Math.max(0.3, (SH - 60) / B.h));
   if (k === 1) return B;
   const w = B.w * k, h = B.h * k;
