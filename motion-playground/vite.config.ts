@@ -126,9 +126,11 @@ function sfxFallback(): Plugin {
 
 function overlayExport(): Plugin {
   let busy = false
+  let desktopClosing = false
+  let desktopCancelled = false
   type Destination = { directory: string; dev: bigint; ino: bigint }
   const destinations = new Map<string, Destination>()
-  let lastDestination: { destinationId: string; path: string } | undefined
+  let lastDestination: { destinationId: string | null; path: string } | undefined
   // 导出进度(GET /api/export-status 轮询用):从脚本 stdout 解析
   let prog: {
     running: boolean
@@ -146,12 +148,54 @@ function overlayExport(): Plugin {
     configureServer(server) {
       const defaultDirectory = path.join(server.config.root, 'exports', 'output')
       const sessionKey = process.env.OVERLAY_DESKTOP_SESSION
+      const desktopWork = sessionKey && process.env.OVERLAY_DESKTOP_WORK
+      if (desktopWork) {
+        // Desktop skips watching generated frames. Serve them on demand without involving the dev watcher.
+        server.middlewares.use('/_fxframes', async (req, res, next) => {
+          if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+          const match = /^\/([\w.-]+-\d+_\d+fps-\d+-\d+s)\/(f_\d{5,}\.jpg)$/.exec((req.url ?? '').split('?')[0])
+          if (!match) return next()
+          if (!localRequest(req, false)) { res.statusCode = 403; res.end(); return }
+          const frame = path.join(server.config.publicDir, '_fxframes', match[1], match[2])
+          try {
+            const info = await fs.promises.stat(frame)
+            if (!info.isFile()) return next()
+            res.setHeader('Content-Type', 'image/jpeg')
+            res.setHeader('Content-Length', info.size)
+            if (req.method === 'HEAD') { res.end(); return }
+            const stream = fs.createReadStream(frame)
+            stream.on('error', () => res.destroy())
+            res.on('close', () => stream.destroy())
+            stream.pipe(res)
+          } catch {
+            next()
+          }
+        })
+      }
       const authorized = (req: IncomingMessage) => {
-        if (!sessionKey || !localRequest(req)) return false
+        if (!sessionKey || !localRequest(req, req.method !== 'GET')) return false
         const expected = Buffer.from(`Bearer ${sessionKey}`)
         const received = Buffer.from(req.headers.authorization ?? '')
         return received.length === expected.length && timingSafeEqual(received, expected)
       }
+      server.middlewares.use('/api/desktop-session', (req, res) => {
+        if (!sessionKey) { res.statusCode = 404; res.end(); return }
+        if (!authorized(req)) { res.statusCode = 403; res.end(); return }
+        req.resume()
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Cache-Control', 'no-store')
+        if (req.method === 'POST' && req.url === '/cancel' && desktopClosing) {
+          // Once the service starts publishing, let it finish the file operation before closing.
+          desktopCancelled = prog.stage !== 'publish' || !busy
+        } else if (req.method === 'POST' && (req.url === '/close' || req.url === '/resume')) {
+          desktopClosing = req.url === '/close'
+        } else if (req.method !== 'GET' || req.url !== '/') {
+          res.statusCode = 405
+          res.end()
+          return
+        }
+        res.end(JSON.stringify({ pid: process.pid, busy, lastDestination, canStop: desktopCancelled }))
+      })
       const destinationFor = async (input: unknown): Promise<Destination> => {
         if (typeof input !== 'string' || !path.isAbsolute(input)) throw new Error('请选择有效的成品目录。')
         const directory = await fs.promises.realpath(input)
@@ -211,24 +255,25 @@ function overlayExport(): Plugin {
           return
         }
         res.setHeader('Content-Type', 'application/json')
-        if (busy) {
+        if (busy || desktopClosing) {
           res.statusCode = 429
-          res.end(JSON.stringify({ ok: false, error: '已有导出任务在进行中' }))
+          res.end(JSON.stringify({ ok: false, error: desktopClosing ? '编辑台正在关闭' : '已有导出任务在进行中' }))
           return
         }
         let body = ''
         req.setEncoding('utf8')
         req.on('data', (c) => (body += c))
         req.on('end', async () => {
-          if (busy) {
+          if (busy || desktopClosing) {
             res.statusCode = 429
             res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ ok: false, error: '已有导出任务在进行中' }))
+            res.end(JSON.stringify({ ok: false, error: desktopClosing ? '编辑台正在关闭' : '已有导出任务在进行中' }))
             return
           }
           busy = true
+          desktopCancelled = false
           const jobId = randomUUID()
-          const stageDir = path.join(server.config.root, 'exports', `.staged-${jobId}`)
+          const stageDir = path.join(desktopWork || path.join(server.config.root, 'exports'), `.staged-${jobId}`)
           let jobFile: string | undefined
           try {
             const job = JSON.parse(body || '{}')
@@ -258,7 +303,7 @@ function overlayExport(): Plugin {
             job.base = `http://localhost:${server.config.server.port ?? 5177}`
             job.stageOnly = true
             job.stageKey = jobId
-            jobFile = path.join(os.tmpdir(), `overlay-export-${jobId}.json`)
+            jobFile = path.join(desktopWork || os.tmpdir(), `overlay-export-${jobId}.json`)
             fs.writeFileSync(jobFile, JSON.stringify(job), { flag: 'wx' })
 
             const child = spawn(process.execPath, ['scripts/export-frames.mjs', jobFile], {
@@ -315,6 +360,7 @@ function overlayExport(): Plugin {
               clearTimeout(idle)
               let finalResult: { ok: boolean; [key: string]: unknown }
               try {
+                if (desktopCancelled) throw new Error('已取消导出')
                 if (code !== 0) throw new Error(err.slice(-800) || '渲染进程退出')
                 const lines = out.trim().split('\n')
                 const rendered: RenderedExport = JSON.parse(lines[lines.length - 1])
@@ -333,8 +379,8 @@ function overlayExport(): Plugin {
                   error: ok ? undefined : [rendered.error, ...errors].filter(Boolean).join(' '),
                 }
                 if (mov && target) Object.assign(finalResult, await deliverMov(mov, target))
-                if (destinationId && destination && mov && webm) {
-                  lastDestination = { destinationId, path: directory }
+                if (mov && webm && ((destinationId && destination) || desktopWork)) {
+                  lastDestination = { destinationId: destinationId ?? null, path: directory }
                   finalResult.lastDestination = lastDestination
                 }
               } catch (error) {

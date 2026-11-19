@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:desktop": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1",
     "lint": "oxlint",
     "lint:overlay": "tsx --tsconfig tsconfig.app.json scripts/lint-overlay.ts",
     "sync:cards": "node scripts/sync-skill-cards.mjs && node scripts/sync-agent-skills.mjs",

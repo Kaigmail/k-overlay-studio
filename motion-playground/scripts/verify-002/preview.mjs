@@ -205,7 +205,7 @@ async function compareFrame(context, page, input, info, timing, label, samples) 
   };
 }
 
-async function saveFraming(context, page, input, info, timing, label, samples) {
+export async function saveFraming(context, page, input, info, timing, label, samples) {
   const geometry = await videoGeometry(page);
   const pixels = await compareFrame(context, page, input, info, timing, label, samples);
   const details = { input, info, timing, geometry, pixels };

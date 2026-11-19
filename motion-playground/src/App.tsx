@@ -106,9 +106,11 @@ export default function App() {
         setDirectoryUnavailable(false);
       } else if (data.status === "error") {
         setDirectoryError(typeof data.error === "string" ? data.error : "目录选择失败，请重新选择。");
+        if (data.unavailable === true) setDirectoryUnavailable(true);
       }
     };
     exportHost.addEventListener("message", onDirectory);
+    exportHost.postMessage({ type: "export-directory-ready" });
     return () => exportHost.removeEventListener("message", onDirectory);
   }, [exportHost]);
   // 导出进度(每秒轮询 /api/export-status)
@@ -1041,7 +1043,7 @@ export default function App() {
         return;
       }
       const data = await res.json();
-      if (data.lastDestination?.destinationId) {
+      if (data.lastDestination) {
         exportHost?.postMessage({
           type: "remember-export-directory",
           destinationId: data.lastDestination.destinationId,

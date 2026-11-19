@@ -30,7 +30,7 @@ npm run verify:002 -- --suite geometry --run-id $run --fixture-run-id $fixtures
 npm run verify:002 -- --suite export --run-id ('export-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) --fixture-run-id $fixtures
 ```
 
-桌面和 G5 入口由后续阶段接入。真实桌面验收使用产品端口，遇到占用时保留现有进程。
+真实桌面验收使用产品端口，遇到占用时保留现有进程。构建生成 `desktop/bin/K-Overlay-Studio.exe`，日常从该位置双击启动。当前工作站已有验证过的 Puppeteer Chrome 时，可用 `npm run build:desktop -- -RendererPath '浏览器可执行文件的绝对路径'` 写入本机配置。常规构建会沿用此配置或 Puppeteer 缓存。G5 入口由阶段六接入。
 
 ```powershell
 $caseDir = 'D:\小米互传接收站\K-Overlay-Studio-佩雷斯真实案例-002开发用'
@@ -53,7 +53,19 @@ npm run verify:002 -- --suite g5-handoff
 | `phase4-acceptance/export/result.json`、`phase4-acceptance/export/manifest.json` | 阶段四完整运行 24 项通过，生成 8 份 MOV 和 8 份 WebM。目录选择由测试宿主完成。 |
 | `phase34-audit/after/result.json`、`phase34-audit/fixed-delivery/result.json` | 补漏后复验键盘操作、中文路径和目录失效恢复，并实际导出竖屏 720p／24 fps 的 23 帧 MOV 与 WebM。八档矩阵沿用前一批证据。 |
 
-阶段五接真实 EXE、系统目录选择、重启记忆和桌面引擎解码。阶段六重跑总验收并交接 G5 剪映实测。
+## 阶段五收尾记录
+
+T016–T022 已完成。本机桌面验收批次为 `phase5-desktop-verified`，`desktop/result.json` 的 14 项通过。另有 `phase5-browser-smoke/smoke/result.json` 记录旧网页入口冒烟检查。网页构建、卡库检查和桌面构建均通过。
+
+- 从项目外启动与正式产物 SHA-256 一致的 EXE，验证独立窗口、图标、重复唤醒、端口冲突、缺少 Node 的提示和日常模式禁用调试连接。
+- 系统弹窗实选中文目录并测试取消。双格式成品发布成功后恢复最近目录，目录被移走时提示重选。
+- WebView2 原生预览佩雷斯 HEVC 原片（480×854，约 197.69 秒），对照 12.25 秒原片帧通过构图检查。未触发临时转码。
+- 交付验证用原编排开头 2 秒及 0.5 秒尾段，输出竖屏 720×1280／24 fps 的 60 帧 MOV 和 WebM，逐份解码并测得透明背景和可见动效，原片与原编排的校验值一致。整段编排试跑用于观察长导出及取消，未完成整段输出。
+- 实测取消导出与等待成品发布后退出，两种流程均回收本次服务、渲染子进程和桌面临时导出目录。
+
+阶段五复查批次 `phase5-audit-close/desktop/result.json` 的 15 项均通过。新增证据覆盖正在抽帧时取消并清理未完成缓存、导出中返回编辑台后再等待退出，以及默认目录导出成功后重启恢复默认目录。桌面服务跳过导出产物和抽帧缓存的文件监听，并通过本地接口按需提供 JPEG。关闭控制请求使用独立连接，服务超时时会要求确认是否强制退出。另有 `phase5-audit-frame-http/result.json` 记录 JPEG 读取，`phase5-audit-browser-final/smoke/result.json` 记录旧网页入口复验。
+
+阶段六重跑总验收并交接 G5 剪映实测。
 
 ### 1. 预览和构图（FR-01）
 

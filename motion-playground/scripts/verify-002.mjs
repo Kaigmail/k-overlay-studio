@@ -10,6 +10,7 @@ import { generateFixtures } from "./verify-002/fixtures.mjs";
 import { verifyGeometry } from "./verify-002/geometry.mjs";
 import { verifyPreview } from "./verify-002/preview.mjs";
 import { verifyExport } from "./verify-002/export.mjs";
+import { verifyDesktop } from "./verify-002/desktop.mjs";
 
 const exec = promisify(execFile);
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -20,7 +21,7 @@ const suites = new Map([
   ["preview", verifyPreview],
   ["geometry", verifyGeometry],
   ["export", verifyExport],
-  ["desktop", null],
+  ["desktop", verifyDesktop],
   ["g5-handoff", null],
 ]);
 const usage = "npm run verify:002 -- --suite <smoke|fixtures|preview|geometry|export|desktop|g5-handoff> [--case-dir <path>] [--run-id <id>] [--fixture-run-id <id>] [--baseline-run-id <id>]";
@@ -195,6 +196,7 @@ async function main() {
     caseDir,
     signal: controller.signal,
     withEditor: (inspect) => withEditor(context, inspect, { isolateUploads: true }),
+    isolateWorkspace: () => isolateWorkspace(evidenceDir),
     async fixtures() {
       const dir = join(evidenceRoot, fixtureRunId, "fixtures");
       const data = JSON.parse(await readFile(join(dir, "result.json"), "utf8"));
@@ -219,6 +221,7 @@ async function main() {
     async check(name, action) {
       try {
         controller.signal.throwIfAborted();
+        console.log(`checking ${name}`);
         const details = await action();
         report.checks.push({ name, status: "passed", details });
         return true;

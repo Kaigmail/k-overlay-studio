@@ -5,6 +5,8 @@
 # 依赖与构建产物
 node_modules/
 motion-playground/dist/
+motion-playground/desktop/bin/
+motion-playground/desktop/obj/
 
 # 导出产物(透明 MOV/WebM/PNG 序列,动辄数 GB)
 motion-playground/exports/

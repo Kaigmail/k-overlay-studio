@@ -37,13 +37,13 @@
 
 **独立验收**：在项目目录以外启动真实 EXE，通过窗口标题、图标、独立窗口及原编辑布局核实启动；重复启动、退出、端口被其他程序占用均有可观察结果。
 
-- [ ] T016 [P] [US3] 在 `scripts/verify-002/desktop.ps1` 编写真实 EXE 的启动、重复启动、外部端口占用、关闭和子进程回收检查；隔离用户配置，保留进程及窗口证据。
-- [ ] T017 [P] [US3] 在 `desktop/build.ps1` 与 `package.json` 提供 build:desktop，锁定适配本机 Framework 的官方 WebView2 SDK，校验编译器、x64 loader、依赖及图标资源，生成伴随项目使用的 K-Overlay-Studio.exe。
-- [ ] T018 [US3] 在 `desktop/Program.cs` 和 `vite.config.ts` 完成具名 WinForms 窗口、WebView2 固定 profile、单实例唤醒、本地服务握手与隐藏启动；由 EXE 位置定位项目，在 localhost:5177 禁止自动打开浏览器，保留现有中间件和旧启动入口。
-- [ ] T019 [US3] 在 `desktop/Program.cs` 连接来自本机顶级受信页面的原生文件夹选择，使用本次服务凭据登记目录并返回 selected/cancelled/error；恢复最近成功目录，失效可重选，默认模式关闭测试调试连接。
-- [ ] T020 [US3] 在 `desktop/Program.cs` 处理运行依赖缺失、无关进程占端口及导出中退出，允许等待或取消，回收自有服务与导出子进程；用 `scripts/verify-002/desktop.ps1` 验证无关进程不受影响，窗口内有可读提示。
-- [ ] T021 [US3] 在 `scripts/verify-002/desktop.ps1` 通过实际桌面引擎打开佩雷斯 HEVC 原片并取帧；若不支持解码，在 `vite.config.ts` 与 `src/App.tsx` 接入本机 FFmpeg 临时预览副本，验证时长、音轨、比例、原片完整及临时文件回收；若原生通过，记录实测即可。
-- [ ] T022 [US3] 运行 `scripts/verify-002/desktop.ps1`，用真实 EXE、原生文件夹窗口及 WebView2 编辑台完成佩雷斯导入、预览、中文目录选择、实际导出和重启；复测取消与路径失效，记录至 `desktop/result.json`，核实 US2 与 US3 的完整交接。
+- [X] T016 [P] [US3] 在 `scripts/verify-002/desktop.ps1` 编写真实 EXE 的启动、重复启动、外部端口占用、关闭和子进程回收检查；隔离用户配置，保留进程及窗口证据。
+- [X] T017 [P] [US3] 在 `desktop/build.ps1` 与 `package.json` 提供 build:desktop，锁定适配本机 Framework 的官方 WebView2 SDK，校验编译器、x64 loader、依赖及图标资源，生成伴随项目使用的 K-Overlay-Studio.exe。
+- [X] T018 [US3] 在 `desktop/Program.cs` 和 `vite.config.ts` 完成具名 WinForms 窗口、WebView2 固定 profile、单实例唤醒、本地服务握手与隐藏启动；由 EXE 位置定位项目，在 localhost:5177 禁止自动打开浏览器，保留现有中间件和旧启动入口。
+- [X] T019 [US3] 在 `desktop/Program.cs` 连接来自本机顶级受信页面的原生文件夹选择，使用本次服务凭据登记目录并返回 selected/cancelled/error；恢复最近成功目录，失效可重选，默认模式关闭测试调试连接。
+- [X] T020 [US3] 在 `desktop/Program.cs` 处理运行依赖缺失、无关进程占端口及导出中退出，允许等待或取消，回收自有服务与导出子进程；用 `scripts/verify-002/desktop.ps1` 验证无关进程不受影响，窗口内有可读提示。
+- [X] T021 [US3] 在 `scripts/verify-002/desktop.ps1` 通过实际桌面引擎打开佩雷斯 HEVC 原片并取帧；若不支持解码，在 `vite.config.ts` 与 `src/App.tsx` 接入本机 FFmpeg 临时预览副本，验证时长、音轨、比例、原片完整及临时文件回收；若原生通过，记录实测即可。
+- [X] T022 [US3] 运行 `scripts/verify-002/desktop.ps1`，用真实 EXE、原生文件夹窗口及 WebView2 编辑台完成佩雷斯导入、预览、中文目录选择、实际导出和重启；复测取消与路径失效，记录至 `desktop/result.json`，核实 US2 与 US3 的完整交接。
 
 ## 阶段六 · 总验收和 G5 交接
 

@@ -4,9 +4,13 @@
 
 EXE 从自身安装位置定位项目根和依赖，隐藏启动后端，等待本应用握手成功再导航到固定 localhost:5177。检查缺失依赖、端口冲突并在窗口中提供原因。第二次启动激活已有窗口；退出只收回本实例所启动的进程，进行中导出须提示等待或取消。日常模式关闭测试调试入口。固定目录保存桌面用户设置；自动验收另外使用临时 profile。
 
+桌面宿主使用同一会话凭据读取 `GET /api/desktop-session`，核对服务 PID、导出占用和最近已发布目录。关闭时用 `POST /api/desktop-session/close` 暂停接收新导出，返回编辑台时用 `/resume` 恢复。请求 `/cancel` 后，仍在渲染的作业可随宿主退出回收，已经开始发布文件的作业会完成发布后再退出。若服务仍在运行但无法确认导出状态，宿主会请用户确认是否强制退出。
+
 桌面页面点「选择文件夹」触发宿主 picker，只接受受信任的本机顶级页面请求。宿主以启动会话凭据把路径登记到本地服务，向页面返回 selected（句柄、显示路径）、cancelled 或 error。取消或重选出错时保留原选择。服务只把有效句柄解析为输出目录，打开与发布时分别验证。网页本身没有登记路径的权限。当前目录经服务确认失效后，需重新选目录或改用默认目录。桌面以外的既有入口无句柄时继续使用原默认目录。
 
-宿主启动服务时设置本次的 `OVERLAY_DESKTOP_SESSION`，用 `Authorization: Bearer <会话凭据>` 发送 `POST /api/export-destination`，请求体为 `{ "path": "绝对目录" }`。成功返回 `destinationId` 和 `path`。页面通过 WebView2 消息发送 `{type:"select-export-directory"}`，接收 `{type:"export-directory",status,...}`。只有双格式都发布成功，服务才返回 `lastDestination`，页面随后发送 `{type:"remember-export-directory",destinationId}`。宿主依据自身已登记的句柄保存目录。启动后恢复历史目录时，宿主用本次凭据重新登记，再发送新的 selected 消息。
+宿主启动服务时设置本次的 `OVERLAY_DESKTOP_SESSION`，用 `Authorization: Bearer <会话凭据>` 发送 `POST /api/export-destination`，请求体为 `{ "path": "绝对目录" }`。成功返回 `destinationId` 和 `path`。页面通过 WebView2 消息发送 `{type:"select-export-directory"}`，接收 `{type:"export-directory",status,...}`。只有双格式都发布成功，服务才返回 `lastDestination`，页面随后发送 `{type:"remember-export-directory",destinationId}`。宿主向本次服务确认该编号为最近发布成功的目录后保存。页面安装消息监听后发送 `{type:"export-directory-ready"}`，宿主恢复历史目录时用本次凭据重新登记，再发送新的 selected 消息。
+
+桌面成功导出到默认目录时，`lastDestination.destinationId` 为 `null`。宿主随即清除之前保存的自选目录，下次启动按默认位置显示。桌面抽帧先登记到本次会话，再写入可复用缓存，整批抽帧成功后才写入完成标记。取消时，宿主按会话记录回收未完成的抽帧。
 
 ## 导出请求、状态与交付
 

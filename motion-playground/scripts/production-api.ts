@@ -132,13 +132,13 @@ async function importedSubtitleRoot(input: unknown) {
   return root;
 }
 
-export function localRequest(req: IncomingMessage) {
+export function localRequest(req: IncomingMessage, requireJson = true) {
   const host = req.headers.host || "";
   const origin = req.headers.origin;
   return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
     && (!origin || origin === `http://${host}`)
     && /^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || "")
-    && req.headers["content-type"]?.split(";")[0] === "application/json";
+    && (!requireJson || req.headers["content-type"]?.split(";")[0] === "application/json");
 }
 
 function outputStem(root: string, subtitle: unknown) {

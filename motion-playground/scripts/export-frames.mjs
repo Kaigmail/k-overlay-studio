@@ -62,9 +62,11 @@ const gb = (n) => (n / 1024 ** 3).toFixed(1);
 // 成品目录 exports/output/(给剪映用的 MOV/WebM 全部只放这里)
 const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14) + "-" + randomUUID().slice(0, 8);
 const name = "timeline";
-const outDir = path.join(ROOT, "exports", `${name}-${stamp}`);
 const stageKey = typeof job.stageKey === "string" && /^[0-9a-f-]{36}$/.test(job.stageKey) ? job.stageKey : stamp;
-const finalDir = path.join(ROOT, "exports", stageOnly ? `.staged-${stageKey}` : "output");
+const desktopWorkDir = stageOnly ? process.env.OVERLAY_DESKTOP_WORK : undefined;
+const workDir = desktopWorkDir || path.join(ROOT, "exports");
+const outDir = path.join(workDir, `${name}-${stamp}`);
+const finalDir = path.join(workDir, stageOnly ? `.staged-${stageKey}` : "output");
 
 
 // ---- 卡内视频预抽帧 ----
@@ -89,6 +91,7 @@ function collectVideoUses() {
 }
 
 const cacheRoot = path.join(ROOT, "public", "_fxframes");
+const pendingCaches = desktopWorkDir && path.join(desktopWorkDir, "pending-frame-caches");
 
 function extractVideoFrames(need = collectVideoUses()) {
   const manifest = {};
@@ -147,6 +150,13 @@ function extractVideoFrames(need = collectVideoUses()) {
     if (fs.existsSync(manifestFile)) {
       count = JSON.parse(fs.readFileSync(manifestFile, "utf8")).count; // 命中缓存,免重抽
     } else {
+      // Mark ownership before writing any desktop cache files so the host can clean up on cancellation.
+      const pending = pendingCaches && path.join(pendingCaches, key);
+      if (pending) {
+        fs.mkdirSync(pendingCaches, { recursive: true });
+        fs.writeFileSync(pending, "");
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
       fs.mkdirSync(dir, { recursive: true });
       console.log(`extracting video frames: ${rel} (${useSec.toFixed(1)}s @ ${FPS_ARG}fps)...`);
       const r = spawnSync(
@@ -161,9 +171,18 @@ function extractVideoFrames(need = collectVideoUses()) {
       if (r.status !== 0 || !count) {
         console.log(`vid-frames: 抽帧失败 ${rel},该视频窗将为空`);
         fs.rmSync(dir, { recursive: true, force: true });
+        if (pending) fs.rmSync(pending, { force: true });
         continue;
       }
-      fs.writeFileSync(manifestFile, JSON.stringify({ count, fps: FPS, dur }));
+      const manifestJson = JSON.stringify({ count, fps: FPS, dur });
+      if (pending) {
+        const draft = manifestFile + ".part";
+        fs.writeFileSync(draft, manifestJson);
+        fs.renameSync(draft, manifestFile);
+        fs.rmSync(pending, { force: true });
+      } else {
+        fs.writeFileSync(manifestFile, manifestJson);
+      }
     }
     manifest[src] = { dir: `/_fxframes/${key}`, fps: FPS, count, dur };
   }
