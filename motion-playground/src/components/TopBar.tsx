@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ACCENT_OPTIONS } from "../effects/hud/accent";
 import { CUSTOM_FONTS } from "../fonts";
+import type { ExportPreset } from "../overlay/export-preset";
 
 export type StudioTab = "edit" | "library";
 
@@ -96,6 +97,20 @@ interface TopBarProps {
   videoBusy: boolean;
   onVideo: (file: File | null) => void;
   onExport: () => void;
+  exportPanel: {
+    open: boolean;
+    preset: ExportPreset;
+    presets: ExportPreset[];
+    dimensions: string;
+    directory: string;
+    directoryError: string;
+    directoryUnavailable: boolean;
+    onPreset: (preset: ExportPreset) => void;
+    onDirectory?: () => void;
+    onDefaultDirectory?: () => void;
+    onClose: () => void;
+    onSubmit: () => void;
+  };
   /* 外壳外观:风格(形状) × 配色(颜色),两根轴各自独立 */
   form: string;
   onForm: (id: string) => void;
@@ -230,6 +245,7 @@ export function TopBar({
   videoBusy,
   onVideo,
   onExport,
+  exportPanel,
   form,
   onForm,
   palette,
@@ -255,6 +271,13 @@ export function TopBar({
   const mate = FORMS.find((f) => f.id === form)?.mate ?? "";
   const videoRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
+  const exportDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = exportDialog.current;
+    if (exportPanel.open && dialog && !dialog.open) dialog.showModal();
+    if (!exportPanel.open && dialog?.open) dialog.close();
+  }, [exportPanel.open]);
+  const presetValue = (preset: ExportPreset) => `${preset.resolution}:${preset.fps}`;
   return (
     <>
     <header className="production-editbar">
@@ -278,6 +301,39 @@ export function TopBar({
         </button>
       </div>
     </header>
+    <dialog ref={exportDialog} className="production-export-dialog" aria-labelledby="export-title"
+      onCancel={exportPanel.onClose}>
+      <h2 id="export-title">导出透明动效</h2>
+      <label>
+        导出规格
+        <select aria-label="导出规格" value={presetValue(exportPanel.preset)} onChange={(event) => {
+          const preset = exportPanel.presets.find((item) => presetValue(item) === event.target.value);
+          if (preset) exportPanel.onPreset(preset);
+        }}>
+          {exportPanel.presets.map((preset) => (
+            <option key={presetValue(preset)} value={presetValue(preset)}>
+              {preset.resolution} · {preset.fps === "30000/1001" ? "29.97 fps（横屏兼容）" : `${preset.fps} fps`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>{exportPanel.dimensions} · MOV + WebM</p>
+      <label>成品目录 <output>{exportPanel.directory}</output></label>
+      {exportPanel.onDirectory && (
+        <div className="production-actions">
+          <button type="button" onClick={exportPanel.onDirectory}>选择文件夹</button>
+          {exportPanel.onDefaultDirectory && (
+            <button type="button" onClick={exportPanel.onDefaultDirectory}>使用默认目录</button>
+          )}
+        </div>
+      )}
+      {exportPanel.directoryError && <p role="alert">{exportPanel.directoryError}</p>}
+      <div className="production-actions">
+        <button type="button" onClick={exportPanel.onClose}>取消</button>
+        <button type="button" className="production-primary" disabled={exporting || exportPanel.directoryUnavailable}
+          onClick={exportPanel.onSubmit}>开始导出</button>
+      </div>
+    </dialog>
     <div className="topbar">
       <div className="tb-brand">
         K-Overlay-Studio

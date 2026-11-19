@@ -1,12 +1,13 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { deliverMov, deliveryTarget, localRequest, productionApi } from './scripts/production-api.ts'
+import { deliverMov, deliveryTarget, localRequest, productionApi, publishExport, type RenderedExport } from './scripts/production-api.ts'
+import { resolveExport } from './src/overlay/export-preset.ts'
 
 /** 上传落盘:写草稿 → 誊正。两件事必须守住 ——
  *
@@ -125,6 +126,9 @@ function sfxFallback(): Plugin {
 
 function overlayExport(): Plugin {
   let busy = false
+  type Destination = { directory: string; dev: bigint; ino: bigint }
+  const destinations = new Map<string, Destination>()
+  let lastDestination: { destinationId: string; path: string } | undefined
   // 导出进度(GET /api/export-status 轮询用):从脚本 stdout 解析
   let prog: {
     running: boolean
@@ -134,10 +138,51 @@ function overlayExport(): Plugin {
     startedAt: number
     framesAt: number // 逐帧渲染开跑的时刻(0 = 还没开始),「预计还需」从这里起算
     ok?: boolean
+    jobId?: string
+    result?: object
   } = { running: false, stage: 'done', frame: 0, total: 0, startedAt: 0, framesAt: 0 }
   return {
     name: 'overlay-export',
     configureServer(server) {
+      const defaultDirectory = path.join(server.config.root, 'exports', 'output')
+      const sessionKey = process.env.OVERLAY_DESKTOP_SESSION
+      const authorized = (req: IncomingMessage) => {
+        if (!sessionKey || !localRequest(req)) return false
+        const expected = Buffer.from(`Bearer ${sessionKey}`)
+        const received = Buffer.from(req.headers.authorization ?? '')
+        return received.length === expected.length && timingSafeEqual(received, expected)
+      }
+      const destinationFor = async (input: unknown): Promise<Destination> => {
+        if (typeof input !== 'string' || !path.isAbsolute(input)) throw new Error('请选择有效的成品目录。')
+        const directory = await fs.promises.realpath(input)
+        const info = await fs.promises.stat(directory, { bigint: true })
+        if (!info.isDirectory()) throw new Error('选择的位置不是文件夹。')
+        await fs.promises.access(directory, fs.constants.W_OK)
+        return { directory, dev: info.dev, ino: info.ino }
+      }
+      server.middlewares.use('/api/export-destination', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json')
+        if (req.method !== 'POST' || !authorized(req)) {
+          res.statusCode = 403
+          res.end(JSON.stringify({ ok: false, error: '目录登记需要当前桌面会话授权。' }))
+          return
+        }
+        try {
+          let body = ''
+          req.setEncoding('utf8')
+          for await (const chunk of req) {
+            body += chunk
+            if (body.length > 32_768) throw new Error('目录登记请求过长。')
+          }
+          const destination = await destinationFor(JSON.parse(body).path)
+          const destinationId = randomUUID()
+          destinations.set(destinationId, destination)
+          res.end(JSON.stringify({ ok: true, destinationId, path: destination.directory }))
+        } catch {
+          res.statusCode = 400
+          res.end(JSON.stringify({ ok: false, error: '所选目录无效或不可写，请重新选择。' }))
+        }
+      })
       // 导入的视频落盘成一个真实路径:blob 地址刷新即失效,每次都要重新导入。
       // 存进 public/_media/ 之后,刷新后按 URL 自动恢复;这个路径无头 Chrome 也能读,
       // 所以它同时可以当运镜卡的「口播视频」用。
@@ -156,7 +201,8 @@ function overlayExport(): Plugin {
 
       server.middlewares.use('/api/export-status', (_req, res) => {
         res.setHeader('Content-Type', 'application/json')
-        res.end(JSON.stringify(prog))
+        res.setHeader('Cache-Control', 'no-store')
+        res.end(JSON.stringify({ ...prog, defaultDirectory, lastDestination }))
       })
       server.middlewares.use('/api/export', (req, res) => {
         if (req.method !== 'POST') {
@@ -164,6 +210,7 @@ function overlayExport(): Plugin {
           res.end('POST only')
           return
         }
+        res.setHeader('Content-Type', 'application/json')
         if (busy) {
           res.statusCode = 429
           res.end(JSON.stringify({ ok: false, error: '已有导出任务在进行中' }))
@@ -180,20 +227,45 @@ function overlayExport(): Plugin {
             return
           }
           busy = true
+          const jobId = randomUUID()
+          const stageDir = path.join(server.config.root, 'exports', `.staged-${jobId}`)
+          let jobFile: string | undefined
           try {
             const job = JSON.parse(body || '{}')
+            resolveExport(job)
             if (job.delivery && !localRequest(req)) throw new Error('本期交付仅限本机工作台')
             const target = job.delivery ? await deliveryTarget(job.delivery) : null
+            const destinationId = job.destinationId as string | undefined
+            const destination = destinationId && localRequest(req) ? destinations.get(destinationId) : undefined
+            if (destinationId !== undefined && !destination) throw new Error('导出目录选择已失效，请重新选择。')
+            const directory = destination?.directory ?? defaultDirectory
+            const verifyDirectory = async () => {
+              if (!destination) {
+                await fs.promises.mkdir(defaultDirectory, { recursive: true })
+                return
+              }
+              try {
+                const current = await destinationFor(directory)
+                if (current.directory !== directory || current.dev !== destination.dev || current.ino !== destination.ino) {
+                  throw new Error('目录已更换。')
+                }
+              } catch {
+                throw new Error('所选目录已失效或不可写，请重新选择。')
+              }
+            }
+            await verifyDirectory()
             delete job.delivery
             job.base = `http://localhost:${server.config.server.port ?? 5177}`
-            const jobFile = path.join(os.tmpdir(), `overlay-export-${Date.now()}.json`)
-            fs.writeFileSync(jobFile, JSON.stringify(job))
+            job.stageOnly = true
+            job.stageKey = jobId
+            jobFile = path.join(os.tmpdir(), `overlay-export-${jobId}.json`)
+            fs.writeFileSync(jobFile, JSON.stringify(job), { flag: 'wx' })
 
-            const child = spawn('node', ['scripts/export-frames.mjs', jobFile], {
+            const child = spawn(process.execPath, ['scripts/export-frames.mjs', jobFile], {
               cwd: server.config.root,
               stdio: ['ignore', 'pipe', 'pipe'],
             })
-            prog = { running: true, stage: 'prep', frame: 0, total: 0, startedAt: Date.now(), framesAt: 0 }
+            prog = { running: true, stage: 'prep', frame: 0, total: 0, startedAt: Date.now(), framesAt: 0, jobId }
             let out = ''
             let err = ''
             // 看门狗:子进程 15 分钟没有任何输出就当它假死,强制停掉。不设的话 busy 永远是 true,
@@ -241,23 +313,46 @@ function overlayExport(): Plugin {
             child.once('error', (error) => { err += String(error) })
             child.on('close', async (code) => {
               clearTimeout(idle)
-              res.setHeader('Content-Type', 'application/json')
+              let finalResult: { ok: boolean; [key: string]: unknown }
               try {
                 if (code !== 0) throw new Error(err.slice(-800) || '渲染进程退出')
                 const lines = out.trim().split('\n')
-                const result = JSON.parse(lines[lines.length - 1])
-                if (result.ok && target && result.mov) Object.assign(result, await deliverMov(result.mov, target))
-                res.end(JSON.stringify(result))
+                const rendered: RenderedExport = JSON.parse(lines[lines.length - 1])
+                delete rendered.stageDir
+                prog.stage = 'publish'
+                const files = await publishExport(rendered, directory, verifyDirectory)
+                const mov = files.mov?.path ?? null
+                const webm = files.webm?.path ?? null
+                const pngOnly = job.preset === undefined && !destination && rendered.ok && !rendered.mov && !rendered.webm
+                const errors = Object.entries(files).flatMap(([key, item]) =>
+                  item.error ? [`${key}: ${item.error}`] : [])
+                const ok = pngOnly || (rendered.ok && !!mov && !!webm && errors.length === 0)
+                finalResult = {
+                  ...rendered, ok, jobId, mov, webm, files, outputDirectory: directory,
+                  sfxSheet: files.sfxSheet?.path, camNote: files.camNote?.path,
+                  error: ok ? undefined : [rendered.error, ...errors].filter(Boolean).join(' '),
+                }
+                if (mov && target) Object.assign(finalResult, await deliverMov(mov, target))
+                if (destinationId && destination && mov && webm) {
+                  lastDestination = { destinationId, path: directory }
+                  finalResult.lastDestination = lastDestination
+                }
               } catch (error) {
                 res.statusCode = 500
-                res.end(JSON.stringify({ ok: false, error: String(error) }))
+                finalResult = { ok: false, jobId, error: String(error) }
+              } finally {
+                await fs.promises.rm(stageDir, { recursive: true, force: true }).catch(console.error)
+                if (jobFile) await fs.promises.rm(jobFile, { force: true }).catch(console.error)
+              }
+              prog = { ...prog, running: false, stage: 'done', ok: finalResult.ok, result: finalResult }
+              try {
+                res.end(JSON.stringify(finalResult))
               } finally {
                 busy = false
-                prog = { ...prog, running: false, stage: 'done', ok: code === 0 }
-                fs.promises.rm(jobFile, { force: true }).catch(console.error)
               }
             })
           } catch (e) {
+            if (jobFile) await fs.promises.rm(jobFile, { force: true }).catch(console.error)
             busy = false
             res.statusCode = 400
             res.end(JSON.stringify({ ok: false, error: String(e) }))

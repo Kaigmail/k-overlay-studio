@@ -8,9 +8,13 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer";
+import { tsImport } from "tsx/esm/api";
+
+const { resolveExport } = await tsImport("../src/overlay/export-preset.ts", import.meta.url);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -25,25 +29,19 @@ const {
   doc = null, // 整份 overlay JSON
   scale = 1,
   speed = 1, // 动画速度倍率(与 Studio「动画速度」滑杆一致)
-  fps = 30,
-  duration = 6,
   base = "http://localhost:5177",
   keepFrames = false, // true = 保留 PNG 中间目录
+  stageOnly = false,
 } = job;
 
 // 画布跟随编排(Kai fork · P1 双画布):doc.aspect = "9:16" → 1080×1920 竖屏,
 // 缺省/其余 → 1920×1080 横屏(原版行为)。必须与页面侧一致(ExportView 里
 // setStage(aspectOfDoc(doc))),否则 viewport 和页面画布尺寸对不上、成片拉伸。
-const STAGE = doc?.aspect === "9:16" ? { w: 1080, h: 1920 } : { w: 1920, h: 1080 };
-
-// NTSC 29.97 的真身是 30000/1001(=29.970029970…),写成小数会有微小误差:
-// 帧号/时钟用精确值算,传给 ffmpeg 的帧率用分数字符串,避免它按 2997/100 编码
-const isNTSC = Math.abs(fps - 29.97) < 0.01;
-const FPS = isNTSC ? 30000 / 1001 : fps;
-const FPS_ARG = isNTSC ? "30000/1001" : String(fps);
-
-const totalFrames = Math.max(1, Math.round(duration * FPS));
-const intervalMs = 1000 / FPS;
+const settings = resolveExport(job);
+const { stage: STAGE, fps: FPS, duration, frames: totalFrames, rate, width, height } = settings;
+const FPS_ARG = rate.argument;
+const intervalMs = 1000 * rate.denominator / rate.numerator;
+const resize = settings.resolution === "720p" ? `scale=${width}:${height}:flags=bicubic` : "";
 
 // 开工前先看磁盘够不够:按 PNG 序列 + ProRes 成片的体积估,再留余量。
 // 中途写满会得到一个"没有 moov 索引"的半截 MOV —— 剪映只会说"文件损坏",查不出原因。
@@ -62,10 +60,11 @@ const gb = (n) => (n / 1024 ** 3).toFixed(1);
 
 // 工作目录 exports/<名称>-<时间戳>/(PNG 序列等中间产物)
 // 成品目录 exports/output/(给剪映用的 MOV/WebM 全部只放这里)
-const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14) + "-" + randomUUID().slice(0, 8);
 const name = "timeline";
 const outDir = path.join(ROOT, "exports", `${name}-${stamp}`);
-const finalDir = path.join(ROOT, "exports", "output");
+const stageKey = typeof job.stageKey === "string" && /^[0-9a-f-]{36}$/.test(job.stageKey) ? job.stageKey : stamp;
+const finalDir = path.join(ROOT, "exports", stageOnly ? `.staged-${stageKey}` : "output");
 
 
 // ---- 卡内视频预抽帧 ----
@@ -141,7 +140,7 @@ function extractVideoFrames(need = collectVideoUses()) {
     }
     const useSec = Math.min(dur, needSec + 0.5);
     const mtime = Math.floor(fs.statSync(file).mtimeMs / 1000);
-    const key = `${path.basename(file).replace(/[^\w.-]+/g, "_")}-${fps}fps-${mtime}-${Math.ceil(useSec)}s`;
+    const key = `${path.basename(file).replace(/[^\w.-]+/g, "_")}-${FPS_ARG.replace("/", "_")}fps-${mtime}-${Math.ceil(useSec)}s`;
     const dir = path.join(cacheRoot, key);
     const manifestFile = path.join(dir, "manifest.json");
     let count = 0;
@@ -149,7 +148,7 @@ function extractVideoFrames(need = collectVideoUses()) {
       count = JSON.parse(fs.readFileSync(manifestFile, "utf8")).count; // 命中缓存,免重抽
     } else {
       fs.mkdirSync(dir, { recursive: true });
-      console.log(`extracting video frames: ${rel} (${useSec.toFixed(1)}s @ ${fps}fps)...`);
+      console.log(`extracting video frames: ${rel} (${useSec.toFixed(1)}s @ ${FPS_ARG}fps)...`);
       const r = spawnSync(
         "ffmpeg",
         ["-y", "-i", file, "-t", String(useSec), "-vf", `fps=${FPS_ARG}`, "-q:v", "4",
@@ -224,8 +223,12 @@ function waitBudgetExpired(client, ms = 30_000) {
 
 const LAUNCH_OPTS = {
   headless: "new",
+  pipe: true,
   args: [
     "--force-color-profile=srgb",
+    ...(path.basename(process.env.PUPPETEER_EXECUTABLE_PATH ?? "").toLowerCase() === "msedge.exe"
+      ? ["--edge-skip-compat-layer-relaunch"] : []),
+    ...(process.argv.includes("--no-sandbox") ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
     "--disable-background-timer-throttling",
     "--run-all-compositor-stages-before-draw",
     "--disable-lcd-text",
@@ -249,6 +252,8 @@ let framesDone = false;
 try {
   browser = await puppeteer.launch(LAUNCH_OPTS);
 } catch (err) {
+  if (stageOnly) fs.rmSync(finalDir, { recursive: true, force: true });
+  if (!keepFrames) fs.rmSync(outDir, { recursive: true, force: true });
   if (!/executablePath|Could not find/i.test(String(err?.message))) throw err;
   console.error(
     "\n【导出失败原因】渲染器(Chromium)没装好,导不了。\n" +
@@ -332,9 +337,9 @@ try {
   // 开头能报出好几十分钟然后一路往下掉(用户看到的「50 分钟」就是这么来的)。
   console.log(`rendering frames: ${totalFrames}`);
 
-  for (let i = 1; i <= totalFrames; i++) {
+  for (let i = 0; i < totalFrames; i++) {
     // 先下发本帧精确时间(卡片挂载/节拍全跟它走)+ 换视频帧图,再推时钟:
-    // 推进期间页面完成渲染与绘制,截图即为 t=(i-1)/fps 的画面。
+    // 帧号与时间都从 0 起，使用同一帧率分数。
     // 帧覆盖的是 [0, duration) 而不是 (0, duration]:以前从 1/fps 起步,开头丢了
     // t=0 那一帧、结尾多出 t=duration 那一帧 —— 而卡片可见区间是左闭右开
     // (t < end),末帧正好踩在 end 上,于是成片最后一帧是全空的。
@@ -342,7 +347,7 @@ try {
       .evaluate((t) => {
         if (window.__setExportT) window.__setExportT(t);
         if (window.__seekVideos) window.__seekVideos(t);
-      }, (i - 1) / fps)
+      }, i * rate.denominator / rate.numerator)
       .catch(() => {});
     // 换 src 后帧图在真实时间里加载(本地静态文件,通常几毫秒):就绪再推帧
     for (let k = 0; k < 20; k++) {
@@ -375,8 +380,8 @@ try {
       path: path.join(outDir, `frame_${String(i).padStart(6, "0")}.png`),
       omitBackground: true,
     });
-    if (i % 30 === 0 || i === totalFrames) {
-      console.log(`progress ${i}/${totalFrames}`);
+    if ((i + 1) % 30 === 0 || i + 1 === totalFrames) {
+      console.log(`progress ${i + 1}/${totalFrames}`);
     }
   }
 
@@ -387,7 +392,10 @@ try {
   const camSegs = await page.evaluate(() => window.__CAM_SEGMENTS ?? []).catch(() => []);
 
   // ---- PNG 序列 → 自动合成透明视频(需要本机 ffmpeg;没有则跳过,只留 PNG) ----
-  const result = { ok: true, dir: outDir, frames: totalFrames, fps, mov: null, webm: null };
+  const result = {
+    ok: true, dir: outDir, frames: totalFrames, fps: FPS, rate: FPS_ARG, width, height,
+    mov: null, webm: null, ...(stageOnly ? { stageDir: finalDir } : {}),
+  };
   const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
   if (hasFfmpeg) {
     const seq = path.join(outDir, "frame_%06d.png");
@@ -396,7 +404,7 @@ try {
     const mov = path.join(finalDir, `${name}-${stamp}.mov`);
     const r1 = spawnSync(
       "ffmpeg",
-      ["-y", "-framerate", FPS_ARG, "-i", seq,
+      ["-y", "-framerate", FPS_ARG, "-start_number", "0", "-i", seq,
         // 预乘 alpha(定案,勿再删)。剪映按**预乘**合成 ProRes 4444:
         // 它算的是 dst*(1-a) + c,而不是 dst*(1-a) + c*a。所以必须先把 RGB 乘上 alpha。
         //
@@ -412,11 +420,11 @@ try {
         //   较实            4.93 / 2.97
         // 每一档都是预乘模型胜。不预乘的后果:全透明区的 RGB 是近白垃圾值,
         // 会被直接加进画面 —— 半透明羽化区因此会在成片里烧成一圈白边。
-        "-vf", "premultiply=inplace=1",
+        "-vf", ["premultiply=inplace=1", resize].filter(Boolean).join(","),
         "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-vendor", "apl0",
         // 色彩空间标记:不写的话 ffprobe 三项都是 unknown,剪映只能猜,
         // 猜错就整条偏色(导进剪映后整条颜色不对)。原片是 bt709,对齐它。
-        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", mov],
+        "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+write_colr", mov],
       { stdio: "ignore" },
     );
     if (r1.status === 0 && fs.existsSync(mov)) {
@@ -433,15 +441,24 @@ try {
     const webm = path.join(finalDir, `${name}-${stamp}.webm`);
     const r2 = spawnSync(
       "ffmpeg",
-      ["-y", "-framerate", FPS_ARG, "-i", seq,
+      ["-y", "-framerate", FPS_ARG, "-start_number", "0", "-i", seq,
+        ...(resize ? ["-vf", resize] : []),
         "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-b:v", "0", "-crf", "32",
         "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-auto-alt-ref", "0", webm],
       { stdio: "ignore" },
     );
     if (r2.status === 0 && fs.existsSync(webm)) result.webm = webm;
-    else fs.rmSync(webm, { force: true });
+    else {
+      fs.rmSync(webm, { force: true });
+      result.ok = false;
+      result.error = [result.error, "WebM 合成失败，半截文件已删除。"].filter(Boolean).join(" ");
+    }
   } else {
     console.log("ffmpeg not found — skip video composing, PNG sequence only");
+    if (job.preset !== undefined || job.destinationId) {
+      result.ok = false;
+      result.error = "缺少 FFmpeg，当前仅生成 PNG 帧。";
+    }
   }
 
   // ---- 音效烤入:按每张卡的出现时刻把音效混成音轨,直接封进 MOV ----
@@ -509,7 +526,8 @@ try {
             // 音轨齐全(40 个点、max 0dB)但剪映里就是没声音,转成 pcm_s16le 后立刻正常。
             // AAC 也不是每次都出问题,
             // 所以这不是必现问题 —— 但 PCM 是 MOV 的通用选择,只多约 30MB,直接默认给它。
-            "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "pcm_s16le", tmp],
+            "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "pcm_s16le",
+            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+write_colr", tmp],
           { stdio: "ignore" },
         );
         if (rMux.status === 0 && fs.existsSync(tmp)) {
@@ -519,9 +537,13 @@ try {
         }
       }
       // 3) 清单:记录烤了什么(想换音效:选中卡片 → 「音效」下拉 → 重导)
+      if (!result.sfxBaked) {
+        result.ok = false;
+        result.error = [result.error, "音效混合或封装失败，MOV 未包含计划音效。"].filter(Boolean).join(" ");
+      }
       const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
       const sheet = [
-        `音效清单 · ${name}-${stamp}(已直接混入 MOV,无需手动加)`,
+        `音效清单 · ${name}-${stamp}（${result.sfxBaked ? "已混入 MOV" : "混音失败，供重试核对"}）`,
         "想调整:回 Studio 选中卡片 → 节奏组「音效」下拉换一个(选中即试听)或选「无音效」,重新导出。",
         "整条音效轨的音量在剪映里对 MOV 轨道统一调(建议比人声低,约 -12~-18dB)。",
         "",
@@ -581,6 +603,7 @@ try {
 
   console.log(JSON.stringify(result));
 } catch (e) {
+  if (stageOnly) fs.rmSync(finalDir, { recursive: true, force: true });
   // 渲染到一半崩了:半成品 PNG 没用,别留几个 G 在 exports/ 里(界面上只会说「导出失败」,
   // 用户不知道还有这么一堆)。渲染完了才崩(合成阶段)的 PNG 是完整的,照旧保留。
   if (!framesDone && !keepFrames && fs.existsSync(outDir)) {

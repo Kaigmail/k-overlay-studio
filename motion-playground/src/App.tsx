@@ -15,6 +15,7 @@ import {
 } from "./components/TopBar";
 import { parseOverlay, type OverlayCard, type OverlayDoc } from "./overlay/types";
 import { setStage, aspectOfDoc, type Aspect } from "./stage";
+import { resolveExport, type ExportPreset } from "./overlay/export-preset";
 import { parseSrt, type SrtLine } from "./overlay/srt";
 import { lintOverlay, mergeLintConfig, type LintConfig, type LintIssue } from "./overlay/lint";
 import { uploadErrText } from "./uploadErr";
@@ -48,7 +49,10 @@ export default function App() {
   const [production, setProduction] = useState<ProductionContext | null>(null);
   const [applied, setApplied] = useState<string | null>(null);
   const [trialAspect, setTrialAspect] = useState<Aspect | null>(null);
-  const [delivery, setDelivery] = useState<{ path: string; error?: string; retry?: string; camNote?: string } | null>(null);
+  const [delivery, setDelivery] = useState<{
+    path?: string; webm?: string; broll?: string; error?: string; brollError?: string;
+    retry?: string; camNote?: string; sfxSheet?: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [committedDraft, setCommittedDraft] = useState<OverlayDoc | null>(null);
   // 明牌双模式:编辑台(视频+时间轴,像剪映)/ 效果库(挑卡调样式)
@@ -82,6 +86,31 @@ export default function App() {
   const [fxScale, setFxScale] = useState(1);
   // 导出透明动效层
   const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportChoice, setExportChoice] = useState<{ aspect: Aspect; preset: ExportPreset }>();
+  const [defaultDirectory, setDefaultDirectory] = useState("项目内 exports/output");
+  const [exportDirectory, setExportDirectory] = useState<{ destinationId: string; path: string }>();
+  const [directoryError, setDirectoryError] = useState("");
+  const [directoryUnavailable, setDirectoryUnavailable] = useState(false);
+  const exportHost = (window as unknown as { chrome?: { webview?: EventTarget & {
+    postMessage: (message: object) => void;
+  } } }).chrome?.webview;
+  useEffect(() => {
+    if (!exportHost) return;
+    const onDirectory = (event: Event) => {
+      const data = (event as MessageEvent).data;
+      if (data?.type !== "export-directory") return;
+      if (data.status === "selected" && typeof data.destinationId === "string" && typeof data.path === "string") {
+        setExportDirectory({ destinationId: data.destinationId, path: data.path });
+        setDirectoryError("");
+        setDirectoryUnavailable(false);
+      } else if (data.status === "error") {
+        setDirectoryError(typeof data.error === "string" ? data.error : "目录选择失败，请重新选择。");
+      }
+    };
+    exportHost.addEventListener("message", onDirectory);
+    return () => exportHost.removeEventListener("message", onDirectory);
+  }, [exportHost]);
   // 导出进度(每秒轮询 /api/export-status)
   const [exportProg, setExportProg] = useState<{
     stage: string;
@@ -209,6 +238,8 @@ export default function App() {
       try {
         const r = await fetch("/api/export-status", { cache: "no-store" });
         if (!r.ok) throw new Error(String(r.status));
+        const status = await r.json();
+        if (typeof status.defaultDirectory === "string") setDefaultDirectory(status.defaultDirectory);
         miss = 0;
         setOnline(true);
       } catch {
@@ -463,11 +494,11 @@ export default function App() {
   const durRef = useRef(0);
   durRef.current = duration;
 
-  // 全局快捷键(永远最高优先级;只在打字输入框里让位):
+  // 编辑快捷键在导出弹窗和文本输入中让位。
   // 空格 = 编辑台播放/暂停,效果库重放动画;← → = 快退/快进 0.5s,按住 Shift = 3s
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (screen === "prepare") return;
+      if (screen === "prepare" || exportOpen) return;
       const el = e.target as HTMLElement;
       const tag = el.tagName;
       const typing =
@@ -511,7 +542,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [screen]);
+  }, [screen, exportOpen]);
 
   const handleImportJson = async (
     file: File | null,
@@ -548,6 +579,7 @@ export default function App() {
     pushHistory(true);
     setExample(false);
     setTrialAspect(null);
+    setVideoScale(1);
     setCommittedDraft(doc);
     enterEditor();
     camClearedRef.current = false; // 新编排:口播视频该挂还得挂
@@ -931,12 +963,29 @@ export default function App() {
     // 新卡在轨道上直接看得见,不用换页确认。
   };
 
-  const handleExport = async () => {
+  const exportAspect = aspectOfDoc(overlay);
+  const exportPresets: ExportPreset[] = [
+    { resolution: "1080p", fps: 24 }, { resolution: "1080p", fps: 30 },
+    { resolution: "720p", fps: 24 }, { resolution: "720p", fps: 30 },
+  ];
+  if (exportAspect === "16:9") exportPresets.push({ resolution: "1080p", fps: "30000/1001" });
+  const preset = exportChoice?.aspect === exportAspect
+    ? exportChoice.preset
+    : { resolution: "1080p", fps: exportAspect === "16:9" ? "30000/1001" : 30 } as const;
+  const exportSize = resolveExport({ doc: overlay, preset });
+
+  const openExport = () => {
     if (exporting || trialAspect) return;
     if (!overlay || overlay.cards.length === 0) {
       alert("时间轴上还没有卡片:先 📥 导入 JSON,或去 ✨ 效果库 ➕ 加入卡片。");
       return;
     }
+    setExportOpen(true);
+  };
+
+  const handleExport = async () => {
+    if (exporting || trialAspect || directoryUnavailable || !overlay?.cards.length) return;
+    setExportOpen(false);
     setExporting(true);
     // 完成时发系统通知(切去别的应用也能收到);先申请权限
     if (!production && "Notification" in window && Notification.permission === "default")
@@ -964,11 +1013,6 @@ export default function App() {
     if (!production) maybeShowLearnTip();
     setDelivery(null);
     try {
-      // 导出帧率:横屏相机素材是 NTSC 29.97fps(30000/1001),动效层按 30 导会
-      // 越走越快 —— 166s 累计漂移约 5 帧,片尾能看出动效和口型对不上。
-      // 竖屏(Kai fork · P1)不同:手机竖屏素材是恒定 30fps,按 29.97 导反而漂,
-      // 所以 9:16 编排导 30fps。各按素材来,别一刀切。
-      const EXPORT_FPS = overlay.aspect === "9:16" ? 30 : 29.97;
       // 导出整条 overlay(时长 = 最后一张卡结束 + 0.5s 尾巴)
       // 尾巴是留给末尾音效收干净的,别用 ceil 取整 —— 28.0s 的片子会被抬到 29s,
       // 白白多出整整一秒空帧(卡片走到 end 就卸掉了,尾巴里什么都没有)。
@@ -976,7 +1020,8 @@ export default function App() {
         doc: overlay,
         scale: fxScale,
         speed: animSpeed,
-        fps: EXPORT_FPS,
+        preset,
+        destinationId: exportDirectory?.destinationId,
         duration: Math.max(...overlay.cards.map((c) => c.end)) + 0.5,
         delivery: production ? { root: production.directory.root, subtitle: production.subtitle?.relative } : undefined,
       };
@@ -996,39 +1041,28 @@ export default function App() {
         return;
       }
       const data = await res.json();
+      if (data.lastDestination?.destinationId) {
+        exportHost?.postMessage({
+          type: "remember-export-directory",
+          destinationId: data.lastDestination.destinationId,
+        });
+      }
       if (data.ok) {
-        if (production && data.mov) {
-          setDelivery({ path: data.delivered ?? data.mov, error: data.deliveryError, retry: data.retry, camNote: data.camNote });
-          return;
-        }
         if ("Notification" in window && Notification.permission === "granted")
           new Notification("✅ 动效层导出完成", {
-            body: data.mov ? `MOV 已就绪:${String(data.mov).split("/").pop()}` : "PNG 序列已就绪",
+            body: "透明 MOV 和 WebM 已就绪",
           });
-        if (!data.mov) {
-          alert(
-            "⚠️ 只导出了 PNG 序列,没有生成 MOV。\n\n" +
-              "原因:本机没有装 ffmpeg(合成透明视频要用它)。\n\n" +
-              "装好之后重新导出即可:\n" +
-              "  macOS:   brew install ffmpeg\n" +
-              "  Windows: winget install --id Gyan.FFmpeg -e\n\n" +
-              `PNG 序列已经在这儿了:\n${data.dir}`,
-          );
-          return;
-        }
-        const files = [
-          data.mov ? `🎞 透明 MOV(剪映直接拖):\n${data.mov}` : null,
-          data.webm ? `🌐 透明 WebM(小体积):\n${data.webm}` : null,
-          `🖼 PNG 序列 ${data.frames} 帧 @ ${data.fps}fps`,
-        ]
-          .filter(Boolean)
-          .join("\n\n");
-        alert(`✅ 导出完成!\n\n${files}\n\n文件夹:\n${data.dir}`);
-      } else {
-        const raw = String(data.error ?? "未知错误");
-        const i = raw.lastIndexOf("【导出失败原因】");
-        alert(`❌ 导出失败\n\n${i === -1 ? raw : raw.slice(i)}`);
+      } else if (exportDirectory && /目录.*(失效|不可写)/.test(String(data.error))) {
+        setDirectoryError("所选目录已失效或不可写，请重新选择或使用默认目录。");
+        setDirectoryUnavailable(true);
       }
+      const raw = String(data.error ?? "导出失败，请检查所选目录和导出环境。");
+      const reason = raw.lastIndexOf("【导出失败原因】");
+      setDelivery({
+        path: data.mov, webm: data.webm, broll: data.delivered, brollError: data.deliveryError,
+        retry: data.retry, camNote: data.camNote, sfxSheet: data.sfxSheet,
+        error: data.ok ? undefined : raw.slice(Math.max(0, reason)),
+      });
     } catch (e) {
       alert(`❌ 导出失败:${e}`);
     } finally {
@@ -1043,15 +1077,16 @@ export default function App() {
     setSaving(true);
     try {
       const result = await productionRequest<{ path: string }>("retry-mov", { retry: delivery.retry });
-      setDelivery({ path: result.path, camNote: delivery.camNote });
+      setDelivery({ ...delivery, broll: result.path, brollError: undefined, retry: undefined });
     } catch (error) {
-      setDelivery({ ...delivery, error: String(error) });
+      setDelivery({ ...delivery, brollError: String(error) });
     } finally { setSaving(false); }
   };
 
   const handleVideo = async (file: File | null, replacePrevious = true) => {
     if (videoBusy) return;
     if (file && file === uploadedVideo.current) return;
+    setVideoScale(1);
     uploadedVideo.current = null;
     camClearedRef.current = false; // 换了视频,之前那次「清除」不作数
     // 记住换之前的主视频:下面落盘成功后,如果全局「口播视频」(overlay.cam)就是它,要跟着换。
@@ -1258,7 +1293,25 @@ export default function App() {
         hasVideo={videoUrl !== null}
         videoBusy={videoBusy}
         onVideo={handleVideo}
-        onExport={handleExport}
+        onExport={openExport}
+        exportPanel={{
+          open: exportOpen,
+          preset,
+          presets: exportPresets,
+          dimensions: `${exportSize.width} × ${exportSize.height}`,
+          directory: exportDirectory?.path ?? defaultDirectory,
+          directoryError,
+          directoryUnavailable,
+          onPreset: (choice) => setExportChoice({ aspect: exportAspect, preset: choice }),
+          onDirectory: exportHost && (() => exportHost.postMessage({ type: "select-export-directory" })),
+          onDefaultDirectory: exportHost && (exportDirectory || directoryError ? () => {
+            setExportDirectory(undefined);
+            setDirectoryError("");
+            setDirectoryUnavailable(false);
+          } : undefined),
+          onClose: () => setExportOpen(false),
+          onSubmit: () => void handleExport(),
+        }}
         form={form}
         onForm={pickForm}
         palette={palette}
@@ -1344,7 +1397,7 @@ export default function App() {
         videoBusy={videoBusy}
         onVideo={handleVideo}
         onFxScale={setFxScale}
-        onExport={handleExport}
+        onExport={openExport}
       />
 
       <main className="stage-col">
@@ -1367,7 +1420,13 @@ export default function App() {
           videoScale={videoScale}
           animSpeed={animSpeed}
           videoElRef={(el) => (videoRef.current = el)}
-          onVideoMeta={setVideoDur}
+          onVideoMeta={(nextDuration) => {
+            setVideoDur(nextDuration);
+            if (inEdit) {
+              const cardsEnd = Math.max(0, ...(overlay?.cards.map((card) => card.end) ?? []));
+              seek(Math.min(curTRef.current, Math.max(cardsEnd, nextDuration)));
+            }
+          }}
           onNudge={handleNudge}
           onPickCard={setSelCardId}
         />
@@ -1408,10 +1467,14 @@ export default function App() {
           onTimes={handleCardTimes}
         />
 
-      {delivery && <div className="production-delivery" role={delivery.error ? "alert" : "status"}>
-        <strong>{delivery.error ? (delivery.retry ? "MOV 已生成，交付失败" : "写入失败") : "已保存"}</strong>
+      {delivery && <div className="production-delivery" role={delivery.error || delivery.brollError ? "alert" : "status"}>
+        <strong>{delivery.error ? "导出未完整完成" : delivery.brollError ? "成品已保存，B-roll 交付失败" : "已保存"}</strong>
         {delivery.error && <p>{delivery.error}</p>}
-        {delivery.path && <p>{delivery.path}</p>}
+        {delivery.brollError && <p>{delivery.brollError}</p>}
+        {delivery.path && <p>MOV：{delivery.path}</p>}
+        {delivery.webm && <p>WebM：{delivery.webm}</p>}
+        {delivery.broll && delivery.broll !== delivery.path && <p>B-roll：{delivery.broll}</p>}
+        {delivery.sfxSheet && <p>音效清单：{delivery.sfxSheet}</p>}
         {delivery.camNote && <p>运镜片段合成说明：{delivery.camNote}</p>}
         {delivery.retry && <button onClick={retryDelivery} disabled={saving}>重试交付 MOV</button>}
         <button onClick={() => setDelivery(null)}>关闭</button>
@@ -1532,6 +1595,9 @@ function ExportProgress({
     } else if (prog.stage === "sfx") {
       pct = 98;
       text = "把音效混进 MOV…";
+    } else if (prog.stage === "publish") {
+      pct = 99;
+      text = "写入成品目录…";
     }
   }
   return (

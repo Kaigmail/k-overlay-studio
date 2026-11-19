@@ -1,0 +1,86 @@
+# 002 自主验收指南
+
+从仓库根运行以下 PowerShell。选择测试工作盘上全新的输出目录，日志、截图和样片都写在那里。验收只读佩雷斯原始素材。
+
+```powershell
+Set-Location motion-playground
+node --version
+ffmpeg -version
+ffprobe -version
+npm run build
+npm run check:cards
+```
+
+阶段一至三使用以下命令。验收脚本负责启动并回收自身服务。普通浏览器回归使用隔离端口和浏览器配置，测试上传写入当次验收工作区。Windows 默认把验收批次放在项目所在盘的 `Codex-acceptance/k-overlay-studio/002`，可通过 `VERIFY_002_ROOT` 指向另一工作盘。若验收浏览器使用本机 Edge，应在本次命令环境中通过 `PUPPETEER_EXECUTABLE_PATH` 显式指定并记录；实际导出浏览器另做验证。
+
+```powershell
+$caseDir = 'D:\小米互传接收站\K-Overlay-Studio-佩雷斯真实案例-002开发用'
+$fixtures = 'fixture-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+$run = 'preview-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+npm run verify:002 -- --suite fixtures --run-id $fixtures
+npm run verify:002 -- --suite preview --case-dir "$caseDir" --run-id $run --fixture-run-id $fixtures
+npm run verify:002 -- --suite geometry --run-id $run --fixture-run-id $fixtures
+```
+
+对照修改前后时，两次使用同一个 `--fixture-run-id`。复跑时使用新的 `--run-id`，并传入 `--baseline-run-id <修改前批次>`。预览生成对应的原片参考图、截图、差异图和测量记录，导出视图比较同环境的截图哈希。
+
+阶段四调用实际 Puppeteer 渲染器。若匹配版本的 Chrome 置于验收工作盘，可在本次命令环境中用 `PUPPETEER_CACHE_DIR` 指向 Puppeteer 缓存，或用 `PUPPETEER_EXECUTABLE_PATH` 指向已核验的浏览器程序。清单位于本次批次的 `export/manifest.json`。
+
+```powershell
+npm run verify:002 -- --suite export --run-id ('export-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) --fixture-run-id $fixtures
+```
+
+桌面和 G5 入口由后续阶段接入。真实桌面验收使用产品端口，遇到占用时保留现有进程。
+
+```powershell
+$caseDir = 'D:\小米互传接收站\K-Overlay-Studio-佩雷斯真实案例-002开发用'
+npm run build:desktop
+npm run verify:002 -- --suite desktop --case-dir "$caseDir"
+npm run verify:002 -- --suite g5-handoff
+```
+
+每次生成 run-id，报告含运行环境、实际命令、输入校验值、测试配置、时间点、实测值、证据路径、分项结论。G5 打包阶段读取本轮已通过检查的实际成品清单，可用显式 run-id 重试。PNG、MOV、WebM、临时 profile 和 JSON 证据不入库；保留失败样本直到定位。
+
+## 阶段一至四收尾记录
+
+[T001–T015 已完成](tasks.md)。下列路径均相对于本机验收根目录。
+
+| 记录 | 结果 |
+|---|---|
+| `20261119T083317711Z-baseline/baseline/environment.json`、`phase3-inputs/fixtures/result.json` | 保留实施前环境、真实案例输入校验和可重复的测试素材。 |
+| `phase34-preview-closeout/preview/result.json` | 22 项通过。两种导入顺序均能解码佩雷斯 HEVC 原片并在缩小窗口后看全构图。替换素材保持播放头位置。 |
+| `phase34-geometry-final/geometry/result.json` | 16 项通过。聚焦前后恢复完整构图，横竖屏导出视图与各自基线截图一致。 |
+| `phase4-acceptance/export/result.json`、`phase4-acceptance/export/manifest.json` | 阶段四完整运行 24 项通过，生成 8 份 MOV 和 8 份 WebM。目录选择由测试宿主完成。 |
+| `phase34-audit/after/result.json`、`phase34-audit/fixed-delivery/result.json` | 补漏后复验键盘操作、中文路径和目录失效恢复，并实际导出竖屏 720p／24 fps 的 23 帧 MOV 与 WebM。八档矩阵沿用前一批证据。 |
+
+阶段五接真实 EXE、系统目录选择、重启记忆和桌面引擎解码。阶段六重跑总验收并交接 G5 剪映实测。
+
+### 1. 预览和构图（FR-01）
+
+1. 修复前后都从普通编辑台导入佩雷斯 MP4 与 JSON，两种顺序各跑一次。等待视频解码、seek 完成，选择没有叠卡或遮挡的时刻。用 FFmpeg 从原片取同一帧，按应有居中缩放对齐后比较可见区域。保存预期图、实图和差异图，排除 UI 及色彩解码误差。无法解码必须报错，换测试片不能代替真片。
+2. 自动生成带不同颜色四边和中心圆的高分辨率短片，覆盖同画幅与横竖相反、两种窗口大小；测四边标记都可见、留边对称、中心圆保持比例、时间线及侧栏可操作。另用 focus-card 片段记录进入前、框内及退出后帧，验证回到完整构图。
+3. 经导出视图注入真实 doc 并截横竖各一帧，对照同环境基线，核对 stageGeom 横屏四个基准数值及竖屏落位；720 按同一比例映射至输出尺寸。
+
+### 2. 八档成品（FR-02、FR-03）
+
+生成带可测透明背景、半透明边缘和定时标记的两秒编排，另以实际卡测布局。由正常导出请求顺序跑八个短作业，每档均生成 MOV 和 WebM。24 fps 应为 48 帧，30 fps 应为 60 帧。另跑旧无预设作业和横屏 30000/1001，记录回归。前台至少通过真实面板实际触发各种预设选项，核对送出字段；保留一条完整桌面点击链。
+
+```powershell
+ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=codec_name,profile,width,height,avg_frame_rate,nb_read_frames,pix_fmt,color_space -of json "$mov"
+```
+
+用实际生成的路径赋值给 $mov。逐份解码，MOV 校验 ProRes 4444、BT.709、alpha 实值；VP9 以支持 alpha 的 libvpx-vp9 解码。用两种已知底色合成同一帧，按 MOV 预乘方式比较透明区、实体和羽化边缘；不能只读像素格式。按同一时刻对齐 720/1080，检查卡片边界（归一到 720 后允许 2 像素栅格差）及标记起止（最多一帧）。有音效时核对音轨和时间位置。自动报告实际尺寸、帧率分数和误差。
+
+### 3. 真实桌面与目录（FR-04、FR-05）
+
+由脚本从项目以外的目录启动构建出的 EXE。以窗口进程、标题和可访问控件确认主窗出现；日常模式不打开外部浏览器。用隔离 profile 和仅测试时启用的 WebView2 调试连接执行真正的导入/导出操作；系统文件夹框用 Windows UI Automation 选择中文目录并测试取消。用佩雷斯原件完成一次从桌面启动到实际成品落盘的完整流程。长导出先检查工作盘余量；空间不足明确报告，独立短矩阵继续执行。
+
+重启检查上次成功路径；依次测试不可写或失效目录、同名成品、重复提交和额外交付失败后的重试。验证已存在的同名文件不被覆盖、成品路径和界面反馈一致。模拟已有实例/端口占用，验证外部进程存活；退出后验证属于本实例的子进程均已回收。替身测试只覆盖故障分支；至少一次实测原生目录选择器。
+
+### 4. 本机备包，G5 剪映实收（规格成功标准 2）
+
+**Agent 在本机完成**：从同一验收批次收集八份新导出的短 MOV，按横屏 24、横屏 30、竖屏 24、竖屏 30 分为四组。每组放入 720p 和 1080p 各一份、与该组匹配的参考底片，以及标明帧号和时间码的预期合成画面。竖屏底片取自佩雷斯原片，横屏用标为测试用的横向底片。案例自带旧成品只作参考。包内另附操作单和结果表，列明每个样本的轨道放置位置、检查帧、预期起止点及一帧容差。由本机脚本先校验八份文件、清单哈希、参考图及相对路径，再在不同目录解包检查。交付时提供包位置、大小和校验值，Kai 只需迁移一个包。
+
+**Kai 在 G5 完成一次集中操作**：解包，在剪映按操作单建立四条匹配的测试时间线。每组底片与两份 MOV 按操作单分段对齐，检查底片透出、构图和动效起止。记录剪映版本；每组保存一段覆盖两份样片的剪映短成片，或保存覆盖两档及检查时间码的时间线截图。回传证据后由 Agent 对照参考画面和时间点，填写八档结果。证据不足的项目保留待验，仅补缺失项。
+
+交包时分别列出本机自动检查结果和“G5 剪映待验”；实际收到对应证据后再更新剪映结果。

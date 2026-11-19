@@ -176,6 +176,46 @@ async function publish(directory: string, stem: string, extension: string, stage
   }
 }
 
+const exportSuffix = {
+  mov: ".mov", webm: ".webm", sfxSheet: "-音效清单.txt", camNote: "-合成说明.txt",
+} as const;
+type ExportFile = keyof typeof exportSuffix;
+export type RenderedExport = Partial<Record<ExportFile, string | null>> & {
+  ok: boolean;
+  error?: string;
+  stageDir?: string;
+  dir: string | null;
+};
+
+export async function publishExport(
+  files: RenderedExport,
+  directory: string,
+  verifyDirectory: () => Promise<void>,
+) {
+  const results: Partial<Record<ExportFile, { path?: string; error?: string }>> = {};
+  const source = files.mov || files.webm;
+  let stem = source ? path.parse(source).name : "";
+  for (const key of Object.keys(exportSuffix) as ExportFile[]) {
+    const file = files[key];
+    if (!file) {
+      if (key === "mov" || key === "webm") results[key] = { error: "编码未生成此格式。" };
+      continue;
+    }
+    try {
+      await verifyDirectory();
+      const dest = await publish(directory, stem, exportSuffix[key], async (draft) => {
+        await fs.copyFile(file, draft, constants.COPYFILE_EXCL);
+        await verifyDirectory();
+      });
+      results[key] = { path: dest };
+      if (key === "mov") stem = path.parse(dest).name;
+    } catch (error) {
+      results[key] = { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+  return results;
+}
+
 type Delivery = { root: string; stem: string; mov: string };
 const pending = new Map<string, Delivery>();
 
@@ -187,6 +227,7 @@ export async function deliveryTarget(input: { root?: unknown; subtitle?: unknown
 async function deliver({ root, stem, mov }: Delivery) {
   if (await fs.realpath(root) !== root) throw new Error("制作目录已变更，请重新导出。");
   const directory = await childDirectory(root, BROLL, true);
+  if (await fs.realpath(path.dirname(mov)) === await fs.realpath(directory)) return mov;
   return publish(directory, stem, ".mov", (file) => fs.copyFile(mov, file, constants.COPYFILE_EXCL));
 }
 

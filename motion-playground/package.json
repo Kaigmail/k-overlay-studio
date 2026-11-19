@@ -17,6 +17,7 @@
     "check:motion": "node scripts/check-motion.mjs",
     "sync:agent-skills": "node scripts/sync-agent-skills.mjs",
     "check:agent-skills": "node scripts/sync-agent-skills.mjs --check",
+    "verify:002": "node scripts/verify-002.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

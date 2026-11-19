@@ -338,6 +338,7 @@ export function Canvas({
                       width: g.w,
                       height: g.h,
                       borderRadius: g.r,
+                      objectFit: "cover",
                       objectPosition: "50% 45%",
                       ...(timed ? { transition: "none" } : {}),
                     } as React.CSSProperties;

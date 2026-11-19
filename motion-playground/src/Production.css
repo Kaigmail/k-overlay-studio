@@ -137,6 +137,31 @@
 .production-editname h1 { margin: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .production-editname button { flex: none; }
 .production-editactions { justify-content: flex-end; }
+
+.production-export-dialog {
+  width: min(30rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: var(--ink);
+  background: var(--bg-panel);
+}
+.production-export-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.production-export-dialog h2 { margin: 0 0 1rem; font-size: 1rem; }
+.production-export-dialog label { display: grid; gap: .4rem; margin: .8rem 0; }
+.production-export-dialog select, .production-export-dialog button {
+  padding: .5rem .75rem;
+  color: inherit;
+  background: var(--fill-subtle);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+}
+.production-export-dialog output { overflow-wrap: anywhere; color: var(--ink-muted); }
+.production-export-dialog .production-actions { margin-top: .75rem; }
+.production-export-dialog button.production-primary {
+  color: #14251c;
+  background: #a8e0c1;
+}
 .production-shelf-tabs { margin-bottom: 8px; }
 .production-editor > .tlb { flex: none; width: auto; }
 .tlb-card-label {

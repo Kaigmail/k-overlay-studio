@@ -379,7 +379,7 @@ function renderControl(
     <ControlRow
       key={c.key}
       control={c}
-      value={params[c.key]}
+      value={c.key === "bgLightness" ? Number(params[c.key]) || 0 : params[c.key]}
       onChange={(v) => onChange(c.key, v)}
     />
   );
