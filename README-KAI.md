@@ -49,12 +49,8 @@ npx puppeteer browsers install chrome  # 确保已安装锁定版本的导出浏
 npm run dev                       # ③ 启动编辑台
 ```
 
-浏览器打开 **http://localhost:5177** 就是编辑台。之后每次用:
-`cd motion-playground && npm run dev`,或者双击 `motion-playground` 里的
-`start-k-overlay-studio.bat`（Windows）或 `start-k-overlay-studio.command`（macOS）。
-
-- Windows 双击 `stop-k-overlay-studio.bat` 停止。它调用同目录的 `stop-k-overlay-studio.ps1`。
-- macOS 在启动工作台的终端按 Ctrl+C 停止。
+- **Windows 桌面启动**。先结束前面运行的 `npm run dev`，在 `motion-playground` 执行一次 `npm run build:desktop`。之后双击 `desktop/bin/K-Overlay-Studio.exe` 打开独立编辑窗口，关闭窗口即可退出。EXE 随项目使用，依赖本机 WebView2、Node.js 和导出环境，请保留在原目录。
+- **浏览器启动**。运行 `npm run dev` 后打开 **http://localhost:5177**，也可双击 `motion-playground` 里的 `start-k-overlay-studio.bat`（Windows）或 `start-k-overlay-studio.command`（macOS）。Windows 可双击 `stop-k-overlay-studio.bat` 停止，macOS 在启动终端按 Ctrl+C。
 - 旧快捷方式仍可用。新旧文件名对照见[安装指南](安装指南.md#第-5-步启动和停止)。
 
 > npm 下载慢:换国内镜像再装——
@@ -98,7 +94,7 @@ npm run dev                       # ③ 启动编辑台
 1. **准备字幕。** 在剪映识别字幕后导出 SRT，或用 Whisper 转写。在准备页输入本期制作根目录，点「读取目录」扫描 `Word` 下的字幕。也可以点「选择 SRT 文件」打开任意位置的字幕，根目录可留空。
 2. **交给 Agent。** 点「复制给 Agent」，把指令粘贴到在仓库根目录打开的 Codex 或 Claude Code。Agent 按指令里的路径交稿。手选 SRT 且根目录留空时，字幕副本和交稿位于本机临时目录。
 3. **确认并微调。** 点「读取编排结果」拿到 Agent 的交稿，也可以点「选择 JSON 文件」打开另存的编排。核对画幅、卡数和待补项后，点「应用到时间轴」。准备页也有「手动编排」和「导入已有编排」入口。
-4. **导出。** 已读取制作根目录时，透明 MOV 交付到 `Video/B-roll`，手调 JSON 可单独导出到 `Projects/overlay-studio/edited`。根目录留空时，MOV 位于 `motion-playground/exports/output/`，JSON 由浏览器下载。
+4. **导出。** 在导出面板选清晰度和帧率，核对尺寸与成品路径后点「开始导出」。默认成品位置为 `motion-playground/exports/output/`。在 Windows 桌面窗口可点「选择文件夹」，MOV 和 WebM 都写入该目录，两份都成功后才记住这次目录。已读取制作根目录的项目也会按原交稿流程将 MOV 交到该期的 `Video/B-roll`。手调 JSON 可单独交到 `Projects/overlay-studio/edited`，或在未读取制作根目录时由浏览器下载。
 5. **合成。** 把透明 MOV 拖进剪映，放在原片上方的轨道。
 
 也可以直接在仓库根目录请 Agent「根据 SRT 生成动效」。仓库内置 `overlay-fx-generator`，各工具入口如下。
@@ -117,7 +113,8 @@ npm run dev                       # ③ 启动编辑台
 ## 9:16 竖屏工作流(Kai 定版,与原版的区别)
 
 - **切画布**:编辑台顶栏切换 16:9 / 9:16,确认后存进编排 JSON 的 `aspect` 字段;
-  旧的横屏编排不写这个字段就是 16:9,行为和原版完全一致。9:16 导出自动 30fps(横屏 29.97)。
+  旧的横屏编排省略这个字段时按 16:9 打开。
+- **导出规格**。横竖屏都可选 1080p／24 fps、1080p／30 fps、720p／24 fps、720p／30 fps。横屏尺寸为 1920×1080 或 1280×720，竖屏为 1080×1920 或 720×1280。旧横屏项目也可选 1080p／29.97 fps。选与剪映时间线一致的画幅和帧率。
 - **安全区**：按《画板 1》取 1080×1920 透明区域，上边 y=268，下边 y=1483，左边 x=59。右边在 y=769 处从 x=1017 收到 x=887，给平台按钮让位。编辑台的遮罩显示这个缺口；白模和遮罩仅用于预览。
 - **落位**：章节条占 y=284–338；上带 y=352–690 放主卡，中间留人脸，下带 y=1010–1350 放副卡，字幕用 y=1370–1460。右锚和居中卡进下带。内容太大时会等比缩小，原编排的尺寸和微调参数仍保留。
 - **色义 A 案(定版)**:颜色不表涨跌——内容横跨 A 股与美股,红绿含义相反,必然误导一半观众。

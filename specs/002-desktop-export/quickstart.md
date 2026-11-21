@@ -30,13 +30,15 @@ npm run verify:002 -- --suite geometry --run-id $run --fixture-run-id $fixtures
 npm run verify:002 -- --suite export --run-id ('export-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) --fixture-run-id $fixtures
 ```
 
-真实桌面验收使用产品端口，遇到占用时保留现有进程。构建生成 `desktop/bin/K-Overlay-Studio.exe`，日常从该位置双击启动。当前工作站已有验证过的 Puppeteer Chrome 时，可用 `npm run build:desktop -- -RendererPath '浏览器可执行文件的绝对路径'` 写入本机配置。常规构建会沿用此配置或 Puppeteer 缓存。G5 入口由阶段六接入。
+真实桌面验收使用产品端口，遇到占用时保留现有进程。构建生成 `desktop/bin/K-Overlay-Studio.exe`，日常从该位置双击启动。当前工作站已有验证过的 Puppeteer Chrome 时，可用 `npm run build:desktop -- -RendererPath '浏览器可执行文件的绝对路径'` 写入本机配置。常规构建会沿用此配置或 Puppeteer 缓存。
 
 ```powershell
 $caseDir = 'D:\小米互传接收站\K-Overlay-Studio-佩雷斯真实案例-002开发用'
 npm run build:desktop
 npm run verify:002 -- --suite desktop --case-dir "$caseDir"
-npm run verify:002 -- --suite g5-handoff
+$exportRun = '<已通过的 export 批次 ID>'
+$handoffRun = 'g5-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+npm run verify:002 -- --suite g5-handoff --run-id $handoffRun --export-run-id $exportRun --case-dir "$caseDir"
 ```
 
 每次生成 run-id，报告含运行环境、实际命令、输入校验值、测试配置、时间点、实测值、证据路径、分项结论。G5 打包阶段读取本轮已通过检查的实际成品清单，可用显式 run-id 重试。PNG、MOV、WebM、临时 profile 和 JSON 证据不入库；保留失败样本直到定位。
@@ -65,7 +67,25 @@ T016–T022 已完成。本机桌面验收批次为 `phase5-desktop-verified`，
 
 阶段五复查批次 `phase5-audit-close/desktop/result.json` 的 15 项均通过。新增证据覆盖正在抽帧时取消并清理未完成缓存、导出中返回编辑台后再等待退出，以及默认目录导出成功后重启恢复默认目录。桌面服务跳过导出产物和抽帧缓存的文件监听，并通过本地接口按需提供 JPEG。关闭控制请求使用独立连接，服务超时时会要求确认是否强制退出。另有 `phase5-audit-frame-http/result.json` 记录 JPEG 读取，`phase5-audit-browser-final/smoke/result.json` 记录旧网页入口复验。
 
-阶段六重跑总验收并交接 G5 剪映实测。
+## 阶段六总验收与交接
+
+本机总验收记录在 `phase6-final/acceptance/local.json`。产品源码对应 `b2b7c51`，三个构建与检查命令 `build`、`check:cards`、`build:desktop` 均通过。以下路径相对于本机验收根目录。
+
+| 记录 | 结果 |
+| --- | --- |
+| `phase6-preview-baseline/preview/result.json`、`phase6-final/geometry/result.json` | 预览 22 项、构图 16 项通过。历史对照使用原夹具目录，本轮新生成的 7 份夹具与原夹具逐份 SHA-256 一致。 |
+| `phase6-export-verified/export/result.json`、`phase6-export-verified/export/manifest.json` | 25 项通过。八档生成 8 MOV 和 8 WebM，也通过旧作业、横屏 29.97 和发布异常检查。保留前两轮超时记录，最终批次独立重跑整套矩阵。 |
+| `phase6-final/desktop/result.json` | 真实 EXE 15 项通过。使用佩雷斯原片预览，以及 2.5 秒交付短样，复验原生目录选择、双格式发布、重启记忆与退出回收。 |
+| `phase6-final/g5-handoff/result.json` | 已用 `phase6-export-verified` 批次生成 G5 ZIP，解包后核对 55 份文件的路径和 SHA-256，并检查操作单链接。包内含 8 MOV、4 段底片、40 张参考图、操作单、结果表与清单。 |
+| `phase6-final/acceptance/g5.json`、`phase6-final/acceptance/G5-结果表.md` | 2026-11-21 收到 Kai 在 G5 的四份剪映成片。八档透明、构图和进退场通过，进退场各与参考相差 0 帧。成片的 24 fps 组各 96 帧，30 fps 组各 120 帧。剪映版本号未记录，横屏深色测试底片上的卡片底色比参考略浅。 |
+
+`acceptance/local.json` 保存交包时的本机验收快照，阶段六最终结论见 `acceptance/g5.json`。回传成片、逐帧测量和画面对照图见 `acceptance/g5-evidence/`。
+
+2026-11-21 收尾复查再次核对原交接 ZIP、清单所列 54 个文件、8 份源 MOV 和 4 份回传成片的 SHA-256。使用 `acceptance/g5-evidence/recheck.py` 从归档成片复算，八档帧号与原报告一致。竖屏 30 fps 的 1080p 段在时间线 F111、F112、F114、F115、F116 触发局部差分，逐帧查看确认五帧均只有底片，动效没有重现。复算命令为 `python <recheck.py 的路径> <新的输出目录>`，依赖 FFmpeg、NumPy 和 Pillow。
+
+打包脚本逐档核对导出通过记录中的作业 ID 和 MOV 路径。`phase6-audit-20261121-120016/g5-handoff/result.json` 记录重打包及解包复验通过，`phase6-altered-20261121-120016/g5-handoff/result.json` 记录作业 ID 不匹配时拒绝打包。G5 实收继续对应原交接 ZIP 的 SHA-256。
+
+验收脚本遇到已确认结束的渲染页导航超时会重新提交一次同档位，并在成功条目里记录首次失败。最终八档批次无此重试。
 
 ### 1. 预览和构图（FR-01）
 

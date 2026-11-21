@@ -47,10 +47,10 @@
 
 ## 阶段六 · 总验收和 G5 交接
 
-- [ ] T023 更新仓库根 `README-KAI.md` 的启动、目录与四档选择说明；依 `specs/002-desktop-export/quickstart.md` 在同一版本重跑 build、check:cards、build:desktop、preview/export/desktop，汇总独立结果、版本、成品位置和待验项至 `acceptance/local.json`。
-- [ ] T024 在 `scripts/verify-002/g5-handoff.mjs` 实现并执行 g5-handoff；从通过检查的同一批次提取八个新 MOV，按横/竖 × 24/30 配底片、带帧号参考图、轨道偏移/起止时间、操作单和八行结果表，校验哈希与相对路径，在另一目录解包复查。交付一个包，报告路径、大小与 SHA-256，状态为“G5 剪映待验”。
-- [ ] T025 Kai 在 G5 按包内 `G5/操作单.md` 集中验证四条剪映时间线，每条放入 720p 和 1080p 两份 MOV；记录剪映版本、透明、构图与进出帧，回传覆盖八档的短成片或带时间码截图。
-- [ ] T026 Agent 依据 `G5/结果表.md` 和 G5 回传证据逐档对照，写入 `acceptance/g5.json` 并与本机结果汇总；证据缺失保留待验，失败项注明档位、时间点和复测方法。
+- [X] T023 更新仓库根 `README-KAI.md` 的启动、目录与四档选择说明；依 `specs/002-desktop-export/quickstart.md` 在同一版本重跑 build、check:cards、build:desktop、preview/export/desktop，汇总独立结果、版本、成品位置和待验项至 `acceptance/local.json`。
+- [X] T024 在 `scripts/verify-002/g5-handoff.mjs` 实现并执行 g5-handoff；从通过检查的同一批次提取八个新 MOV，按横/竖 × 24/30 配底片、带帧号参考图、轨道偏移/起止时间、操作单和八行结果表，校验哈希与相对路径，在另一目录解包复查。交付一个包，报告路径、大小与 SHA-256，状态为“G5 剪映待验”。
+- [X] T025 Kai 在 G5 按包内 `G5/操作单.md` 集中验证四条剪映时间线，每条放入 720p 和 1080p 两份 MOV；记录剪映版本、透明、构图与进出帧，回传覆盖八档的短成片或带时间码截图。2026-11-21 已收到四份短成片，剪映具体版本号未记录。
+- [X] T026 Agent 依据 `G5/结果表.md` 和 G5 回传证据逐档对照，写入 `acceptance/g5.json` 并与本机结果汇总；证据缺失保留待验，失败项注明档位、时间点和复测方法。八档透明、构图和时间均通过，进出误差均为 0 帧。
 
 ## 依赖、并行和交付顺序
 

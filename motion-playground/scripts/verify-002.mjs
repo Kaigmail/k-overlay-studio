@@ -11,6 +11,7 @@ import { verifyGeometry } from "./verify-002/geometry.mjs";
 import { verifyPreview } from "./verify-002/preview.mjs";
 import { verifyExport } from "./verify-002/export.mjs";
 import { verifyDesktop } from "./verify-002/desktop.mjs";
+import { verifyG5Handoff } from "./verify-002/g5-handoff.mjs";
 
 const exec = promisify(execFile);
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -22,9 +23,9 @@ const suites = new Map([
   ["geometry", verifyGeometry],
   ["export", verifyExport],
   ["desktop", verifyDesktop],
-  ["g5-handoff", null],
+  ["g5-handoff", verifyG5Handoff],
 ]);
-const usage = "npm run verify:002 -- --suite <smoke|fixtures|preview|geometry|export|desktop|g5-handoff> [--case-dir <path>] [--run-id <id>] [--fixture-run-id <id>] [--baseline-run-id <id>]";
+const usage = "npm run verify:002 -- --suite <smoke|fixtures|preview|geometry|export|desktop|g5-handoff> [--case-dir <path>] [--run-id <id>] [--fixture-run-id <id>] [--baseline-run-id <id>] [--export-run-id <id>]";
 
 async function isolateWorkspace(evidenceDir) {
   const root = join(evidenceDir, "workspace");
@@ -143,6 +144,7 @@ async function main() {
       "run-id": { type: "string" },
       "fixture-run-id": { type: "string" },
       "baseline-run-id": { type: "string" },
+      "export-run-id": { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -156,7 +158,8 @@ async function main() {
   const runId = values["run-id"] ?? `${new Date().toISOString().replace(/[-:.]/g, "")}-${randomUUID().slice(0, 8)}`;
   const fixtureRunId = values["fixture-run-id"] ?? runId;
   const baselineRunId = values["baseline-run-id"];
-  const runIds = baselineRunId === undefined ? [runId, fixtureRunId] : [runId, fixtureRunId, baselineRunId];
+  const exportRunId = values["export-run-id"] ?? runId;
+  const runIds = [runId, fixtureRunId, baselineRunId, exportRunId].filter((id) => id !== undefined);
   if (!runIds.every((id) => /^[a-z0-9][a-z0-9_-]{0,79}$/i.test(id))) {
     throw new Error("批次 ID 仅接受 1–80 个英文字母、数字、连字符或下划线，并须以字母或数字开头。");
   }
@@ -192,6 +195,7 @@ async function main() {
   };
   const context = {
     evidenceDir,
+    exportDir: join(evidenceRoot, exportRunId, "export"),
     baselineDir: baselineRunId && join(evidenceRoot, baselineRunId, suite),
     caseDir,
     signal: controller.signal,

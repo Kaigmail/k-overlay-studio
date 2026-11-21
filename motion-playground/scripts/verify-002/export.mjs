@@ -90,21 +90,36 @@ async function runPanel(context, editor, doc, overlayFile, selected, manifest) {
           if (resolution === "1080p" && fps === 24) {
             await page.screenshot({ path: join(context.evidenceDir, `panel-${label}.png`) });
           }
-          const upcoming = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/export", { timeout: 240_000 });
-          await click("开始导出");
-          const response = await upcoming;
+          const submit = async () => {
+            const [response] = await Promise.all([
+              page.waitForResponse((response) => new URL(response.url()).pathname === "/api/export", { timeout: 240_000 }),
+              click("开始导出"),
+            ]);
+            const result = await response.json();
+            await page.waitForSelector(".production-delivery");
+            return { response, result };
+          };
+          let { response, result } = await submit();
+          let rendererRetry;
+          if (!result.ok && String(result.error).includes("原始错误:TimeoutError: Navigation timeout")) {
+            rendererRetry = { jobId: result.jobId, error: result.error };
+            await assertTerminal(editor.url, result);
+            console.log(`retrying ${label}: renderer navigation timed out`);
+            await open();
+            await page.waitForSelector(dialog);
+            assert.equal(await page.$eval(`${dialog} select`, (select) => select.value), `${resolution}:${fps}`);
+            ({ response, result } = await submit());
+          }
           const request = response.request().postData() ?? await response.request().fetchPostData();
           const body = JSON.parse(request);
           assert.deepEqual(body.preset, { resolution, fps });
           assert.equal(body.doc.aspect ?? "16:9", doc.aspect);
           assert.equal(body.duration, 2);
           assert.equal(body.destinationId, selected.destinationId);
-          const result = await response.json();
           assert.ok(result.ok && result.mov && result.webm, JSON.stringify(result));
           assert.equal(dirname(result.mov), selected.path);
           assert.equal(dirname(result.webm), selected.path);
           const status = await assertTerminal(editor.url, result);
-          await page.waitForSelector(".production-delivery");
           const notices = dialogs.splice(0);
           const unexpected = notices.filter((notice) => !notice.startsWith("💡 刚才这份「AI 排的 vs 你改完的」"));
           assert.equal(unexpected.length, 0, unexpected.join("；"));
@@ -114,9 +129,9 @@ async function runPanel(context, editor, doc, overlayFile, selected, manifest) {
           const remembered = await page.evaluate(() =>
             window.__verify002Host.messages.filter(({ type }) => type === "remember-export-directory").at(-1));
           assert.equal(remembered?.destinationId, selected.destinationId);
-          const item = { label, aspect: doc.aspect, resolution, fps, body, result, status, mov, webm, notices };
+          const item = { label, aspect: doc.aspect, resolution, fps, body, result, status, mov, webm, notices, rendererRetry };
           manifest.push(item);
-          return { label, jobId: result.jobId, files: result.files, frames: expected.frames };
+          return { label, jobId: result.jobId, files: result.files, frames: expected.frames, rendererRetry };
         });
       }
     }
