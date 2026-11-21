@@ -1,12 +1,13 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { spawn } from 'node:child_process'
-import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { deliverMov, deliveryTarget, localRequest, productionApi, publishExport, type RenderedExport } from './scripts/production-api.ts'
+import { deliverMov, deliveryTarget, describeSubtitle, importSubtitleBytes, localRequest, productionApi, publishExport, saveOverlayJson, type RenderedExport } from './scripts/production-api.ts'
+import type { Subtitle } from './src/overlay/production.ts'
 import { resolveExport } from './src/overlay/export-preset.ts'
 
 /** 上传落盘:写草稿 → 誊正。两件事必须守住 ——
@@ -129,6 +130,8 @@ function overlayExport(): Plugin {
   let desktopClosing = false
   let desktopCancelled = false
   type Destination = { directory: string; dev: bigint; ino: bigint }
+  type SubtitleDestination = Destination & { subtitle: Subtitle; stem: string; round: number }
+  const subtitleDestinations = new Map<string, SubtitleDestination>()
   const destinations = new Map<string, Destination>()
   let lastDestination: { destinationId: string | null; path: string } | undefined
   // 导出进度(GET /api/export-status 轮询用):从脚本 stdout 解析
@@ -196,14 +199,125 @@ function overlayExport(): Plugin {
         }
         res.end(JSON.stringify({ pid: process.pid, busy, lastDestination, canStop: desktopCancelled }))
       })
-      const destinationFor = async (input: unknown): Promise<Destination> => {
+      const destinationFor = async (input: unknown, requireWritable = true): Promise<Destination> => {
         if (typeof input !== 'string' || !path.isAbsolute(input)) throw new Error('请选择有效的成品目录。')
         const directory = await fs.promises.realpath(input)
         const info = await fs.promises.stat(directory, { bigint: true })
         if (!info.isDirectory()) throw new Error('选择的位置不是文件夹。')
-        await fs.promises.access(directory, fs.constants.W_OK)
+        if (requireWritable) await fs.promises.access(directory, fs.constants.W_OK)
         return { directory, dev: info.dev, ino: info.ino }
       }
+      const verifyRegisteredDirectory = async (destination: Destination) => {
+        try {
+          const current = await destinationFor(destination.directory)
+          if (current.directory === destination.directory && current.dev === destination.dev && current.ino === destination.ino) return
+        } catch { /* Return the same error for replaced, missing and read-only directories. */ }
+        throw new Error('所选目录已失效或不可写，请重新选择。')
+      }
+      const readSubtitleBytes = async (file: string) => {
+        const handle = await fs.promises.open(file, 'r')
+        try {
+          const stat = await handle.stat()
+          if (!stat.isFile() || stat.size > 10 * 1024 * 1024) throw new Error('请选择不超过 10 MB 的 SRT 文件。')
+          return await handle.readFile()
+        } finally {
+          await handle.close()
+        }
+      }
+      const agentFile = (output: SubtitleDestination) =>
+        path.join(output.directory, `${output.stem}-Agent-${String(output.round).padStart(2, '0')}.json`)
+      const latestRound = async (output: SubtitleDestination) => {
+        const prefix = `${output.stem}-Agent-`.toLowerCase()
+        const files = await fs.promises.readdir(output.directory)
+        return files.reduce((highest, name) => {
+          if (!name.toLowerCase().startsWith(prefix)) return highest
+          const match = /^(\d{2,8})\.json$/i.exec(name.slice(prefix.length))
+          return match ? Math.max(highest, Number(match[1])) : highest
+        }, 0)
+      }
+      const outputInfo = async (destinationId: string, output: SubtitleDestination) => {
+        const writable = await verifyRegisteredDirectory(output).then(() => true, () => false)
+        return { destinationId, path: output.directory, subtitle: output.subtitle, agent: agentFile(output), writable }
+      }
+      const registerSubtitleOutput = async (directory: Destination, subtitle: Subtitle, stem: string) => {
+        const destinationId = randomUUID()
+        const output = { ...directory, subtitle, stem, round: 1 }
+        output.round = Math.max(1, await latestRound(output))
+        destinations.set(destinationId, directory)
+        subtitleDestinations.set(destinationId, output)
+        return outputInfo(destinationId, output)
+      }
+      server.middlewares.use('/api/subtitle-output', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json')
+        const nativePicker = req.url === '/import' || req.url === '/relocate'
+        if (req.method !== 'POST' || !(nativePicker ? authorized(req) : localRequest(req))) {
+          res.statusCode = 403
+          res.end(JSON.stringify({ error: '字幕输出仅限本机工作台。' }))
+          return
+        }
+        try {
+          let body = ''
+          req.setEncoding('utf8')
+          for await (const chunk of req) {
+            body += chunk
+            if (body.length > 16 * 1024 * 1024) throw new Error('请求内容太大。')
+          }
+          const input = JSON.parse(body)
+          if (req.url === '/import') {
+            if (typeof input.path !== 'string' || !path.isAbsolute(input.path) || path.extname(input.path).toLowerCase() !== '.srt') {
+              throw new Error('请选择有效的 SRT 文件。')
+            }
+            const source = await fs.promises.realpath(input.path)
+            const name = path.basename(input.path)
+            const bytes = await readSubtitleBytes(source)
+            const selected = describeSubtitle(bytes, source, name)
+            if (!selected) throw new Error('选中的 SRT 没有有效的字幕条目。')
+            const destination = await destinationFor(path.dirname(input.path), false)
+            const stem = (path.parse(name).name.slice(0, 120).trim() || '本期') + '-动效'
+            const production = await importSubtitleBytes(name, bytes, path.dirname(server.config.root))
+            const output = await registerSubtitleOutput(destination, selected.subtitle, stem)
+            res.end(JSON.stringify({ production, output }))
+            return
+          }
+          const output = subtitleDestinations.get(input.destinationId)
+          if (!output) throw new Error('字幕输出目录已失效，请重新选择 SRT。')
+          if (req.url === '/relocate') {
+            res.end(JSON.stringify(await registerSubtitleOutput(await destinationFor(input.path), output.subtitle, output.stem)))
+          } else if (req.url === '/next') {
+            await verifyRegisteredDirectory(output)
+            const latest = await latestRound(output)
+            output.round = Math.max(output.round, latest) + 1
+            res.end(JSON.stringify(await outputInfo(input.destinationId, output)))
+          } else if (req.url === '/save') {
+            await verifyRegisteredDirectory(output)
+            res.end(JSON.stringify({ path: await saveOverlayJson(output.directory, output.stem, input.doc) }))
+          } else if (req.url === '/read' || req.url === '/lines') {
+            const selected = await describeSubtitle(await readSubtitleBytes(output.subtitle.path), output.subtitle.path, output.subtitle.relative)
+            if (!selected || selected.subtitle.sha256 !== output.subtitle.sha256) {
+              throw new Error('原始字幕内容已变更，请重新选择 SRT 并复制指令。')
+            }
+            if (req.url === '/lines') {
+              res.end(JSON.stringify({ lines: selected.lines }))
+              return
+            }
+            const file = agentFile(output)
+            const info = await fs.promises.lstat(file).catch((error) => {
+              if (error?.code === 'ENOENT') throw new Error(`尚未找到交稿：${file}`)
+              throw error
+            })
+            if (!info.isFile() || info.size > 16 * 1024 * 1024) throw new Error('Agent 交稿应为有效的 JSON 文件，且不能超过 16 MB。')
+            const bytes = await fs.promises.readFile(file)
+            const identity = createHash('sha256').update(output.directory).update('\0').update(output.subtitle.path).update('\0').update(bytes).digest('hex')
+            res.end(JSON.stringify({ ...selected, text: new TextDecoder().decode(bytes), identity }))
+          } else {
+            res.statusCode = 404
+            res.end(JSON.stringify({ error: '此目录操作不存在。' }))
+          }
+        } catch (error) {
+          res.statusCode = 400
+          res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))
+        }
+      })
       server.middlewares.use('/api/export-destination', async (req, res) => {
         res.setHeader('Content-Type', 'application/json')
         if (req.method !== 'POST' || !authorized(req)) {
@@ -289,14 +403,7 @@ function overlayExport(): Plugin {
                 await fs.promises.mkdir(defaultDirectory, { recursive: true })
                 return
               }
-              try {
-                const current = await destinationFor(directory)
-                if (current.directory !== directory || current.dev !== destination.dev || current.ino !== destination.ino) {
-                  throw new Error('目录已更换。')
-                }
-              } catch {
-                throw new Error('所选目录已失效或不可写，请重新选择。')
-              }
+              await verifyRegisteredDirectory(destination)
             }
             await verifyDirectory()
             delete job.delivery
@@ -379,7 +486,7 @@ function overlayExport(): Plugin {
                   error: ok ? undefined : [rendered.error, ...errors].filter(Boolean).join(' '),
                 }
                 if (mov && target) Object.assign(finalResult, await deliverMov(mov, target))
-                if (mov && webm && ((destinationId && destination) || desktopWork)) {
+                if (mov && webm && !subtitleDestinations.has(destinationId ?? '') && ((destinationId && destination) || desktopWork)) {
                   lastDestination = { destinationId: destinationId ?? null, path: directory }
                   finalResult.lastDestination = lastDestination
                 }

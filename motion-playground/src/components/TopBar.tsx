@@ -127,8 +127,6 @@ interface TopBarProps {
   inkColor: string;
   onInkColor: (c: string) => void;
   onUnifyAccent: (accent: string) => void;
-  showGuides: boolean;
-  onToggleGuides: () => void;
   showPerson: boolean;
   onTogglePerson: () => void;
 }
@@ -260,8 +258,6 @@ export function TopBar({
   inkColor,
   onInkColor,
   onUnifyAccent,
-  showGuides,
-  onToggleGuides,
   showPerson,
   onTogglePerson,
 }: TopBarProps) {
@@ -547,18 +543,6 @@ export function TopBar({
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div className="tb-prefs-row">
-                <span>安全区参考线</span>
-                <button
-                  className={`switch ${showGuides ? "is-on" : ""}`}
-                  role="switch"
-                  aria-checked={showGuides}
-                  onClick={onToggleGuides}
-                >
-                  <span className="switch-knob" />
-                </button>
               </div>
 
               <div className="tb-prefs-row">

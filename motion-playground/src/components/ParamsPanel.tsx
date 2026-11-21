@@ -25,6 +25,7 @@ interface ParamsPanelProps {
   layer?: { index: number; total: number };
   /** 时间轴模式:删除选中卡片 */
   onDelete?: (id: string) => void;
+  onResetPlacement?: () => void;
   /** 效果库模式:把当前效果(连同调好的参数)插到时间轴的当前时刻 */
   onAddToTimeline?: () => void;
   /** 效果库模式:插入落点(秒),写进按钮文案让人按之前就知道加到哪 */
@@ -396,6 +397,7 @@ export function ParamsPanel({
   onTimeChange,
   onKindChange,
   onDelete,
+  onResetPlacement,
   onAddToTimeline,
   addAt = 0,
   addSec = 5,
@@ -604,6 +606,11 @@ export function ParamsPanel({
                 <span>{label}</span>
                 <i>{en}</i>
               </div>
+              {id === "layout" && onResetPlacement && (
+                <div className="ctrl">
+                  <button type="button" className="video-btn" onClick={onResetPlacement}>恢复默认位置</button>
+                </div>
+              )}
               {items.map((c) =>
                 renderControl(
                   c,

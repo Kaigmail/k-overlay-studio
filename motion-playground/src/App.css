@@ -275,28 +275,33 @@
   text-transform: uppercase;
 }
 
-/* 参考线 */
-.guide {
-  position: absolute;
-  top: 48px;
-  bottom: 48px;
-  pointer-events: none;
-}
-.guide-safe {
-  left: 720px;
-  right: 720px;
-  border: 1px dashed rgba(245, 245, 247, 0.28);
-  border-radius: 8px;
-}
 /* 用外轮廓画编辑器边框，保持竖屏画布原点和导出视图对齐。 */
 .stage.is-vertical:not(.is-export) {
   border: 0;
   outline: 1px solid var(--hairline);
 }
-.guide-safe916 {
+.canvas-safety-mask {
+  position: absolute;
   inset: 0;
-  background: rgba(39, 28, 40, 0.24);
+  width: 100%;
+  height: 100%;
+  z-index: 70;
+  pointer-events: none;
+  user-select: none;
 }
+.canvas-safety-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  padding: 5px 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--bg-panel);
+  cursor: pointer;
+}
+.canvas-safety-toggle[aria-pressed="true"] { color: var(--production-mint); }
 .stage.is-vertical .person { transform: none; padding: 0; }
 .stage.is-vertical .person-body {
   width: 100%;
@@ -308,28 +313,6 @@
   top: calc(-1 * (var(--person-head) + var(--person-gap)));
 }
 .stage.is-vertical .person-tag { display: none; }
-.guide-safe::after {
-  content: "SAFE";
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  letter-spacing: 0.3em;
-  color: var(--ink-faint);
-}
-.guide-slot {
-  width: 600px;
-  border: 1px dashed rgba(245, 245, 247, 0.16);
-  border-radius: 8px;
-}
-.guide-slot-left {
-  left: 120px;
-}
-.guide-slot-right {
-  right: 120px;
-}
-
 /* 动效槽位:左右各一,内容垂直居中 */
 .slot {
   position: absolute;

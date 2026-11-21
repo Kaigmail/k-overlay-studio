@@ -168,6 +168,8 @@
 
 .vertical-card-fit { position: absolute; inset: 0; transform-origin: top left; pointer-events: none; z-index: 2; }
 .vertical-card-fit :is(.hud-anchor, .slot) { pointer-events: auto; }
+.chapter-plate { pointer-events: none; }
+[data-chapter-drag] .chapter-plate { pointer-events: auto; cursor: grab; touch-action: none; }
 .vertical-card-fit[data-band="chapter"] { z-index: 60; }
 .vertical-card-fit[data-band="caption"] { z-index: 65; }
 
@@ -445,18 +447,6 @@
   transition: opacity 460ms var(--ease) 620ms, transform 460ms var(--ease) 620ms;
 }
 .hud.is-in .uc-tag { opacity: 1; transform: none; }
-
-/* ============ 亮底主题适配:参考线 / 运镜框 ============ */
-/* 亮底下白色参考线不可见 → 换成深色系 */
-.stage[data-theme="light"].is-hud .guide-safe {
-  border-color: rgba(26, 37, 64, 0.24);
-}
-.stage[data-theme="light"].is-hud .guide-safe::after {
-  color: rgba(26, 37, 64, 0.35);
-}
-.stage[data-theme="light"].is-hud .guide-slot {
-  border-color: rgba(26, 37, 64, 0.14);
-}
 
 /* ============ TypeShift 排版流 ============ */
 .ts { flex-direction: column; align-items: center; }

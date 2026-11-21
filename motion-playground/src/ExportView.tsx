@@ -54,7 +54,7 @@ function renderCard(
       : outroFade(t, { start: card.start ?? 0, end: card.end });
   const band = STAGE.h > STAGE.w && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined;
   return (
-    <VerticalCardFit key={card.id} band={band}>
+    <VerticalCardFit key={card.id} band={band} placement={card.params}>
       <div
         style={{
           display: "contents",
@@ -142,7 +142,7 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
     const members = active.filter((m) => m.seg === c.seg);
     const head = members[0];
     rendered.push(
-      <VerticalCardFit key={`seg-${c.seg}`} band={doc.aspect === "9:16" ? "upper" : undefined}>
+      <VerticalCardFit key={`seg-${c.seg}`} placement={head.params} band={doc.aspect === "9:16" ? "upper" : undefined}>
         <div
           className="seg-stack"
           style={{

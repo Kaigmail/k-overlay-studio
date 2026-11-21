@@ -20,7 +20,16 @@ export interface Production {
   rules: string[];
 }
 
+export type OutputDirectory = { destinationId: string; path: string };
+export type SubtitleOutput = OutputDirectory & {
+  subtitle: Subtitle;
+  agent: string;
+  writable: boolean;
+};
+export type DesktopHost = EventTarget & { postMessage: (message: object) => void };
+
 export interface ProductionContext {
+  subtitleOutput?: OutputDirectory;
   directory: Production;
   subtitle: Subtitle | null;
 }
@@ -32,8 +41,16 @@ export interface HandoffRead {
   lines: SrtLine[];
 }
 
-export async function productionRequest<T>(action: string, data: object): Promise<T> {
-  const response = await fetch(`/api/production/${action}`, {
+export function productionRequest<T>(action: string, data: object): Promise<T> {
+  return localRequest(`/api/production/${action}`, data);
+}
+
+export function subtitleOutputRequest<T>(action: string, destinationId: string, data?: object): Promise<T> {
+  return localRequest(`/api/subtitle-output/${action}`, { ...data, destinationId });
+}
+
+async function localRequest<T>(url: string, data: object): Promise<T> {
+  const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),

@@ -5,11 +5,12 @@ import { parseOverlay } from "./types";
 
 export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect: Aspect, brief: string, media: string, externalSubtitle = false) {
   if (!subtitle) return "";
+  const originalSubtitle = subtitle.relative === subtitle.name;
   return [
     "请为这期视频编排 K-Overlay-Studio 动效。先读下列规则及所选 SRT，先分段，再使用现有卡选配，事实和数字须来自字幕或可核查素材。",
-    `本期目录：${directory.root}`,
+    `${originalSubtitle ? "本期输出目录" : "本期目录"}：${directory.root}`,
     `字幕绝对路径：${subtitle.path}`,
-    `字幕相对路径：${subtitle.relative}`,
+    `${originalSubtitle ? "字幕文件名（用于 handoff.srt）" : "字幕相对路径"}：${subtitle.relative}`,
     ...(externalSubtitle ? ["此字幕由工作台手动导入。请按绝对路径读取字幕，并保留模板里的 handoff.srt。"] : []),
     `字幕原始字节 SHA-256：${subtitle.sha256}`,
     `字幕摘要：${subtitle.count} 条，${subtitle.start}–${subtitle.end} 秒`,
@@ -21,6 +22,7 @@ export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect
     "",
     "写稿前重新计算 SRT 原始字节 SHA-256。如已变化，停下并请我重新复制指令。",
     `只交付这一份文件：${directory.agent}`,
+    ...(originalSubtitle ? ["若交稿文件已存在，请停止并请用户在准备页点击「新一轮编排」。"] : []),
     "按需创建它的父目录。请使用 UTF-8 的 OverlayDoc v1，把选出的卡片填入 cards，并保留 version、aspect 和 handoff。请替换 missing 为实际待补项，简短说明需要补什么，无待补项时保留空数组。",
     JSON.stringify({ version: 1, aspect, cards: [], handoff: { srt: subtitle.relative, srtSha256: subtitle.sha256, missing: [] } }, null, 2),
     "只写这一份编排，勿改其他文件。完成后请提示我回工作台点击「读取编排结果」。",
@@ -89,10 +91,13 @@ export function parseHandoff(text: string, subtitle: NonNullable<ProductionConte
   return validateHandoff(parseJson(text), subtitle, aspect);
 }
 
-export function parsePickedOverlay(text: string, subtitle: ProductionContext["subtitle"], aspect: Aspect) {
+export function parsePickedOverlay(text: string, subtitle: ProductionContext["subtitle"], aspect: Aspect, legacySubtitle?: NonNullable<ProductionContext["subtitle"]>) {
   const raw = parseJson(text);
   if (subtitle && raw && Object.hasOwn(raw, "handoff")) {
-    return { ...validateHandoff(raw, subtitle, aspect), verified: true };
+    const relative = raw.handoff?.srt;
+    const selected = legacySubtitle && typeof relative === "string" && relative.replaceAll("\\", "/") === legacySubtitle.relative
+      ? legacySubtitle : subtitle;
+    return { ...validateHandoff(raw, selected, aspect), verified: true };
   }
   const doc = readCards(raw);
   return {

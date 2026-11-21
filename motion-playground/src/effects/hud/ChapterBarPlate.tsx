@@ -121,7 +121,8 @@ export function ChapterBarPlate({ params, playToken }: EffectProps<ChapterBarPar
   }
 
   // ---------- 进场:从顶部滑入 ----------
-  const e = easeOutCubic(prog(te, 0, ENTER));
+  // 选中且暂停时显示完整章节条，方便在动画还没进场的时间点拖动。
+  const e = params.__editingPlacement ? 1 : easeOutCubic(prog(te, 0, ENTER));
 
   let cur = 0;
   for (let i = 0; i < n; i++) if (T >= items[i].start) cur = i;
@@ -157,7 +158,7 @@ export function ChapterBarPlate({ params, playToken }: EffectProps<ChapterBarPar
 
   return (
     <div
-      className="hud"
+      className="hud chapter-plate"
       style={{
         ...offsetVars(params),
         position: "absolute",
@@ -172,7 +173,9 @@ export function ChapterBarPlate({ params, playToken }: EffectProps<ChapterBarPar
         opacity: `calc(var(--fx-outro, 1) * ${(lerp(0.4, 1, e) * (1 - hidden)).toFixed(4)})`,
         ["--hud-acc" as string]: accVar,
         fontFamily: 'var(--hud-font, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif)',
-        pointerEvents: "none",
+        // 竖屏由 VerticalCardFit 在自动落位后应用手调位置。
+        translate: vertical || (!params.manualX && !params.manualY)
+          ? undefined : `${Number(params.manualX) || 0}px ${Number(params.manualY) || 0}px`,
       }}
     >
       {/* 底板:上深下浅 + 底部发丝线 */}

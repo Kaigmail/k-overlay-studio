@@ -9,7 +9,9 @@ import {
 } from "react";
 import type { EffectDef } from "../effects/types";
 import { EFFECTS } from "../effects/registry";
-import { STAGE, VERTICAL_VISIBLE, VERTICAL_PERSON, VERTICAL_STAGE_VARS, VERTICAL_LAYOUT, verticalBand } from "../stage";
+import { STAGE, VERTICAL_PERSON, VERTICAL_STAGE_VARS, VERTICAL_LAYOUT, verticalBand } from "../stage";
+import safePortrait from "../assets/safe-area-916.png";
+import safeLandscape from "../assets/safe-area-169.png";
 import { VerticalCardFit } from "./VerticalCardFit";
 import { focusCamGeomAt } from "../effects/hud/camGeom";
 import { outroFade, type OverlayCard } from "../overlay/types";
@@ -25,12 +27,14 @@ interface CanvasProps {
   playToken: number;
   showGuides: boolean;
   showPerson: boolean;
+  onToggleGuides: () => void;
   videoUrl: string | null;
   fxScale: number;
   /** 时间轴模式:当前时间点应显示的卡片(null = 单特效预览模式) */
   overlayCards?: OverlayCard[] | null;
   /** 时间轴模式:当前播放头时刻(秒),注入给时间感知卡(章节条/字幕层) */
   now?: number;
+  playing?: boolean;
   overlayTheme?: "dark" | "light";
   /** 文字可读性光晕(默认关) */
   glow?: boolean;
@@ -51,6 +55,7 @@ interface CanvasProps {
   onVideoMeta?: (duration: number) => void;
   onNudge?: NudgeFn;
   onPickCard?: (id: string) => void;
+  selectedCardId?: string | null;
 }
 
 /* 画布尺寸见 src/stage.ts */
@@ -79,6 +84,7 @@ function CardShell({
   onNudge,
   onPick,
   snapCtx,
+  chapterDrag,
   children,
 }: {
   cardId: string | null;
@@ -93,9 +99,12 @@ function CardShell({
   onNudge?: NudgeFn;
   onPick?: (id: string) => void;
   snapCtx?: SnapCtx;
+  chapterDrag?: boolean;
   children: ReactNode;
 }) {
   const { w: STAGE_W, h: STAGE_H } = STAGE;
+  const endDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => endDrag.current?.(), []);
   const scale = fxScale * (Number(params.scale) || 1);
   // 有效倍速 = 全局「动画速度」×该卡自己的「动画速度(此卡)」
   const speed = animSpeed * (Number(params.speed) || 1);
@@ -108,6 +117,7 @@ function CardShell({
         ["--fx-outro" as string]: outro,
       }}
       /* 逐卡主题:这张卡自己选的亮/暗覆盖全局(未选则继承) */
+      data-chapter-drag={chapterDrag ? "" : undefined}
       data-card-theme={(params.theme as string) || undefined}
       /* 讲过变浅:挂在这个 display:contents 的壳上,靠后代选择器落到卡根元素,
          所以每一张卡都能用,不必逐卡加参数 */
@@ -123,14 +133,8 @@ function CardShell({
         // 卡内分件拖拽:卡片自己给某块标 data-drag-x/y = 该块的坐标参数名
         // (如手托展示的左右两块),拖它就只改那两个参数,不动整卡 offset。
         const partEl = (e.target as HTMLElement).closest<HTMLElement>("[data-drag-x]");
-        const keyX = partEl?.dataset.dragX || "offsetX";
-        const keyY = partEl?.dataset.dragY || "offsetY";
-        const start = {
-          x: e.clientX,
-          y: e.clientY,
-          ox: Number(params[keyX]) || 0,
-          oy: Number(params[keyY]) || 0,
-        };
+        endDrag.current?.();
+        let manualPlacement = false;
         // 对齐吸附:拖动开始时量一次"被拖元素"(段头=整段容器)和其他元素的舞台坐标
         interface Box { l: number; t: number; r: number; b: number }
         let snap: { m0: Box; others: Box[] } | null = null;
@@ -145,13 +149,14 @@ function CardShell({
             b: (r.bottom - sr.top) / k,
           });
           const contents = e.currentTarget as HTMLElement;
-          const anchor = contents.querySelector<HTMLElement>(".hud-anchor");
+          const anchor = contents.querySelector<HTMLElement>(".hud-anchor, .ctrack-cue, .slot, .chapter-plate");
           const stack = anchor?.closest<HTMLElement>(".seg-stack") ?? null;
           const isHead = !!stack && stack.firstElementChild === contents;
           const moved = isHead ? stack : anchor;
+          manualPlacement = !!moved && (chapterDrag || (!!moved.closest(".vertical-card-fit") && (!stack || isHead)));
           if (moved) {
             const others: Box[] = [];
-            stageEl.querySelectorAll<HTMLElement>(".hud-anchor, .seg-stack").forEach((el) => {
+            stageEl.querySelectorAll<HTMLElement>(".hud-anchor, .seg-stack, .chapter-plate").forEach((el) => {
               if (el === moved || moved.contains(el) || el.contains(moved)) return;
               others.push(toStage(el.getBoundingClientRect()));
             });
@@ -159,15 +164,24 @@ function CardShell({
           }
         }
         const band = (e.currentTarget as HTMLElement).closest<HTMLElement>("[data-band]")?.dataset.band;
+        const keyX = partEl?.dataset.dragX || (manualPlacement ? "manualX" : "offsetX");
+        const keyY = partEl?.dataset.dragY || (manualPlacement ? "manualY" : "offsetY");
+        const start = { x: e.clientX, y: e.clientY, ox: Number(params[keyX]) || 0, oy: Number(params[keyY]) || 0 };
+        const pointerId = e.pointerId;
         const move = (ev: PointerEvent) => {
+          if (ev.pointerId !== pointerId) return;
           let dx = (ev.clientX - start.x) / stageScale;
           let dy = (ev.clientY - start.y) / stageScale;
           const g = { v: [] as number[], h: [] as number[] };
           if (snap) {
             const { m0, others } = snap;
-            const region = band ? VERTICAL_LAYOUT[band as keyof typeof VERTICAL_LAYOUT] : undefined;
-            const vCands = [region?.left ?? 120, region ? (region.left + region.right) / 2 : STAGE_W / 2, ...others.flatMap((o) => [o.l, (o.l + o.r) / 2, o.r])];
-            const hCands = [region?.top ?? 96, region ? (region.top + region.bottom) / 2 : STAGE_H / 2, ...others.flatMap((o) => [o.t, (o.t + o.b) / 2, o.b])];
+            const region = band && !manualPlacement ? VERTICAL_LAYOUT[band as keyof typeof VERTICAL_LAYOUT] : undefined;
+            const vCands = [region?.left ?? (manualPlacement ? 0 : 120),
+              region ? (region.left + region.right) / 2 : STAGE_W / 2,
+              ...others.flatMap((o) => [o.l, (o.l + o.r) / 2, o.r])];
+            const hCands = [region?.top ?? (manualPlacement ? 0 : 96),
+              region ? (region.top + region.bottom) / 2 : STAGE_H / 2,
+              ...others.flatMap((o) => [o.t, (o.t + o.b) / 2, o.b])];
             const pick = (edges: number[], cands: number[]) => {
               let best: { d: number; adj: number; at: number } | null = null;
               for (const ed of edges)
@@ -188,19 +202,33 @@ function CardShell({
               g.h.push(by.at);
             }
           }
+          if (manualPlacement && snap) {
+            const { m0 } = snap;
+            dx = Math.max(-m0.l, Math.min(STAGE_W - m0.r, dx));
+            dy = Math.max(-m0.t, Math.min(STAGE_H - m0.b, dy));
+          }
           snapCtx?.setGuides(g);
           onNudge(cardId, {
             [keyX]: Math.round(start.ox + dx),
             [keyY]: Math.round(start.oy + dy),
           });
         };
-        const up = () => {
+        const stop = (ev: PointerEvent) => {
+          if (ev.pointerId === pointerId) cleanup();
+        };
+        const cleanup = () => {
+          endDrag.current = null;
           snapCtx?.setGuides({ v: [], h: [] });
           window.removeEventListener("pointermove", move);
-          window.removeEventListener("pointerup", up);
+          window.removeEventListener("pointerup", stop);
+          window.removeEventListener("pointercancel", stop);
+          window.removeEventListener("blur", cleanup);
         };
+        endDrag.current = cleanup;
         window.addEventListener("pointermove", move);
-        window.addEventListener("pointerup", up);
+        window.addEventListener("pointerup", stop);
+        window.addEventListener("pointercancel", stop);
+        window.addEventListener("blur", cleanup);
       }}
       onWheel={(e) => {
         if (!onNudge) return;
@@ -220,10 +248,12 @@ export function Canvas({
   playToken,
   showGuides,
   showPerson,
+  onToggleGuides,
   videoUrl,
   fxScale,
   overlayCards,
   now,
+  playing,
   overlayTheme,
   glow,
   breath,
@@ -236,6 +266,7 @@ export function Canvas({
   onVideoMeta,
   onNudge,
   onPickCard,
+  selectedCardId,
 }: CanvasProps) {
   // 画布逻辑尺寸:1920×1080
   const { w: STAGE_W, h: STAGE_H } = STAGE;
@@ -277,7 +308,6 @@ export function Canvas({
     }
   }, [overlayMode, videoUrl]);
   const vertical = STAGE_H > STAGE_W;
-  const v = VERTICAL_VISIBLE;
   const person = VERTICAL_PERSON;
   const isHud = overlayMode || effect.selfPosition === true;
   const theme = overlayMode ? (overlayTheme ?? "dark") : (params.theme ?? "dark");
@@ -298,6 +328,9 @@ export function Canvas({
   return (
     <BreathContext.Provider value={!!breath}>
     <div className="canvas-wrap" ref={wrapRef}>
+      <button type="button" className="canvas-safety-toggle" aria-pressed={showGuides} onClick={onToggleGuides}>
+        安全区遮罩 {showGuides ? "开" : "关"}
+      </button>
       <div
         ref={stageRef}
         className={`stage${isHud ? " is-hud" : ""}${glow ? "" : " no-glow"}${STAGE_H > STAGE_W ? " is-vertical" : ""}`}
@@ -388,22 +421,8 @@ export function Canvas({
           </div>
         )}
 
-        {/* 竖屏遮挡层按画板轮廓挖空，右下缺口对应平台按钮。 */}
-        {showGuides &&
-          (vertical ? (
-            <div className="guide guide-safe916" style={{
-              clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0,
-                ${v.left}px ${v.top}px, ${v.right}px ${v.top}px,
-                ${v.right}px ${v.notchY}px, ${v.notchX}px ${v.notchY}px,
-                ${v.notchX}px ${v.bottom}px, ${v.left}px ${v.bottom}px, ${v.left}px ${v.top}px)`,
-            }} />
-          ) : (
-            <>
-              <div className="guide guide-safe" />
-              <div className="guide guide-slot guide-slot-left" />
-              <div className="guide guide-slot guide-slot-right" />
-            </>
-          ))}
+        {showGuides && <img className="canvas-safety-mask" src={vertical ? safePortrait : safeLandscape}
+          alt="" aria-hidden="true" draggable={false} />}
 
         {/* 拖拽对齐辅助线:吸附命中时出现(左列脊柱/中线/其他卡的边和中心) */}
         {guides.v.map((x, i) => (
@@ -421,17 +440,19 @@ export function Canvas({
                 if (!def) return null;
                 const C = def.Component;
                 const cardSide = (card.params.side as string) ?? "left";
+                const chapterDrag = card.kind === "chapter-bar" && card.id === selectedCardId && !card.seg;
                 // __t/__start/__end:时间感知卡据此高亮当前章、切字幕行
                 const cardParams: Record<string, unknown> = {
                   ...card.params,
                   __t: now,
                   __start: card.start,
                   __end: card.end,
+                  __editingPlacement: chapterDrag && !playing,
                 };
                 // 退场淡出:卡片走到 end 就被卸掉,先在这最后一小段把它淡走
                 const outro = now === undefined ? 1 : outroFade(now, card);
                 return (
-                  <VerticalCardFit key={card.id} band={vertical && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined}>
+                  <VerticalCardFit key={card.id} placement={card.params} band={vertical && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined}>
                     <CardShell
                       cardId={card.id}
                       params={card.params}
@@ -442,6 +463,7 @@ export function Canvas({
                       outro={outro < 1 ? outro : undefined}
                       onNudge={onNudge}
                       onPick={onPickCard}
+                      chapterDrag={chapterDrag}
                       snapCtx={snapCtx}
                     >
                       {def.selfPosition ? (
@@ -468,7 +490,7 @@ export function Canvas({
                 const members = overlayCards.filter((c) => c.seg === card.seg);
                 const head = members[0];
                 out.push(
-                  <VerticalCardFit key={`seg-${card.seg}`} band={vertical ? "upper" : undefined}>
+                  <VerticalCardFit key={`seg-${card.seg}`} placement={head.params} band={vertical ? "upper" : undefined}>
                     <div
                       className="seg-stack"
                       style={{
@@ -483,7 +505,7 @@ export function Canvas({
               return out;
             })()
           : /* 单特效预览:HUD 族自锚定;极简族落进左右槽 */
-            <VerticalCardFit band={vertical && effect.id !== "focus-card" ? verticalBand(effect.id, params) : undefined}>
+            <VerticalCardFit placement={params} band={vertical && effect.id !== "focus-card" ? verticalBand(effect.id, params) : undefined}>
               <CardShell
                 cardId={null}
                 params={params}

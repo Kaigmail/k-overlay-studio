@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { handoffPrompt, parseHandoff, parsePickedOverlay } from "../overlay/handoff";
-import { productionRequest, type HandoffRead, type Production, type ProductionContext } from "../overlay/production";
+import { productionRequest, subtitleOutputRequest, type DesktopHost, type HandoffRead, type Production, type ProductionContext, type SubtitleOutput } from "../overlay/production";
 import type { SrtLine } from "../overlay/srt";
 import type { OverlayDoc } from "../overlay/types";
 import type { Aspect } from "../stage";
 
 interface Props {
+  desktopHost?: DesktopHost;
   hasEditor: boolean;
   canRestore: boolean;
   applied: string | null;
@@ -50,6 +51,7 @@ export function Preparation(props: Props) {
   const [input, setInput] = useState("");
   const [directory, setDirectory] = useState<Production | null>(null);
   const [imported, setImported] = useState<Production | null>(null);
+  const [subtitleOutput, setSubtitleOutput] = useState<SubtitleOutput>();
   const [relative, setRelative] = useState("");
   const [aspect, setAspect] = useState<Aspect>("9:16");
   const [brief, setBrief] = useState("");
@@ -66,12 +68,17 @@ export function Preparation(props: Props) {
   const subtitleFile = useRef<HTMLInputElement>(null);
   const candidateFile = useRef<HTMLInputElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
-  const subtitle = imported?.subtitles[0] ?? directory?.subtitles.find((item) => item.relative === relative) ?? null;
-  const context = directory ? { directory, subtitle } : null;
-  const handoffDirectory = directory ?? imported;
+  const output = imported && !directory ? subtitleOutput : undefined;
+  const subtitle = output?.subtitle ?? imported?.subtitles[0] ?? directory?.subtitles.find((item) => item.relative === relative) ?? null;
+  const handoffDirectory = output && imported
+    ? { ...imported, root: output.path, agent: output.agent }
+    : directory ?? imported;
+  const context = handoffDirectory && (directory || output)
+    ? { directory: handoffDirectory, subtitle, subtitleOutput: output } : null;
+  const handoffIdentity = output ? `${output.path}\0${output.subtitle.path}` : handoffDirectory?.root ?? "";
   const subtitleRoot = (imported ?? directory)?.root;
   const awaitingDirectory = !!input.trim() && !directory;
-  const prompt = !awaitingDirectory && handoffDirectory
+  const prompt = !awaitingDirectory && handoffDirectory && output?.writable !== false
     ? handoffPrompt({ directory: handoffDirectory, subtitle }, aspect, brief, [video?.name, media].filter(Boolean).join("；"), !!imported)
     : "";
 
@@ -81,6 +88,46 @@ export function Preparation(props: Props) {
     setStatus("");
     setError("");
     setSubtitleError("");
+  };
+
+  useEffect(() => {
+    const host = props.desktopHost;
+    if (!host) return;
+    const onPick = (event: Event) => {
+      const data = (event as MessageEvent).data;
+      if (data?.type === "subtitle-directory-picked") {
+        setBusy(false);
+        if (data.status === "selected") {
+          setSubtitleOutput(data.result);
+          clearResult();
+        } else if (data.status === "error") setSubtitleError(data.error);
+        return;
+      }
+      if (data?.type !== "subtitle-picked") return;
+      setBusy(false);
+      if (data.status === "selected") {
+        setImported(data.result.production);
+        setSubtitleOutput(data.result.output);
+        setCandidate(null);
+        setCopied(false);
+        setStatus("");
+        setError("");
+      } else if (data.status === "error") {
+        setSubtitleError(data.error);
+      }
+    };
+    host.addEventListener("message", onPick);
+    return () => host.removeEventListener("message", onPick);
+  }, [props.desktopHost]);
+
+  const selectSubtitle = () => {
+    if (!props.desktopHost) {
+      subtitleFile.current?.click();
+      return;
+    }
+    setSubtitleError("");
+    setBusy(true);
+    props.desktopHost.postMessage({ type: "select-subtitle" });
   };
 
   const inspect = async () => {
@@ -108,9 +155,31 @@ export function Preparation(props: Props) {
       if (file.size > 10 * 1024 * 1024) throw new Error("SRT 文件不能超过 10 MB。");
       const next = await productionRequest<Production>("import-srt", { name: file.name, base64: await readBase64(file) });
       setImported(next);
+      setSubtitleOutput(undefined);
       clearResult();
     } catch (cause) {
       setSubtitleError(message(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const selectOutputDirectory = () => {
+    if (!output || !props.desktopHost) return;
+    setSubtitleError("");
+    setBusy(true);
+    props.desktopHost.postMessage({ type: "select-subtitle-directory", destinationId: output.destinationId });
+  };
+
+  const nextRound = async () => {
+    if (!output) return;
+    setBusy(true);
+    try {
+      setSubtitleOutput(await subtitleOutputRequest<SubtitleOutput>("next", output.destinationId));
+      clearResult();
+      setStatus("已切换到新的交稿文件，请重新复制指令。");
+    } catch (cause) {
+      setError(message(cause));
     } finally {
       setBusy(false);
     }
@@ -130,6 +199,7 @@ export function Preparation(props: Props) {
   };
 
   const readSelectedLines = async () => {
+    if (output) return (await subtitleOutputRequest<{ lines: SrtLine[] }>("lines", output.destinationId)).lines;
     if (!subtitleRoot || !subtitle) return null;
     const result = await productionRequest<{ lines: SrtLine[] }>("subtitle", {
       root: subtitleRoot, subtitle: subtitle.relative, sha256: subtitle.sha256,
@@ -145,15 +215,18 @@ export function Preparation(props: Props) {
       let draft: Candidate;
       if (file) {
         const bytes = await file.arrayBuffer();
-        const parsed = parsePickedOverlay(new TextDecoder().decode(bytes), subtitle, aspect);
+        // 旧手选稿的交接路径指向临时目录中的 Word/ 副本。
+        const parsed = parsePickedOverlay(new TextDecoder().decode(bytes), subtitle, aspect,
+          output ? imported?.subtitles[0] : undefined);
         const lines = await readSelectedLines();
-        const identity = await pickedIdentity(handoffDirectory?.root ?? "", bytes);
+        const identity = await pickedIdentity(handoffIdentity, bytes);
         draft = { ...parsed, identity, lines, file };
       } else {
         if (!handoffDirectory || !subtitle) return;
-        const result = await productionRequest<HandoffRead>("read", {
-          root: handoffDirectory.root, subtitleRoot: imported?.root, subtitle: subtitle.relative, sha256: subtitle.sha256,
-        });
+        const result = output ? await subtitleOutputRequest<HandoffRead>("read", output.destinationId)
+          : await productionRequest<HandoffRead>("read", {
+            root: handoffDirectory.root, subtitleRoot: imported?.root, subtitle: subtitle.relative, sha256: subtitle.sha256,
+          });
         draft = { ...parseHandoff(result.text, result.subtitle, aspect), identity: result.identity, lines: result.lines, verified: true };
       }
       setCandidate(draft);
@@ -223,7 +296,7 @@ export function Preparation(props: Props) {
             <button className={!directory ? "production-primary" : ""} disabled={!input.trim()}>
               {directory ? "重新扫描字幕" : "读取目录"}
             </button>
-            <button type="button" onClick={() => subtitleFile.current?.click()}>选择 SRT 文件</button>
+            <button type="button" onClick={selectSubtitle}>选择 SRT 文件</button>
             <input ref={subtitleFile} hidden type="file" accept=".srt" onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
@@ -252,7 +325,11 @@ export function Preparation(props: Props) {
             </label>
             {subtitle ? <small>{subtitle.count} 条 · {subtitle.start}–{subtitle.end} 秒</small>
               : directory && !directory.subtitles.length && <p>可选择 SRT 文件，或将字幕放入 Word 文件夹后重新扫描。</p>}
-            {imported && !directory && <p>Agent 将使用本机临时目录中的字幕副本，并把编排结果交回同一目录。</p>}
+            {output ? <>
+              <small>输出目录：{output.path}</small>
+              <button type="button" onClick={selectOutputDirectory}>选择输出目录</button>
+              {!output.writable && <p className="production-error" role="alert">当前目录不可写，请另选输出目录。</p>}
+            </> : imported && !directory && <p>浏览器模式使用临时字幕副本和临时交稿目录。</p>}
           </div>
           <label>源视频（可选）
             <input type="file" accept="video/*,.mov,.m4v" onChange={(event) => {
@@ -273,9 +350,11 @@ export function Preparation(props: Props) {
             <li>
               <strong>复制给 Agent</strong>
               <p>把指令粘贴到 Codex 或 Claude Code。</p>
+              {!awaitingDirectory && subtitle && handoffDirectory && <p>交稿路径：{handoffDirectory.agent}</p>}
               <div className="production-actions">
                 <button className={subtitle && !copied && !candidate ? "production-primary" : ""} disabled={!prompt} onClick={copy}>复制给 Agent</button>
                 <button disabled={!prompt} onClick={() => setShowPrompt(!showPrompt)}>{showPrompt ? "收起指令" : "查看指令"}</button>
+                {output && <button disabled={!output.writable} onClick={() => void nextRound()}>新一轮编排</button>}
               </div>
               {showPrompt && prompt && <textarea ref={promptField} aria-label="Agent 指令" readOnly rows={7} value={prompt} onFocus={() => promptField.current?.select()} />}
             </li>

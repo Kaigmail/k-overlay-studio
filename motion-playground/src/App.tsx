@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Preparation } from "./components/Preparation";
-import { productionRequest, type ProductionContext } from "./overlay/production";
+import { productionRequest, subtitleOutputRequest, type DesktopHost, type OutputDirectory, type ProductionContext } from "./overlay/production";
 import { Sidebar } from "./components/Sidebar";
 import { Canvas } from "./components/Canvas";
 import { ParamsPanel } from "./components/ParamsPanel";
@@ -39,6 +39,12 @@ import "./Production.css";
     避免文案说 5 秒、插进去却是别的。 */
 function addSecFor(kind: string) {
   return kind === "focus-card" ? 15 : 5;
+}
+
+function sourceChanged(previous: ProductionContext | null, next: ProductionContext | null) {
+  return previous?.directory.root !== next?.directory.root ||
+    previous?.subtitle?.path !== next?.subtitle?.path ||
+    previous?.subtitle?.sha256 !== next?.subtitle?.sha256;
 }
 
 export default function App() {
@@ -89,19 +95,20 @@ export default function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportChoice, setExportChoice] = useState<{ aspect: Aspect; preset: ExportPreset }>();
   const [defaultDirectory, setDefaultDirectory] = useState("项目内 exports/output");
-  const [exportDirectory, setExportDirectory] = useState<{ destinationId: string; path: string }>();
+  const [exportDirectory, setExportDirectory] = useState<OutputDirectory & { remembered?: boolean }>();
   const [directoryError, setDirectoryError] = useState("");
   const [directoryUnavailable, setDirectoryUnavailable] = useState(false);
-  const exportHost = (window as unknown as { chrome?: { webview?: EventTarget & {
-    postMessage: (message: object) => void;
-  } } }).chrome?.webview;
+  const exportHost = (window as unknown as { chrome?: { webview?: DesktopHost } }).chrome?.webview;
+  const subtitleOutput = production?.subtitleOutput;
+  const activeExportDirectory = subtitleOutput && (!exportDirectory || exportDirectory.remembered)
+    ? subtitleOutput : exportDirectory;
   useEffect(() => {
     if (!exportHost) return;
     const onDirectory = (event: Event) => {
       const data = (event as MessageEvent).data;
       if (data?.type !== "export-directory") return;
       if (data.status === "selected" && typeof data.destinationId === "string" && typeof data.path === "string") {
-        setExportDirectory({ destinationId: data.destinationId, path: data.path });
+        setExportDirectory({ destinationId: data.destinationId, path: data.path, remembered: data.remembered });
         setDirectoryError("");
         setDirectoryUnavailable(false);
       } else if (data.status === "error") {
@@ -113,6 +120,14 @@ export default function App() {
     exportHost.postMessage({ type: "export-directory-ready" });
     return () => exportHost.removeEventListener("message", onDirectory);
   }, [exportHost]);
+  const setEntryProduction = (context: ProductionContext | null) => {
+    if (context?.subtitleOutput?.destinationId !== subtitleOutput?.destinationId) {
+      setExportDirectory((directory) => directory?.remembered ? directory : undefined);
+      setDirectoryError("");
+      setDirectoryUnavailable(false);
+    }
+    setProduction(context);
+  };
   // 导出进度(每秒轮询 /api/export-status)
   const [exportProg, setExportProg] = useState<{
     stage: string;
@@ -358,7 +373,7 @@ export default function App() {
   };
 
   const applySnap = (s: Snap) => {
-    if (s.production?.directory.root !== snapRef.current.production?.directory.root) resetSource();
+    if (sourceChanged(snapRef.current.production, s.production)) resetSource();
     setOverlay(s.overlay);
     setSrt(s.srt);
     setProduction(s.production);
@@ -563,8 +578,8 @@ export default function App() {
     // 800ms 后自动存档也跟着被盖 —— ⌘Z 能救,刷新一次就救不回了。
     if (overlay?.cards.length && !confirm("导入这份编排会替换当前编排(可撤销),继续吗?")) return;
     if (context !== undefined) {
-      if (production?.directory.root !== context?.directory.root) resetSource();
-      setProduction(context);
+      if (sourceChanged(production, context)) resetSource();
+      setEntryProduction(context);
       setApplied(null);
       setSrt(lines ?? null);
     }
@@ -715,9 +730,14 @@ export default function App() {
     if (production) {
       setSaving(true);
       try {
-        const result = await productionRequest<{ path: string }>("save-json", {
-          root: production.directory.root, subtitle: production.subtitle?.relative, doc: overlay,
-        });
+        let result: { path: string };
+        if (subtitleOutput) {
+          result = await subtitleOutputRequest("save", subtitleOutput.destinationId, { doc: overlay });
+        } else {
+          result = await productionRequest<{ path: string }>("save-json", {
+            root: production.directory.root, subtitle: production.subtitle?.relative, doc: overlay,
+          });
+        }
         setDelivery({ path: result.path });
       } catch (error) {
         setDelivery({ path: "", error: String(error) });
@@ -1023,9 +1043,9 @@ export default function App() {
         scale: fxScale,
         speed: animSpeed,
         preset,
-        destinationId: exportDirectory?.destinationId,
+        destinationId: activeExportDirectory?.destinationId,
         duration: Math.max(...overlay.cards.map((c) => c.end)) + 0.5,
-        delivery: production ? { root: production.directory.root, subtitle: production.subtitle?.relative } : undefined,
+        delivery: production && !subtitleOutput ? { root: production.directory.root, subtitle: production.subtitle?.relative } : undefined,
       };
       const res = await fetch("/api/export", {
         method: "POST",
@@ -1054,7 +1074,7 @@ export default function App() {
           new Notification("✅ 动效层导出完成", {
             body: "透明 MOV 和 WebM 已就绪",
           });
-      } else if (exportDirectory && /目录.*(失效|不可写)/.test(String(data.error))) {
+      } else if (activeExportDirectory && /目录.*(失效|不可写)/.test(String(data.error))) {
         setDirectoryError("所选目录已失效或不可写，请重新选择或使用默认目录。");
         setDirectoryUnavailable(true);
       }
@@ -1172,7 +1192,7 @@ export default function App() {
   const startManual = (context: ProductionContext | null, aspect: Aspect, video: File | null, lines: SrtLine[] | null) => {
     if (overlay?.cards.length && !confirm("开始手动编排会替换当前编排，继续吗？")) return;
     resetSource();
-    setProduction(context);
+    setEntryProduction(context);
     setApplied(null);
     openDocument({ version: 1, aspect, cards: [] });
     setSrt(lines);
@@ -1181,8 +1201,8 @@ export default function App() {
 
   const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null) => {
     if (overlay?.cards.length && !confirm("用这份候选替换当前编排？当前手调内容会被替换。")) return false;
-    if (production?.directory.root !== context?.directory.root) resetSource();
-    setProduction(context);
+    if (sourceChanged(production, context)) resetSource();
+    setEntryProduction(context);
     openDocument(doc);
     setSrt(lines);
     setApplied(identity);
@@ -1202,7 +1222,7 @@ export default function App() {
     setSelCardId(null);
     setPlaying(false);
     setTrialAspect(null);
-    setProduction(null);
+    setEntryProduction(null);
     setApplied(null);
     setStarted(false);
     setExample(false);
@@ -1228,7 +1248,7 @@ export default function App() {
   return (
     <>
     <div hidden={screen !== "prepare"}>
-      <Preparation key={preparationKey} hasEditor={started} canRestore={canRestore} applied={applied}
+      <Preparation key={preparationKey} desktopHost={exportHost} hasEditor={started} canRestore={canRestore} applied={applied}
         onResume={enterEditor} onManual={startManual} onApply={applyCandidate} onImport={handleImportJson}
         onDemo={handleLoadDemo} onRestore={restoreDraft} />
     </div>
@@ -1261,7 +1281,7 @@ export default function App() {
         </div>
       )}
       <TopBar
-        productionName={production?.directory.name}
+        productionName={subtitleOutput ? production?.subtitle?.name : production?.directory.name}
         aspect={trialAspect ?? (overlay ? aspectOfDoc(overlay) : "9:16")}
         trial={!!trialAspect}
         onAspect={handleAspect}
@@ -1301,12 +1321,12 @@ export default function App() {
           preset,
           presets: exportPresets,
           dimensions: `${exportSize.width} × ${exportSize.height}`,
-          directory: exportDirectory?.path ?? defaultDirectory,
+          directory: activeExportDirectory?.path ?? defaultDirectory,
           directoryError,
           directoryUnavailable,
           onPreset: (choice) => setExportChoice({ aspect: exportAspect, preset: choice }),
           onDirectory: exportHost && (() => exportHost.postMessage({ type: "select-export-directory" })),
-          onDefaultDirectory: exportHost && (exportDirectory || directoryError ? () => {
+          onDefaultDirectory: exportHost && (activeExportDirectory !== subtitleOutput || directoryError ? () => {
             setExportDirectory(undefined);
             setDirectoryError("");
             setDirectoryUnavailable(false);
@@ -1356,8 +1376,6 @@ export default function App() {
               : o,
           );
         }}
-        showGuides={showGuides}
-        onToggleGuides={() => setShowGuides((v) => !v)}
         showPerson={showPerson}
         onTogglePerson={() => setShowPerson((v) => !v)}
       />
@@ -1408,11 +1426,13 @@ export default function App() {
           params={params}
           playToken={playToken}
           showGuides={showGuides}
+          onToggleGuides={() => setShowGuides((v) => !v)}
           showPerson={showPerson}
           videoUrl={videoUrl}
           fxScale={fxScale}
           overlayCards={inEdit ? activeCards : null}
           now={curT}
+          playing={playing}
           overlayTheme={overlay?.theme}
           glow={overlay?.glow ?? false}
           breath={overlay?.breath ?? false}
@@ -1431,6 +1451,7 @@ export default function App() {
           }}
           onNudge={handleNudge}
           onPickCard={setSelCardId}
+          selectedCardId={selCardId}
         />
       </main>
 
@@ -1445,6 +1466,8 @@ export default function App() {
         onTimeChange={handleCardTimeChange}
         onKindChange={handleCardKindChange}
         onDelete={handleDeleteCard}
+        onResetPlacement={inEdit && selCard?.kind === "chapter-bar" ? () =>
+          handleNudge(selCard.id, { manualX: 0, manualY: 0, offsetX: 0, offsetY: 0 }) : undefined}
         onAddToTimeline={handleAddToTimeline}
         globalBreath={overlay?.breath === true}
         addAt={curT}

@@ -71,7 +71,7 @@ sealed class ProcessJob : IDisposable
 
 static class FolderPicker
 {
-    public static string Select(IntPtr owner)
+    public static string Select(IntPtr owner, string title)
     {
         var dialog = (IFileDialog)Activator.CreateInstance(
             Type.GetTypeFromCLSID(new Guid("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7")));
@@ -81,7 +81,7 @@ static class FolderPicker
             dialog.GetOptions(out options);
             // FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST
             dialog.SetOptions(options | 0x20 | 0x40 | 0x800);
-            dialog.SetTitle("选择动效成品文件夹");
+            dialog.SetTitle(title);
             int result = dialog.Show(owner);
             if (result == unchecked((int)0x800704C7)) return null;
             Marshal.ThrowExceptionForHR(result);

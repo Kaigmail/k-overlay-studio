@@ -259,6 +259,56 @@ export async function verifyDesktop(context) {
       return { secondPid: second.pid, restored };
     });
 
+    await context.check("desktop-native-subtitle-output", async () => {
+      const folder = join(context.evidenceDir, "字幕和成品");
+      await mkdir(folder);
+      const srt = join(folder, "口播字幕.srt");
+      await writeFile(srt, "1\n00:00:00,000 --> 00:00:01,000\n测试原始字幕路径\n", { flag: "wx" });
+      const doc = { version: 1, aspect: "9:16", cards: [
+        { id: "manual-placement", kind: "chapter-bar", start: 0, end: 2, params: { chapters: "测试章节 0" } },
+      ], handoff: { srt: "口播字幕.srt", srtSha256: await hash(srt), missing: [] } };
+      await page.locator("::-p-text(选择 SRT 文件)").click();
+      const picked = await ui(running, "select", "-ExpectedTitle", "选择口播字幕", "-Folder", srt);
+      const first = join(folder, "口播字幕-动效-Agent-01.json");
+      const second = join(folder, "口播字幕-动效-Agent-02.json");
+      const showHandoff = (file) => page.waitForFunction((srtPath, agentPath) => {
+        const prompt = document.querySelector('textarea[aria-label="Agent 指令"]')?.value;
+        return prompt?.includes(srtPath) && prompt.includes(agentPath);
+      }, {}, srt, file);
+      await page.locator("::-p-text(查看指令)").click();
+      await showHandoff(first);
+      await writeFile(first, JSON.stringify(doc), { flag: "wx" });
+      await page.locator("::-p-text(新一轮编排)").click();
+      await showHandoff(second);
+      await writeFile(second, JSON.stringify(doc), { flag: "wx" });
+      await page.locator(".production-actions button::-p-text(读取编排结果)").click();
+      await page.locator("::-p-text(应用到时间轴)").click();
+      assert.equal(await hash(first), await hash(second));
+      const chapter = await page.waitForSelector(".stage [data-chapter-drag] .chapter-plate", { visible: true });
+      await delay(750);
+      const { x, y, width, height } = await chapter.boundingBox();
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2, y + height / 2 + 95, { steps: 8 });
+      await page.mouse.up();
+      const moved = await chapter.boundingBox();
+      assert.ok(moved.y > y + 75, "章节条未跟随鼠标移出默认区域。");
+      await openPanel();
+      await showPath(folder);
+      assert.equal(await page.$eval(dialog + " select", (element) => getComputedStyle(element).colorScheme), "dark");
+      await click("取消");
+      await page.locator(".production-editactions ::-p-text(导出编排 JSON)").click();
+      const output = join(folder, "口播字幕-动效编排.json");
+      await until(async () => (await stat(output).catch(() => null))?.isFile(), "编排 JSON 没有写到原始字幕同级目录。");
+      const edited = JSON.parse(await readFile(output, "utf8")).cards[0];
+      assert.equal(edited.id, doc.cards[0].id);
+      assert.ok(edited.params.manualY > 0, "手调位置没有写入 JSON。");
+      await page.locator("::-p-text(恢复默认位置)").click();
+      await page.waitForFunction((top) => Math.abs(document.querySelector(".stage .chapter-plate").getBoundingClientRect().top - top) < 3, {}, y);
+      await page.reload();
+      return { picked, folder, output };
+    });
+
     if (!context.caseDir) {
       context.skip("desktop-case", "未提供 --case-dir。");
       await context.check("desktop-shutdown", () => close());

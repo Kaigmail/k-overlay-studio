@@ -322,28 +322,69 @@ sealed class DesktopWindow : Form
                     restoring = true;
                     try
                     {
-                        if (File.Exists(settings)) await RegisterDirectory(File.ReadAllText(settings));
+                        if (File.Exists(settings)) await RegisterDirectory(File.ReadAllText(settings), true);
                         restored = true;
                     }
                     catch { Send(new { status = "error", unavailable = true, error = "上次的成品目录已失效，请重新选择或使用默认目录。" }); }
                     finally { restoring = false; }
                 }
                 break;
+            case "select-subtitle":
+                if (picking) return;
+                picking = true;
+                try
+                {
+                    await Task.Yield();
+                    using (var picker = new OpenFileDialog { Title = "选择口播字幕", Filter = "SRT 字幕 (*.srt)|*.srt", CheckFileExists = true })
+                    {
+                        if (picker.ShowDialog(this) != DialogResult.OK)
+                        {
+                            Send(new { type = "subtitle-picked", status = "cancelled" });
+                            break;
+                        }
+                        var result = await Request("api/subtitle-output/import", true, new { path = picker.FileName });
+                        Send(new { type = "subtitle-picked", status = "selected", result });
+                    }
+                }
+                catch
+                {
+                    Send(new { type = "subtitle-picked", status = "error", error = "无法导入字幕，请检查文件是否可读，且是 10 MB 以内的有效 SRT 字幕。" });
+                }
+                finally { picking = false; }
+                break;
+            case "select-subtitle-directory":
             case "select-export-directory":
-                if (picking || restoring) return;
+                bool forSubtitle = Field(message, "type") == "select-subtitle-directory";
+                if (picking || restoring)
+                {
+                    if (forSubtitle) Send(new { type = "subtitle-directory-picked", status = "cancelled" });
+                    return;
+                }
                 picking = true;
                 try
                 {
                     // A modal dialog must start after the WebView2 message callback returns.
                     await Task.Yield();
-                    string selected = FolderPicker.Select(Handle);
-                    if (selected == null) Send(new { status = "cancelled" });
+                    string selected = FolderPicker.Select(Handle, forSubtitle ? "选择本期输出目录" : "选择动效成品文件夹");
+                    if (forSubtitle)
+                    {
+                        if (selected == null) Send(new { type = "subtitle-directory-picked", status = "cancelled" });
+                        else
+                        {
+                            var result = await Request("api/subtitle-output/relocate", true, new {
+                                path = selected, destinationId = Field(message, "destinationId")
+                            });
+                            Send(new { type = "subtitle-directory-picked", status = "selected", result });
+                        }
+                    }
+                    else if (selected == null) Send(new { status = "cancelled" });
                     else await RegisterDirectory(selected);
                 }
                 catch (Exception error)
                 {
                     string detail = debugPort == 0 ? "" : " " + error.Message;
-                    Send(new { status = "error", error = "无法使用所选目录，请检查权限后重新选择。" + detail });
+                    Send(new { type = forSubtitle ? "subtitle-directory-picked" : "export-directory",
+                        status = "error", error = "无法使用所选目录，请检查权限后重新选择。" + detail });
                 }
                 finally { picking = false; }
                 break;
@@ -364,10 +405,10 @@ sealed class DesktopWindow : Form
         }
     }
 
-    async Task RegisterDirectory(string directory)
+    async Task RegisterDirectory(string directory, bool remembered = false)
     {
         var result = await Request("api/export-destination", true, new { path = directory });
-        Send(new { status = "selected", destinationId = Field(result, "destinationId"), path = Field(result, "path") });
+        Send(new { status = "selected", destinationId = Field(result, "destinationId"), path = Field(result, "path"), remembered });
     }
 
     void SaveDirectory(Dictionary<string, object> destination)
@@ -390,7 +431,7 @@ sealed class DesktopWindow : Form
     {
         if (finished || view == null || view.IsDisposed || !TrustedPage(view.CoreWebView2.Source)) return;
         var message = json.Deserialize<Dictionary<string, object>>(json.Serialize(payload));
-        message["type"] = "export-directory";
+        if (!message.ContainsKey("type")) message["type"] = "export-directory";
         view.CoreWebView2.PostWebMessageAsJson(json.Serialize(message));
     }
 

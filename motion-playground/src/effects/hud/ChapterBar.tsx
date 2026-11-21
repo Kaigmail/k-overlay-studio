@@ -19,11 +19,14 @@ export interface ChapterBarParams {
   hideAt?: string;
   offsetX?: number;
   offsetY?: number;
+  manualX?: number;
+  manualY?: number;
   /** 编辑台/导出注入:时间轴当前秒 */
   __t?: number;
   /** 编辑台/导出注入:本卡结束秒(最后一章的进度终点) */
   __end?: number;
   __start?: number;
+  __editingPlacement?: boolean;
 }
 
 /**

@@ -156,6 +156,8 @@
   border: 1px solid var(--hairline);
   border-radius: 5px;
 }
+.production-export-dialog select { color-scheme: dark; }
+.production-export-dialog option { color: #f4f5f6; background: #23282e; }
 .production-export-dialog output { overflow-wrap: anywhere; color: var(--ink-muted); }
 .production-export-dialog .production-actions { margin-top: .75rem; }
 .production-export-dialog button.production-primary {

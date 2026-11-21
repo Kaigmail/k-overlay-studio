@@ -67,12 +67,15 @@ function subtitleLines(bytes: Buffer) {
 }
 
 async function readSubtitle(root: string, relative: string) {
-  const bytes = await readFile(root, relative);
+  return describeSubtitle(await readFile(root, relative), path.join(root, relative), relative);
+}
+
+export function describeSubtitle(bytes: Buffer, file: string, relative: string) {
   const lines = subtitleLines(bytes);
   if (!lines.length) return null;
   const subtitle: Subtitle = {
     name: path.basename(relative),
-    path: path.join(root, relative),
+    path: file,
     relative,
     sha256: sha256(bytes),
     count: lines.length,
@@ -109,14 +112,12 @@ async function inspect(root: string, repo: string): Promise<Production> {
   };
 }
 
-async function importSubtitle(input: { name?: unknown; base64?: unknown }, repo: string) {
-  const { name, base64 } = input;
+export async function importSubtitleBytes(name: unknown, bytes: Buffer, repo: string) {
   if (typeof name !== "string" || !/^[^<>:"/\\|?*\u0000-\u001f]+\.srt$/i.test(name)
     || /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])\./i.test(name)) {
     throw new Error("请选择有效的 SRT 文件名。");
   }
-  if (typeof base64 !== "string") throw new Error("无法读取所选 SRT。");
-  const bytes = Buffer.from(base64, "base64");
+  if (bytes.length > 10 * 1024 * 1024) throw new Error("SRT 文件不能超过 10 MB。");
   if (!subtitleLines(bytes).length) throw new Error("选中的 SRT 没有有效的字幕条目。");
   const root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), IMPORT_PREFIX));
   const word = await childDirectory(root, WORD, true);
@@ -147,6 +148,12 @@ function outputStem(root: string, subtitle: unknown) {
 }
 
 // 先写完整临时文件，再独占发布。对不支持硬链接的文件系统保留独占复制。
+export async function saveOverlayJson(directory: string, stem: string, doc: { version?: unknown; cards?: unknown } | null) {
+  if (doc?.version !== 1 || !Array.isArray(doc.cards)) throw new Error("当前编排格式无效。");
+  return publish(directory, stem + "编排", ".json", (file) =>
+    fs.writeFile(file, JSON.stringify(doc, null, 2), { flag: "wx" }));
+}
+
 async function publish(directory: string, stem: string, extension: string, stage: (file: string) => Promise<void>) {
   const draft = path.join(directory, `.${randomUUID()}.part`);
   try {
@@ -281,7 +288,8 @@ export function productionApi(): Plugin {
           }
           const repo = path.dirname(server.config.root);
           if (action === "/import-srt") {
-            res.end(JSON.stringify(await importSubtitle(input, repo)));
+            if (typeof input.base64 !== "string") throw new Error("无法读取所选 SRT。");
+            res.end(JSON.stringify(await importSubtitleBytes(input.name, Buffer.from(input.base64, "base64"), repo)));
             return;
           }
           const root = await productionRoot(input.root);
@@ -309,13 +317,8 @@ export function productionApi(): Plugin {
             const identity = createHash("sha256").update(root).update("\0").update(bytes).digest("hex");
             res.end(JSON.stringify({ ...selected, text: new TextDecoder().decode(bytes), identity }));
           } else if (action === "/save-json") {
-            if (input.doc?.version !== 1 || !Array.isArray(input.doc.cards)) {
-              throw new Error("当前编排格式无效。");
-            }
-            const stem = outputStem(root, input.subtitle) + "编排";
             const directory = await childDirectory(root, EDITED, true);
-            const dest = await publish(directory, stem, ".json",
-              (file) => fs.writeFile(file, JSON.stringify(input.doc, null, 2), { flag: "wx" }));
+            const dest = await saveOverlayJson(directory, outputStem(root, input.subtitle), input.doc);
             res.end(JSON.stringify({ path: dest }));
           } else {
             res.statusCode = 404;
