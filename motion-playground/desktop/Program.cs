@@ -292,7 +292,7 @@ sealed class DesktopWindow : Form
     {
         args.Handled = true;
         if (!args.IsUserInitiated || !TrustedPage(view.CoreWebView2.Source)) return;
-        if (args.Uri != "https://www.overlaystudio.cn/" && args.Uri != Home + "LICENSE.txt") return;
+        if (args.Uri != Home + "LICENSE.txt") return;
         try { Process.Start(new ProcessStartInfo(args.Uri) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception error)
         {

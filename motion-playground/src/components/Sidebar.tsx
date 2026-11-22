@@ -12,7 +12,6 @@ const LIB_GROUPS = [
   { title: OPUS_TITLE, effects: OPUS_IDS.map((id) => EFFECTS.find((e) => e.id === id)!).filter(Boolean) },
   ...EFFECT_GROUPS,
 ];
-import { PROMO_URL } from "../promo";
 import { kindColor } from "../effects/kindColor";
 import type { OverlayDoc } from "../overlay/types";
 import type { SrtLine } from "../overlay/srt";
@@ -443,17 +442,6 @@ export function Sidebar({
                 </div>
               ));
             })()}
-            {/* 列表末尾的入口:人正在翻卡、正在找"有没有更合适的表达"的时候才遇到。
-                搜索状态下不出现 —— 那时他要的是某一张具体的卡,不是版本对比。
-                地址为空时整块不渲染。 */}
-            {PROMO_URL && !fxQuery ? (
-              <a className="fx-promo" href={PROMO_URL} target="_blank" rel="noreferrer">
-                <span className="fx-promo-t">没找到想要的表达?</span>
-                <span className="fx-promo-d">
-                  这一份是基础版。专业版有更多动效卡、更懂内容的 AI 编排,也可以直接找作者聊 —— 去官网看 ↗
-                </span>
-              </a>
-            ) : null}
           </div>
         </>
       )}
