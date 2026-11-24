@@ -167,7 +167,7 @@ export function Sidebar({
   const allCollapsed = fxGroups.every((g) => collapsedGroups.includes(g.title));
   const fxListRef = useRef<HTMLDivElement>(null);
   // ↑ ↓ = 上一张 / 下一张卡,两个模式都能用:
-  // 效果库走过滤后的卡片库,编辑台走时间轴上的卡(和点一下一样,播放头跟着跳过去)。
+  // 效果库走过滤后的卡片库,编辑台走时间轴上的卡，选卡时保留播放头。
   // 编辑台的「字幕稿」视图不接管方向键 —— 那儿没有"卡"这个东西。
   useEffect(() => {
     const inLib = tab === "library";
@@ -253,6 +253,7 @@ export function Sidebar({
                     <button
                       key={c.id}
                       className={`fx-item fx-item--row ${c.id === selCardId ? "is-on" : ""}`}
+                      data-card-id={c.id}
                       onClick={() => onSelectCard(c.id)}
                     >
                       <span className="fx-idx">{String(i + 1).padStart(2, "0")}</span>

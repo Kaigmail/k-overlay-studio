@@ -14,7 +14,8 @@ import safePortrait from "../assets/safe-area-916.png";
 import safeLandscape from "../assets/safe-area-169.png";
 import { VerticalCardFit } from "./VerticalCardFit";
 import { focusCamGeomAt } from "../effects/hud/camGeom";
-import { outroFade, type OverlayCard } from "../overlay/types";
+import type { OverlayCard } from "../overlay/types";
+import { cardFrame } from "../overlay/card-frame";
 import { useEnter } from "../effects/useAnimation";
 import { FxSpeedScope } from "../effects/FxSpeedScope";
 
@@ -35,7 +36,9 @@ interface CanvasProps {
   /** 时间轴模式:当前播放头时刻(秒),注入给时间感知卡(章节条/字幕层) */
   now?: number;
   playing?: boolean;
+  seekVersion: number;
   overlayTheme?: "dark" | "light";
+  overlayCam?: string;
   /** 文字可读性光晕(默认关) */
   glow?: boolean;
   /** 呼吸感(doc.breath):卡片落定后微动,见 effects/breath.tsx */
@@ -79,8 +82,11 @@ function CardShell({
   stageScale,
   fxScale,
   animSpeed,
-  past,
-  outro,
+  frame,
+  time,
+  start,
+  playing,
+  seekVersion,
   onNudge,
   onPick,
   snapCtx,
@@ -92,10 +98,11 @@ function CardShell({
   stageScale: number;
   fxScale: number;
   animSpeed: number;
-  /** 讲过变浅:时间轴过了该卡 dimAt 后压暗让位 */
-  past?: boolean;
-  /** 退场淡出:临近 end 的整卡不透明度(0~1),1 或缺省 = 不淡 */
-  outro?: number;
+  frame?: ReturnType<typeof cardFrame>;
+  time?: number;
+  start?: number;
+  playing?: boolean;
+  seekVersion?: number;
   onNudge?: NudgeFn;
   onPick?: (id: string) => void;
   snapCtx?: SnapCtx;
@@ -114,16 +121,17 @@ function CardShell({
         display: "contents",
         cursor: onNudge ? "grab" : undefined,
         ["--hud-scale" as string]: scale,
-        ["--fx-outro" as string]: outro,
+        ...frame?.style,
       }}
       /* 逐卡主题:这张卡自己选的亮/暗覆盖全局(未选则继承) */
+      data-card-id={cardId ?? undefined}
       data-chapter-drag={chapterDrag ? "" : undefined}
       data-card-theme={(params.theme as string) || undefined}
       /* 讲过变浅:挂在这个 display:contents 的壳上,靠后代选择器落到卡根元素,
          所以每一张卡都能用,不必逐卡加参数 */
-      data-past={past ? "1" : undefined}
+      data-past={frame?.past ? "1" : undefined}
       /* 退场淡出:同样靠后代选择器落到卡根元素,不必逐卡加参数 */
-      data-outro={outro === undefined ? undefined : "1"}
+      data-outro={frame?.outro === undefined ? undefined : "1"}
       /* 讲过之后的让位方式:both 变浅+缩小(默认)/ fade 只变浅 / shrink 只缩小 */
       data-dim-mode={(params.dimMode as string) || undefined}
       onPointerDown={(e) => {
@@ -237,7 +245,7 @@ function CardShell({
         onNudge(cardId, { scale: Number(next.toFixed(2)) });
       }}
     >
-      <FxSpeedScope speed={speed}>{children}</FxSpeedScope>
+      <FxSpeedScope speed={speed} time={time} start={start} playing={playing} seekVersion={seekVersion}>{children}</FxSpeedScope>
     </div>
   );
 }
@@ -254,7 +262,9 @@ export function Canvas({
   overlayCards,
   now,
   playing,
+  seekVersion,
   overlayTheme,
+  overlayCam,
   glow,
   breath,
   font,
@@ -307,6 +317,18 @@ export function Canvas({
       v.pause();
     }
   }, [overlayMode, videoUrl]);
+  const alignPrimaryVideo = (video: HTMLVideoElement) => {
+    if (!overlayMode || playing || now === undefined || !Number.isFinite(video.duration)) return;
+    video.pause();
+    const target = Math.min(now, video.duration);
+    if (Math.abs(video.currentTime - target) > 0.0001) video.currentTime = target;
+  };
+
+  useLayoutEffect(() => {
+    const video = videoNodeRef.current;
+    if (video) alignPrimaryVideo(video);
+  }, [overlayMode, playing, now, videoUrl]);
+
   const vertical = STAGE_H > STAGE_W;
   const person = VERTICAL_PERSON;
   const isHud = overlayMode || effect.selfPosition === true;
@@ -333,6 +355,7 @@ export function Canvas({
       </button>
       <div
         ref={stageRef}
+        data-sampled={overlayMode ? "" : undefined}
         className={`stage${isHud ? " is-hud" : ""}${glow ? "" : " no-glow"}${STAGE_H > STAGE_W ? " is-vertical" : ""}`}
         data-theme={theme}
         data-pip={pip && pipCard ? pipCard.kind : undefined}
@@ -376,15 +399,16 @@ export function Canvas({
                       ...(timed ? { transition: "none" } : {}),
                     } as React.CSSProperties;
                   })()
-                : { transform: `scale(${videoScale ?? 1})` }
+                : { transform: `scale(${videoScale ?? 1})`, ...(overlayMode ? { transition: "none" } : {}) }
             }
             autoPlay={!overlayMode}
             loop={!overlayMode}
             muted={overlayMode ? (videoMuted ?? false) : true}
             playsInline
-            onLoadedMetadata={(e) =>
-              onVideoMeta?.((e.target as HTMLVideoElement).duration || 0)
-            }
+            onLoadedMetadata={(e) => {
+              alignPrimaryVideo(e.currentTarget);
+              onVideoMeta?.(e.currentTarget.duration || 0);
+            }}
             onError={(e) => {
               const el = e.target as HTMLVideoElement;
               const err = el.error;
@@ -447,10 +471,12 @@ export function Canvas({
                   __t: now,
                   __start: card.start,
                   __end: card.end,
-                  __editingPlacement: chapterDrag && !playing,
                 };
-                // 退场淡出:卡片走到 end 就被卸掉,先在这最后一小段把它淡走
-                const outro = now === undefined ? 1 : outroFade(now, card);
+                if (card.kind === "focus-card") {
+                  const source = (card.params.camSrc as string) || overlayCam;
+                  const delayed = !!Number(card.params.camDelay);
+                  cardParams.camSrc = source && (source !== videoUrl || delayed) ? source : undefined;
+                }
                 return (
                   <VerticalCardFit key={card.id} placement={card.params} band={vertical && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined}>
                     <CardShell
@@ -459,8 +485,11 @@ export function Canvas({
                       stageScale={scale}
                       fxScale={fxScale}
                       animSpeed={animSpeed ?? 1}
-                      past={(Number(card.params.dimAt) || 0) > 0 && (now ?? 0) >= Number(card.params.dimAt)}
-                      outro={outro < 1 ? outro : undefined}
+                      frame={now === undefined ? undefined : cardFrame(now, card)}
+                      time={now}
+                      start={card.start}
+                      playing={playing}
+                      seekVersion={seekVersion}
                       onNudge={onNudge}
                       onPick={onPickCard}
                       chapterDrag={chapterDrag}

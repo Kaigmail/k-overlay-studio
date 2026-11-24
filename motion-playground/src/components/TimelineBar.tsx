@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { isVisibleAt } from "../overlay/export-preset";
 import type { OverlayCard } from "../overlay/types";
 import { kindColor } from "../effects/kindColor";
 import { EFFECTS } from "../effects/registry";
@@ -8,8 +9,13 @@ const effectNames = new Map(EFFECTS.map((effect) => [effect.id, effect.name]));
 interface TimelineBarProps {
   duration: number;
   t: number;
+  sampleTime: number;
   cards: OverlayCard[];
   selectedId: string | null;
+  frameIndex: number;
+  lastFrame: number;
+  fpsLabel: string;
+  onStepFrame: (delta: -1 | 1) => void;
   /** 当前时间点显示中的卡片数 */
   shown: number;
   onSeek: (t: number) => void;
@@ -53,13 +59,18 @@ function assignLanes(cards: OverlayCard[]): Map<string, number> {
  * 底部视频时间线:当前/总时长/显示数 + 缩放 + 多行卡片轨道 + 播放头。
  * 剪映式擦洗:轨道空白处按下 = 跳到该处,按住左右拖 = 白色竖线跟手。
  * 缩放:「− / +」按钮或 ⌘+滚轮(触控板捏合),拉宽后拖边缘改时间更好下手。
- * 色块整体拖动 = 平移时间;拖左右边缘 = 改出现/消失;点一下 = 选中并跳过去。
+ * 色块整体拖动 = 平移时间;拖左右边缘 = 改出现/消失;点一下 = 留在当前帧选卡。
  */
 export function TimelineBar({
   duration,
   t,
   cards,
   selectedId,
+  sampleTime,
+  frameIndex,
+  lastFrame,
+  fpsLabel,
+  onStepFrame,
   shown,
   onSeek,
   onSelect,
@@ -227,8 +238,6 @@ export function TimelineBar({
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
-      // 没拖动 = 单击:跳到这张卡开头
-      if (!moved) onSeek(card.start + 0.01);
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
@@ -267,6 +276,11 @@ export function TimelineBar({
             +
           </button>
         </span>
+        <span className="tlb-zoom" aria-label="成品逐帧">
+          <button type="button" className="tlb-zoom-btn" aria-label="上一帧" title="上一帧" disabled={frameIndex <= 0} onClick={() => onStepFrame(-1)}>‹</button>
+          <span className="tlb-zoom-val" data-frame-index={frameIndex}>第 {frameIndex + 1} 帧 · {fpsLabel} fps</span>
+          <button type="button" className="tlb-zoom-btn" aria-label="下一帧" title="下一帧" disabled={frameIndex >= lastFrame} onClick={() => onStepFrame(1)}>›</button>
+        </span>
         <span className="tlb-keys">
           空格 播放 · ← → ±0.5s · ↑ ↓ 换卡 · ⌘Z 撤销 · Delete 删卡 · 点/拖轨道 跳转
         </span>
@@ -285,7 +299,7 @@ export function TimelineBar({
               <div
                 key={c.id}
                 className={`tlb-card ${c.id === selectedId ? "is-sel" : ""} ${
-                  t >= c.start && t < c.end ? "is-live" : ""
+                  isVisibleAt(sampleTime, c) ? "is-live" : ""
                 }`}
                 style={{
                   left: `${(c.start / dur) * 100}%`,
@@ -294,6 +308,7 @@ export function TimelineBar({
                   height: laneH - 5,
                   background: kindColor(c.kind),
                 }}
+                data-card-id={c.id}
                 title={`${c.kind} ${fmt(c.start)}–${fmt(c.end)}(拖=平移,拖边缘=改起止,Delete=删除)`}
                 onPointerDown={(e) => startDrag(e, c)}
               >

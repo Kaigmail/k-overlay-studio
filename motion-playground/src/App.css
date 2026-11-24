@@ -359,6 +359,15 @@
   align-items: baseline;
   gap: 8px;
 }
+.pp-card-timing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
 .pp-name em {
   font-style: normal;
   font-size: 12px;

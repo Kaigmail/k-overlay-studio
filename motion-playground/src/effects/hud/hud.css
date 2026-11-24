@@ -863,18 +863,22 @@
 .gcv-lb { font-size: 21px; font-weight: 600; fill: var(--hud-muted); }
 .gcv-cap { font-size: 21px; color: var(--hud-muted); text-align: right; }
 
+/* 时间轴帧使用组件给出的进度；效果库保留自走过渡。 */
+.stage[data-sampled] :is(.hud, .hud *, .slot, .slot *, .hud-anchor) {
+  transition: none !important;
+}
+
 /* ---- 讲过变浅:dimAt 秒后整卡压暗让位,在场但不抢戏 ----
    用 filter 而不是 opacity:不跟卡片自己的进场透明度动画打架 */
 [data-past="1"]:not([data-dim-mode="shrink"]) .hud,
 [data-past="1"]:not([data-dim-mode="shrink"]) .slot > * {
-  filter: opacity(0.45) saturate(0.7);
-  transition: filter 0.9s ease;
+  filter: opacity(var(--fx-dim-opacity, 0.45)) saturate(var(--fx-dim-saturation, 0.7));
 }
 
 /* 退场淡出:卡片在 end 前的最后一小段整卡溶解。
    可见区间左闭右开,走到 end 直接卸载 —— 不淡的话时间轴末尾好几张卡会在同一帧
    一起消失,成片看着就是闪一下。不透明度由 outroFade() 逐帧算好写进 --fx-outro,
-   刻意不加 transition:导出走虚拟时间,过渡不可信。 */
+   预览和导出都直接取当前节目帧的透明度。 */
 [data-outro] .hud,
 [data-outro] .slot > * {
   opacity: var(--fx-outro, 1);
@@ -891,8 +895,7 @@
   from { filter: brightness(1); }
   to { filter: brightness(1.12); }
 }
-.stage.no-glow .spf-num,
-.stage.no-glow .gcv-peak {
+.stage.no-glow :is(.spf-num, .gcv-peak):not([data-past="1"] *) {
   animation-name: hud-focus-breathe-noglow;
 }
 /* 数字焦点:实证卡/增长曲线的峰值大数字,计数落定后轻微呼吸 */
@@ -901,8 +904,7 @@
   animation: hud-focus-breathe 2.8s ease-in-out 1.4s infinite alternate;
 }
 /* 整卡进入"讲过变浅"后,内部焦点也停止呼吸 */
-[data-past="1"] .spf-num,
-[data-past="1"] .gcv-peak {
+[data-past="1"] :is(.spf-num, .gcv-peak) {
   animation: none;
 }
 
@@ -930,14 +932,13 @@
   /* 缩放用 zoom(参与布局,不会叠到下一张);成员自己的 offset 变成组内微调 */
   transform: translate(var(--hud-ox, 0px), var(--hud-oy, 0px));
   zoom: var(--hud-scale, 1);
-  transition: zoom 0.9s ease;
 }
 /* 段头(首成员)是整段拖拽把手:它的 offset 已由容器消费,不再自己位移 */
 .seg-stack > :first-child .hud-anchor { transform: none; }
 /* 讲过让位缩小:zoom 参与布局,下方内容自动上移,不再被挤出屏幕
    dimMode 可组合:both(默认)变浅+缩小 / fade 只变浅 / shrink 只缩小 */
 .seg-stack [data-past="1"]:not([data-dim-mode="fade"]) .hud-anchor {
-  zoom: calc(var(--hud-scale, 1) * 0.6);
+  zoom: calc(var(--hud-scale, 1) * var(--fx-dim-scale, 0.6));
 }
 /* 卡片层级:锚点卡/段容器统一 z2,比根元素没挂 .hud-anchor 的自锚定卡(层级 auto)高一层 */
 .hud-anchor, .seg-stack { z-index: 2; }

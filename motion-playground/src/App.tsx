@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Preparation } from "./components/Preparation";
 import { productionRequest, subtitleOutputRequest, type DesktopHost, type OutputDirectory, type ProductionContext } from "./overlay/production";
@@ -13,9 +13,9 @@ import {
   LEGACY_SKIN_MAP,
   type StudioTab,
 } from "./components/TopBar";
-import { parseOverlay, type OverlayCard, type OverlayDoc } from "./overlay/types";
+import { parseOverlay, withOverlayCards, type OverlayCard, type OverlayDoc } from "./overlay/types";
 import { setStage, aspectOfDoc, type Aspect } from "./stage";
-import { resolveExport, type ExportPreset } from "./overlay/export-preset";
+import { frameAtOrBefore, frameTime, isVisibleAt, resolveExport, visibleFrameRange, type ExportPreset } from "./overlay/export-preset";
 import { parseSrt, type SrtLine } from "./overlay/srt";
 import { lintOverlay, mergeLintConfig, type LintConfig, type LintIssue } from "./overlay/lint";
 import { uploadErrText } from "./uploadErr";
@@ -149,6 +149,7 @@ export default function App() {
   }, [overlay?.aspect, !!overlay, trialAspect]);
   const [curT, setCurT] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [seekVersion, setSeekVersion] = useState(0);
   const [selCardId, setSelCardId] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -288,7 +289,7 @@ export default function App() {
       const result = saved.overlay ? parseOverlay(saved.overlay) : null;
       if (result?.error) throw new Error(result.error);
       resetSource();
-      openDocument(result?.doc ?? { version: 1, aspect: "9:16", cards: [] }, result?.dropped);
+      openDocument(result?.doc ?? { version: 1, aspect: "9:16", cards: [] }, result?.dropped, result?.warnings);
       originRef.current = saved.origin ?? null;
       setSrt(Array.isArray(saved.srt) && saved.srt.length ? saved.srt : null);
       if (typeof saved.videoUrl === "string" && saved.videoUrl.startsWith("/_media/")) {
@@ -416,89 +417,40 @@ export default function App() {
   }, [overlay]);
 
   // 时钟(仅编辑台):有视频跟视频走(rAF 读 currentTime),没视频自走
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (tab !== "edit" || !playing) return;
     const v = videoRef.current;
+    let active = true;
     let raf = 0;
     let last = performance.now();
     // 播放被浏览器拒绝时(极少见)老实退回暂停,不让 UI 假装在播
-    if (v) v.play().catch(() => setPlaying(false));
+    if (v) v.play().catch(() => { if (active) setPlaying(false); });
     const tick = (now: number) => {
-      if (v) {
-        setCurT(v.currentTime);
-        if (v.ended || v.currentTime >= duration) {
-          setPlaying(false);
-          return;
-        }
-      } else {
-        const dt = (now - last) / 1000;
-        last = now;
-        let done = false;
-        setCurT((t) => {
-          const nt = t + dt;
-          if (nt >= duration) {
-            done = true;
-            return duration;
-          }
-          return nt;
-        });
-        if (done) {
-          setPlaying(false);
-          return;
-        }
+      const next = Math.min(duration, v ? v.currentTime : curTRef.current + (now - last) / 1000);
+      curTRef.current = next;
+      setCurT(next);
+      if (v?.ended || next >= duration) {
+        setPlaying(false);
+        return;
       }
+      last = now;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => {
+      active = false;
       cancelAnimationFrame(raf);
       if (v) v.pause();
     };
-  }, [tab, playing, duration]);
-
-  /**
-   * 拖播放头之后,把**卡内录屏**也拉回正确位置。
-   *
-   * 卡内 <video> 是 autoPlay 自己走的,只在挂载时起播 —— 顺着播不会错,
-   * 但一旦拖动播放头(卡片重新挂载 / 或本来就在播),它还停在"从挂载算起"的位置,
-   * 时间轴显示 45s、画面其实是录屏的头几秒。导出端是按时间轴逐帧对位的,
-   * 于是**编辑台里看到的和导出的对不上**(实际碰到过)。
-   * 拖完拉一把,两边就一致了。
-   */
-  const alignCardVideos = (t: number) => {
-    document.querySelectorAll<HTMLVideoElement>("video[data-fx-video]").forEach((v) => {
-      const d = v.duration;
-      if (!Number.isFinite(d) || d <= 0) return;
-      const ts = Number(v.dataset.tStart) || 0;
-      const clip = Number(v.dataset.fxClip) || 0;
-      const rate = Number(v.dataset.fxRate) || 1;
-      let want = clip + Math.max(0, t - ts) * rate;
-      // 短素材循环:超出的部分按"素材可播长度"取模,和导出端同一套算法
-      if (v.hasAttribute("data-fx-loop") && want > d) {
-        const span = Math.max(d - clip, 0.1);
-        want = clip + ((want - clip) % span);
-      }
-      const to = Math.min(Math.max(want, 0), d - 0.05);
-      if (Math.abs(v.currentTime - to) > 0.2) v.currentTime = to;
-    });
-  };
+  }, [tab, playing, duration, videoUrl]);
 
   const seek = (t: number) => {
+    curTRef.current = t;
     setCurT(t);
-    const v = videoRef.current;
-    if (v) v.currentTime = t;
-    // 刚跳过去的那一帧卡片可能还没挂上/元数据没到,补一次
-    requestAnimationFrame(() => alignCardVideos(t));
-    setTimeout(() => alignCardVideos(t), 260);
+    setSeekVersion((version) => version + 1);
+    const video = videoRef.current;
+    if (video?.readyState && !video.paused) video.currentTime = t;
   };
-
-  // 从效果库切回编辑台:把视频画面对回时间轴当前位置(效果库里它自己在循环)
-  useEffect(() => {
-    if (tab === "edit" && videoRef.current) {
-      videoRef.current.currentTime = curTRef.current;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
 
   // 最新播放状态存 ref,给全局快捷键读(避免每帧重挂监听)
   const curTRef = useRef(0);
@@ -551,10 +503,7 @@ export default function App() {
         e.preventDefault();
         const step = (e.shiftKey ? 3 : 0.5) * (e.code === "ArrowLeft" ? -1 : 1);
         const nt = Math.min(Math.max(0, curTRef.current + step), durRef.current);
-        curTRef.current = nt; // 立刻同步,连按不丢步
-        setCurT(nt);
-        if (videoRef.current) videoRef.current.currentTime = nt;
-        requestAnimationFrame(() => alignCardVideos(nt));   // ←/→ 步进也要拉卡内录屏
+        seek(nt);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -569,7 +518,7 @@ export default function App() {
   ) => {
     if (!file) return;
     const text = await file.text();
-    const { doc, error, dropped } = parseOverlay(text);
+    const { doc, error, dropped, warnings } = parseOverlay(text);
     if (error || !doc) {
       alert(`❌ JSON 导入失败:${error}`);
       return;
@@ -583,7 +532,7 @@ export default function App() {
       setApplied(null);
       setSrt(lines ?? null);
     }
-    openDocument(doc, dropped);
+    openDocument(doc, dropped, warnings);
     if (sourceVideo) void handleVideo(sourceVideo, false);
   };
 
@@ -592,7 +541,7 @@ export default function App() {
     setScreen("edit");
   };
 
-  const openDocument = (doc: OverlayDoc, dropped?: { kind: string; n: number }[]) => {
+  const openDocument = (doc: OverlayDoc, dropped?: { kind: string; n: number }[], warnings?: string[]) => {
     pushHistory(true);
     setExample(false);
     setTrialAspect(null);
@@ -610,6 +559,7 @@ export default function App() {
     // 认不出的卡已经被跳过了,在这儿补一条 error —— 跳过必须看得见,
     // 否则用户只会觉得「导进来好像少了点东西」却说不上少了什么。
     setLintIssues([
+      ...(warnings ?? []).map((message) => ({ level: "warn" as const, rule: "refinement", message })),
       ...(dropped ?? []).map((d) => ({
         level: "error" as const,
         rule: "unknown-kind",
@@ -648,8 +598,7 @@ export default function App() {
     if (!c && issue.at == null) return;
     setTab("edit");
     if (c) {
-      setSelCardId(c.id);
-      seek(c.start + 0.01);
+      locateCard(c);
     } else {
       seek(issue.at! + 0.01);
     }
@@ -663,7 +612,7 @@ export default function App() {
         fetch("/demo/demo-overlay.json").then((r) => r.text()),
         fetch("/demo/demo.srt").then((r) => r.text()),
       ]);
-      const { doc, error, dropped } = parseOverlay(jsonText);
+      const { doc, error, dropped, warnings } = parseOverlay(jsonText);
       if (error || !doc) {
         alert(`❌ 示例载入失败:${error}`);
         return;
@@ -676,7 +625,7 @@ export default function App() {
       resetSource();
       setProduction(null);
       setApplied(null);
-      openDocument(doc);
+      openDocument(doc, undefined, warnings);
       setExample(true);
       const lines = parseSrt(srtText);
       setSrt(lines.length ? lines : null);
@@ -708,19 +657,16 @@ export default function App() {
         )
         .join("\n");
       pushHistory(true);
-      setOverlay({
-        ...overlay,
-        cards: [
-          ...overlay.cards,
-          {
-            id: `caption-track-${overlay.cards.length + 1}`,
-            kind: "caption-track",
-            start: 0,
-            end,
-            params: { ...(def?.defaults ?? {}), lines: linesText },
-          },
-        ],
-      });
+      setOverlay(withOverlayCards(overlay, [
+        ...overlay.cards,
+        {
+          id: `caption-track-${overlay.cards.length + 1}`,
+          kind: "caption-track",
+          start: 0,
+          end,
+          params: { ...(def?.defaults ?? {}), lines: linesText },
+        },
+      ]));
     }
     setTab("edit");
   };
@@ -777,7 +723,7 @@ export default function App() {
       try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* 浏览器可能禁用存储 */ }
       setCanRestore(false);
     }
-    setOverlay((doc) => doc ? { ...doc, cards: [] } : null);
+    setOverlay((doc) => doc ? withOverlayCards(doc, []) : null);
     setTrialAspect(null);
     setSrt(null);
     setPlaying(false);
@@ -785,16 +731,6 @@ export default function App() {
     seek(0);
   };
 
-
-  // 当前时间点应显示的卡片(编辑台)
-  // 提前 0.05s 挂载:进场动画要等 2 帧才触发,提前量让"可见的出现"正卡在 start 上
-  const activeCards = useMemo(
-    () =>
-      overlay
-        ? overlay.cards.filter((c) => curT >= c.start - 0.05 && curT < c.end)
-        : [],
-    [overlay, curT],
-  );
 
   const selCard = overlay?.cards.find((c) => c.id === selCardId) ?? null;
   // 「第几层」只在和它同时出现的卡里数 —— 全局第几张对观众没意义,同屏谁压谁才有
@@ -877,7 +813,7 @@ export default function App() {
   const handleDeleteCard = (id: string) => {
     pushHistory(true);
     setOverlay((o) =>
-      o ? { ...o, cards: o.cards.filter((c) => c.id !== id) } : o,
+      o ? withOverlayCards(o, o.cards.filter((c) => c.id !== id)) : o,
     );
     setSelCardId((cur) => (cur === id ? null : cur));
   };
@@ -976,7 +912,7 @@ export default function App() {
     pushHistory(true);
     setOverlay((o) =>
       o
-        ? { ...o, cards: [...o.cards, card].sort((a, b) => a.start - b.start) }
+        ? withOverlayCards(o, [...o.cards, card].sort((a, b) => a.start - b.start))
         : { version: 1 as const, aspect: "9:16" as const, theme: paramsById[selectedId]?.theme, cards: [card] },
     );
     setSelCardId(card.id);
@@ -994,7 +930,37 @@ export default function App() {
   const preset = exportChoice?.aspect === exportAspect
     ? exportChoice.preset
     : { resolution: "1080p", fps: exportAspect === "16:9" ? "30000/1001" : 30 } as const;
-  const exportSize = resolveExport({ doc: overlay, preset });
+  const exportSize = resolveExport({ doc: overlay, preset, duration: duration || undefined });
+  const sampleFrame = Math.min(exportSize.frames - 1, frameAtOrBefore(curT, exportSize.rate));
+  const sampleTime = frameTime(sampleFrame, exportSize.rate);
+  const activeCards = useMemo(() => overlay?.cards.filter((card) => isVisibleAt(sampleTime, card)) ?? [], [overlay, sampleTime]);
+  const selectedFrames = selCard && duration > 0 ? visibleFrameRange(selCard, exportSize.rate, exportSize.frames) : null;
+
+  const changeTab = (next: StudioTab) => {
+    if (next === tab) return;
+    setPlaying(false);
+    setTab(next);
+  };
+
+  const selectCard = (id: string) => {
+    setTab("edit");
+    setPlaying(false);
+    setSelCardId(id);
+  };
+
+  const locateCard = (card: OverlayCard) => {
+    const frames = visibleFrameRange(card, exportSize.rate, exportSize.frames);
+    selectCard(card.id);
+    if (frames) seek(frameTime(frames.first, exportSize.rate));
+  };
+
+  const stepFrame = (delta: -1 | 1) => {
+    const current = Math.min(exportSize.frames - 1, frameAtOrBefore(curTRef.current, exportSize.rate));
+    const target = Math.max(0, Math.min(exportSize.frames - 1, current + delta));
+    setPlaying(false);
+    setTab("edit");
+    seek(frameTime(target, exportSize.rate));
+  };
 
   const openExport = () => {
     if (exporting || trialAspect) return;
@@ -1199,11 +1165,11 @@ export default function App() {
     if (video) void handleVideo(video);
   };
 
-  const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null) => {
+  const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[]) => {
     if (overlay?.cards.length && !confirm("用这份候选替换当前编排？当前手调内容会被替换。")) return false;
     if (sourceChanged(production, context)) resetSource();
     setEntryProduction(context);
-    openDocument(doc);
+    openDocument(doc, undefined, warnings);
     setSrt(lines);
     setApplied(identity);
     if (video) void handleVideo(video);
@@ -1292,7 +1258,7 @@ export default function App() {
         onExportJson={handleExportJson}
         saving={saving}
         tab={tab}
-        onTab={setTab}
+        onTab={changeTab}
         curT={curT}
         duration={duration}
         playing={playing}
@@ -1382,7 +1348,7 @@ export default function App() {
       <div className="app-body">
       <Sidebar
         tab={tab}
-        onTab={setTab}
+        onTab={changeTab}
         effects={EFFECTS}
         selectedId={selectedId}
         onSelect={handleSelect}
@@ -1406,11 +1372,7 @@ export default function App() {
         curT={curT}
         onSeek={seek}
         onImportSrt={handleImportSrt}
-        onSelectCard={(id) => {
-          setSelCardId(id);
-          const c = overlay?.cards.find((x) => x.id === id);
-          if (c) seek(c.start + 0.01);
-        }}
+        onSelectCard={selectCard}
         onImportJson={handleImportJson}
         onExportJson={handleExportJson}
         onClearOverlay={handleClearOverlay}
@@ -1431,9 +1393,11 @@ export default function App() {
           videoUrl={videoUrl}
           fxScale={fxScale}
           overlayCards={inEdit ? activeCards : null}
-          now={curT}
+          now={sampleTime}
           playing={playing}
+          seekVersion={seekVersion}
           overlayTheme={overlay?.theme}
+          overlayCam={overlay?.cam}
           glow={overlay?.glow ?? false}
           breath={overlay?.breath ?? false}
           font={overlay?.font}
@@ -1450,7 +1414,7 @@ export default function App() {
             }
           }}
           onNudge={handleNudge}
-          onPickCard={setSelCardId}
+          onPickCard={selectCard}
           selectedCardId={selCardId}
         />
       </main>
@@ -1461,6 +1425,9 @@ export default function App() {
         onChange={panelOnChange}
         card={inEdit ? selCard : null}
         editMode={inEdit}
+        cardTime={sampleTime}
+        canLocateCard={!!selectedFrames}
+        onLocateCard={locateCard}
         onLayer={handleCardLayer}
         layer={layerInfo}
         onTimeChange={handleCardTimeChange}
@@ -1478,17 +1445,16 @@ export default function App() {
         <TimelineBar
           duration={duration}
           t={curT}
+          sampleTime={sampleTime}
           cards={overlay?.cards ?? []}
           selectedId={selCardId}
           shown={activeCards.length}
           onSeek={seek}
-          onSelect={(id) => {
-            setTab("edit");
-            setPlaying(false);
-            setSelCardId(id);
-            const card = overlay?.cards.find((item) => item.id === id);
-            if (card && (curT < card.start || curT >= card.end)) seek(card.start + Math.min(0.01, (card.end - card.start) / 2));
-          }}
+          onSelect={selectCard}
+          frameIndex={sampleFrame}
+          lastFrame={duration > 0 ? exportSize.frames - 1 : 0}
+          fpsLabel={preset.fps === "30000/1001" ? "29.97" : String(preset.fps)}
+          onStepFrame={stepFrame}
           onTimes={handleCardTimes}
         />
 

@@ -16,6 +16,9 @@ interface ParamsPanelProps {
   card?: OverlayCard | null;
   /** 时间轴模式但没选卡:显示空状态引导 */
   editMode?: boolean;
+  cardTime: number;
+  canLocateCard: boolean;
+  onLocateCard: (card: OverlayCard) => void;
   onTimeChange?: (key: "start" | "end", value: number) => void;
   /** 时间轴模式:把选中卡片替换成另一种特效 */
   onKindChange?: (kind: string) => void;
@@ -392,6 +395,9 @@ export function ParamsPanel({
   onChange,
   card,
   editMode,
+  cardTime,
+  canLocateCard,
+  onLocateCard,
   onLayer,
   layer,
   onTimeChange,
@@ -484,6 +490,13 @@ export function ParamsPanel({
           {effect.name}
           <em>{effect.description.split(" · ")[0]}</em>
         </span>
+        {card && (
+          <div className="pp-card-timing">
+            <span>{cardTime < card.start ? "当前帧未出场" : cardTime >= card.end ? "当前帧已退场" : "当前帧在场"} · {card.start.toFixed(3)}–{card.end.toFixed(3)} 秒</span>
+            <button type="button" className="video-btn" disabled={!canLocateCard} onClick={() => onLocateCard(card)}>定位到卡片</button>
+            {!canLocateCard && <small>该时段没有可定位的成品帧。</small>}
+          </div>
+        )}
       </div>
 
       <div className="ctrl-list">

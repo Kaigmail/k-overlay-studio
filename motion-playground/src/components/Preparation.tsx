@@ -12,7 +12,7 @@ interface Props {
   applied: string | null;
   onResume: () => void;
   onManual: (context: ProductionContext | null, aspect: Aspect, video: File | null, lines: SrtLine[] | null) => void;
-  onApply: (context: ProductionContext | null, draft: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null) => boolean;
+  onApply: (context: ProductionContext | null, draft: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[]) => boolean;
   onImport: (file: File, context: ProductionContext | null, video: File | null, lines: SrtLine[] | null) => Promise<void>;
   onDemo: () => void;
   onRestore: () => void;
@@ -234,7 +234,7 @@ export function Preparation(props: Props) {
         setStatus("这份编排已应用，当前编辑内容已保留。");
       } else if (apply && candidate?.identity !== draft.identity) {
         setStatus("交稿文件已更新，请核对这份候选后再确认。");
-      } else if (apply && props.onApply(context, draft.doc, draft.lines, draft.identity, video)) {
+      } else if (apply && props.onApply(context, draft.doc, draft.lines, draft.identity, video, draft.warnings)) {
         setStatus("已应用到时间轴。");
       }
     } catch (cause) {
@@ -376,6 +376,7 @@ export function Preparation(props: Props) {
             <strong>编排候选稿</strong>
             <p>{candidate.file?.name ?? subtitle?.name} · {candidate.doc.aspect} · {candidate.doc.cards.length} 张动效卡</p>
             {!candidate.verified && <p>这份编排未核对字幕，请确认内容适合本期。</p>}
+            {!!candidate.warnings?.length && <ul>{candidate.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
             {candidate.missing.length ? <ul>{candidate.missing.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>无待补项</p>}
             <button className="production-primary" disabled={awaitingDirectory || candidate.identity === props.applied} onClick={() => void read(true, candidate.file)}>应用到时间轴</button>
           </section>}
