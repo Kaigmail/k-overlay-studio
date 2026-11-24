@@ -23,17 +23,19 @@
 
 ## 阶段四 · US2 独立摆放、分组与恢复（第一波）
 
-- [ ] T009 [P] [US2] 在 src/components/VerticalCardFit.tsx 和 src/stage.ts 接入 T004 的稳定组原点、顺排和按画幅设计坐标。按实际同时出现的成员求自动适配，手调从显示位置接管；共享求解单卡与整组、对角缩放和画布裁限，安全线仅提示手动越界。
-- [ ] T010 [P] [US2] 在 src/App.tsx 将撤销起止改为编辑事务，接好撤销/重做可见入口。支持预览、提交、Esc/指针取消及无变化退出；保留已有加删卡、时间线改动的历史，跨手势不因间隔短而合并。
-- [ ] T011 [US2] 在 src/components/Canvas.tsx、src/components/ParamsPanel.tsx、src/App.tsx 和 src/ExportView.tsx 共用 T009 的构图。暂停时显示编辑框与四角手柄；滚轮、滑杆、手柄共用限值及实际倍率反馈，区分单卡、部件及显式整组拖动。透明输出排除辅助框，层级可跨组调整且与顺排独立。
-- [ ] T012 [US2] 在 src/App.tsx、src/overlay/types.ts 和 src/components/ParamsPanel.tsx 接通脱组、按卡恢复位置大小及兼容换型。首次手调前存原摆放；旧稿取导入基准，手插卡取插入基准。关联成员、原点及倍率随手调 JSON、草稿和导出作业传递。恢复保留后改文案，撤销换型恢复原参数。
-- [ ] T013 [US2] 用 scripts/verify-003.mjs 验 FR-03～FR-07 / SC-02、SC-03、SC-04 的摆放操作。对比三种缩放、另一卡尺寸、越界导回及终端画布边界；在首卡退场前后一帧测组原点，检验调层、脱组、跨画幅恢复及改三处文案后归位。拖动停一秒再松手仍可一步撤销，取消手势无记录。横竖各取一帧，手调后实际 MOV 同帧对照；复用本批素材与导出链。
+- [X] T009 [P] [US2] 在 src/components/VerticalCardFit.tsx 和 src/stage.ts 接入 T004 的稳定组原点、顺排和按画幅设计坐标。按实际同时出现的成员求自动适配，手调从显示位置接管；共享求解单卡与整组、对角缩放和画布裁限，安全线仅提示手动越界。
+- [X] T010 [P] [US2] 在 src/App.tsx 将撤销起止改为编辑事务，接好撤销/重做可见入口。支持预览、提交、Esc/指针取消及无变化退出；保留已有加删卡、时间线改动的历史，跨手势不因间隔短而合并。
+- [X] T011 [US2] 在 src/components/Canvas.tsx、src/components/ParamsPanel.tsx、src/App.tsx 和 src/ExportView.tsx 共用 T009 的构图。暂停时显示编辑框与四角手柄；滚轮、滑杆、手柄共用限值及实际倍率反馈，区分单卡、部件及显式整组拖动。透明输出排除辅助框，层级可跨组调整且与顺排独立。
+- [X] T012 [US2] 在 src/App.tsx、src/overlay/types.ts 和 src/components/ParamsPanel.tsx 接通脱组、按卡恢复位置大小及兼容换型。首次手调前存原摆放；旧稿取导入基准，手插卡取插入基准。关联成员、原点及倍率随手调 JSON、草稿和导出作业传递。恢复保留后改文案，撤销换型恢复原参数。
+- [X] T013 [US2] 用 scripts/verify-003.mjs 验 FR-03～FR-07 / SC-02、SC-03、SC-04 的摆放操作。对比三种缩放、另一卡尺寸、越界导回及终端画布边界；在首卡退场前后一帧测组原点，检验调层、脱组、跨画幅恢复及改三处文案后归位。拖动停一秒再松手仍可一步撤销，取消手势无记录。横竖各取一帧，手调后实际 MOV 同帧对照；复用本批素材与导出链。
+
+阶段四本机验收见 quickstart.md。稳定组原点、三入口缩放、画布边界、脱组与恢复、撤销与重做、JSON 重开及透明 MOV 同帧已核对。
 
 ## 阶段五 · US3 数字、文案与输入焦点（第一波）
 
-- [ ] T014 [P] [US3] 在 src/effects/hud/StatProof.tsx、RankBars.tsx、RingMetric.tsx、GrowthCurve.tsx 及其实际默认值处，分离数值解析和显示。校验负号、末尾零、分母、滚动中间位和终值；保留列表语法与文案标点。歧义排名旧串沿用历史解析，独立数值编辑可准确粘贴。默认文案或参数有改动时运行 npm run sync:cards 并核对四入口。
-- [ ] T015 [P] [US3] 在 src/components/ParamsPanel.tsx 与 src/App.tsx 接入 T010 的字段事务。支持合法值同帧预览、暂存半成品、IME 选词优先、单行 Enter、多行 Ctrl+Enter、「完成」、点击画布/时间轴及 Tab 导航。切卡时把编辑提交给原目标；完成后空格能从原位播放。
-- [ ] T016 [US3] 用 scripts/verify-003.mjs 验 FR-08、FR-09 及 FR-06、FR-07 / SC-04、SC-05：旧值 -12,345.60 在支持该精度的字段与成片显示 -12345.60；校验多行列表及普通逗号。逐项验证文字、恢复和换型的一步撤销/重做、跨卡提交及焦点。用 scripts/verify-002/desktop.mjs 的 WebView2 连接方式集中复核选框命中与真实桌面焦点；中文候选确认按下方取证规则执行。第一波单独汇报。
+- [X] T014 [P] [US3] 在 src/effects/hud/StatProof.tsx、RankBars.tsx、RingMetric.tsx、GrowthCurve.tsx 及其实际默认值处，分离数值解析和显示。校验负号、末尾零、分母、滚动中间位和终值；保留列表语法与文案标点。歧义排名旧串沿用历史解析，独立数值编辑可准确粘贴。默认文案或参数有改动时运行 npm run sync:cards 并核对四入口。
+- [X] T015 [P] [US3] 在 src/components/ParamsPanel.tsx 与 src/App.tsx 接入 T010 的字段事务。支持合法值同帧预览、暂存半成品、IME 选词优先、单行 Enter、多行 Ctrl+Enter、「完成」、点击画布/时间轴及 Tab 导航。切卡时把编辑提交给原目标；完成后空格能从原位播放。
+- [X] T016 [US3] 用 scripts/verify-003.mjs 验 FR-08、FR-09 及 FR-06、FR-07 / SC-04、SC-05：旧值 -12,345.60 在支持该精度的字段与成片显示 -12345.60；校验多行列表及普通逗号。逐项验证文字、恢复和换型的一步撤销/重做、跨卡提交及焦点。用 scripts/verify-002/desktop.mjs 的 WebView2 连接方式集中复核选框命中与真实桌面焦点；中文候选确认按下方取证规则执行。第一波单独汇报。
 
 ## 阶段六 · US4 草稿与循环（第二波）
 

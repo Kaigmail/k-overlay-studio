@@ -7,10 +7,9 @@ import { EFFECTS } from "./effects/registry";
 import { FxSpeedScope } from "./effects/FxSpeedScope";
 import { parseOverlay, type OverlayCard, type OverlayDoc } from "./overlay/types";
 import { cardFrame } from "./overlay/card-frame";
-import { isVisibleAt } from "./overlay/export-preset";
 import { mediaTime, sourceFrameAt } from "./overlay/media-time";
-import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS, verticalBand } from "./stage";
-import { VerticalCardFit } from "./components/VerticalCardFit";
+import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS } from "./stage";
+import { OverlayLayout } from "./components/OverlayLayout";
 import "./effects/hud/hud.css";
 import "./App.css";
 
@@ -27,6 +26,7 @@ function renderCard(
   jobSpeed: number,
   t: number,
   cam?: string,
+  measurement = false,
 ) {
   const def = EFFECTS.find((e) => e.id === card.kind);
   if (!def) return null;
@@ -37,13 +37,12 @@ function renderCard(
   const params: Record<string, unknown> = { ...card.params, __start: card.start, __t: t, __end: card.end };
   // 运镜卡的口播:单卡没传就用全局口播(doc.cam),按时间轴自动对位
   if (cam && !params.camSrc) params.camSrc = cam;
+  if (measurement) params.camSrc = undefined;
   // 每卡缩放/倍速 × 全局值,和 Studio 预览一致
   const scale = fxScale * (Number(card.params.scale) || 1);
   const speed = jobSpeed * (Number(card.params.speed) || 1);
   const { past, outro, style } = cardFrame(t, card);
-  const band = STAGE.h > STAGE.w && !card.seg && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined;
   return (
-    <VerticalCardFit key={card.id} band={band} placement={card.params}>
       <div
         style={{
           display: "contents",
@@ -52,7 +51,7 @@ function renderCard(
         }}
         /* 逐卡主题:与 Studio 预览一致 */
         data-card-theme={(card.params.theme as string) || undefined}
-        data-card-id={card.id}
+        data-card-id={measurement ? undefined : card.id}
         data-past={past ? "1" : undefined}
         data-outro={outro === undefined ? undefined : "1"}
         data-dim-mode={(card.params.dimMode as string) || undefined}
@@ -67,7 +66,6 @@ function renderCard(
           )}
         </FxSpeedScope>
       </div>
-    </VerticalCardFit>
   );
 }
 
@@ -98,32 +96,6 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
     };
   }, []);
 
-  const active = t < 0 ? [] : doc.cards.filter((card) => isVisibleAt(t, card));
-  // 同 seg 的卡进左列自动顺排容器(与 Canvas 预览一致);容器位置 = 段头(首成员)offset
-  const rendered: React.ReactNode[] = [];
-  const seen = new Set<string>();
-  for (const c of active) {
-    if (!c.seg) {
-      rendered.push(renderCard(c, scale, speed, t, doc.cam));
-      continue;
-    }
-    if (seen.has(c.seg)) continue;
-    seen.add(c.seg);
-    const members = active.filter((m) => m.seg === c.seg);
-    const head = members[0];
-    rendered.push(
-      <VerticalCardFit key={`seg-${c.seg}`} placement={head.params} band={doc.aspect === "9:16" ? "upper" : undefined}>
-        <div
-          className="seg-stack"
-          style={{
-            transform: `translate(${Number(head.params.offsetX) || 0}px, ${Number(head.params.offsetY) || 0}px)`,
-          }}
-        >
-          {members.map((m) => renderCard(m, scale, speed, t, doc.cam))}
-        </div>
-      </VerticalCardFit>,
-    );
-  }
   return (
     <BreathContext.Provider value={doc.breath === true}>
       <div
@@ -136,7 +108,8 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
           ...inkVars(doc.inkColor),
         }}
       >
-        {rendered}
+        {t >= 0 && <OverlayLayout doc={doc} time={t}
+          render={(card, sample, measurement) => renderCard(card, scale, speed, sample, doc.cam, measurement)} />}
       </div>
     </BreathContext.Provider>
   );

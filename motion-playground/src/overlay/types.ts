@@ -8,7 +8,7 @@ export interface OverlayCard {
   kind: string; // 卡片类型 = 特效 id(registry 里的一种)
   start: number; // 出现时间(秒,来自 SRT)
   end: number; // 消失时间(秒)
-  /** 段落分组:同 seg 的卡进左列自动顺排容器(段头卡是整段拖拽把手) */
+  /** 段落分组:同 seg 的卡默认按组顺排 */
   seg?: string;
   /** 检查器忽略标记(用户主动决定):true = 整卡免检;数组 = 忽略指定规则名 */
   lintOff?: boolean | string[];

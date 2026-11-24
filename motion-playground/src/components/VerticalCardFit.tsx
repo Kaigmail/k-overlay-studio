@@ -1,5 +1,17 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import type { Box } from "../overlay/placement";
 import { STAGE, VERTICAL_LAYOUT, type VerticalBand } from "../stage";
+
+export function fitBox(box: Box, region: { left: number; right: number; top: number; bottom: number }, scale?: number) {
+  const { x, y, w, h } = box;
+  const fit = scale ?? Math.min(1, (region.right - region.left) / w, (region.bottom - region.top) / h);
+  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+  return {
+    scale: fit,
+    x: clamp((x + w / 2) * (1 - fit), region.left - x * fit, region.right - (x + w) * fit),
+    y: clamp((y + h / 2) * (1 - fit), region.top - y * fit, region.bottom - (y + h) * fit),
+  };
+}
 
 /** 预览和导出共用：保留卡片原有排版，把整体落进指定的竖屏区域。 */
 export function VerticalCardFit({ band, placement, children }: { band?: VerticalBand; placement?: Record<string, unknown>; children: ReactNode }) {
@@ -32,11 +44,8 @@ export function VerticalCardFit({ band, placement, children }: { band?: Vertical
         layer.style.transform = previous;
         return;
       }
-      const nextScale = Math.min(1, (region.right - region.left) / (right - left), (region.bottom - region.top) / (bottom - top));
-      const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-      // 缩放时保留原中心，再把自动落位超出区域的部分推回。
-      const nextX = clamp((left + right) / 2 * (1 - nextScale), region.left - left * nextScale, region.right - right * nextScale);
-      const nextY = clamp((top + bottom) / 2 * (1 - nextScale), region.top - top * nextScale, region.bottom - bottom * nextScale);
+      const { scale: nextScale, x: nextX, y: nextY } = fitBox({ x: left, y: top, w: right - left, h: bottom - top }, region);
+      layer.dataset.fit = String(nextScale);
       if (nextX !== 0 || nextY !== 0 || nextScale !== 1) {
         layer.style.transform = `translate(${nextX}px, ${nextY}px) scale(${nextScale})`;
       }

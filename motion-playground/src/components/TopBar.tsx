@@ -64,6 +64,10 @@ interface TopBarProps {
   onConfirmAspect: () => void;
   onCancelAspect: () => void;
   onPreparation: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   onStartOver: () => void;
   onExportJson: () => void;
   saving: boolean;
@@ -216,6 +220,10 @@ export function TopBar({
   onConfirmAspect,
   onCancelAspect,
   onPreparation,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
   onStartOver,
   onExportJson,
   saving,
@@ -280,6 +288,8 @@ export function TopBar({
         <h1 title={productionName}>{productionName || "编辑台"}</h1>
       </div>
       <div className="production-editactions">
+        <button onClick={onUndo} disabled={!canUndo || exporting} title="Ctrl / Cmd + Z">撤销</button>
+        <button onClick={onRedo} disabled={!canRedo || exporting} title="Ctrl / Cmd + Shift + Z">重做</button>
         <button onClick={onStartOver} disabled={exporting || saving || videoBusy}>重新开始</button>
         <select aria-label="画幅" value={aspect} disabled={exporting}
           onChange={(event) => onAspect(event.target.value as "9:16" | "16:9")}>

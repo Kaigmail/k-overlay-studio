@@ -1,3 +1,5 @@
+import { cardGroup, frameOf, moveBox, own, paintCards, placementParams, preserveGroupOrder, resizeBox, writePlacement, SCALE_STEP, type CardLayout } from "./overlay/placement";
+import type { CardPlacement } from "./overlay/refinement";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Preparation } from "./components/Preparation";
@@ -155,6 +157,12 @@ export default function App() {
 
   // ---- 学习闭环:记住本次导入的「AI 初选」,导出时连同终选一起落盘 ----
   const originRef = useRef<OverlayDoc | null>(null);
+  const transactionRef = useRef<{ key: string; before: Snap; draft: OverlayDoc | null } | null>(null);
+  const wheelTimer = useRef<number | undefined>(undefined);
+  const layoutRef = useRef(new Map<string, CardLayout>());
+  const [layoutScale, setLayoutScale] = useState<number | undefined>();
+  const [moveGroup, setMoveGroup] = useState(false);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
   // ---- 检查器:导入 JSON 时自动跑,只提醒不阻断;忽略标记写进卡片随 JSON 持久化 ----
   const [lintIssues, setLintIssues] = useState<LintIssue[]>([]);
@@ -318,10 +326,12 @@ export default function App() {
 
   // 独立示例不占用用户的浏览器草稿。
   const saveBrowserDraft = () => {
-    if (example || !overlay?.cards.length) return;
+    const transaction = transactionRef.current;
+    const committed = transaction ? transaction.before.overlay : overlay;
+    if (example || !committed?.cards.length) return;
     try {
       localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
-        overlay,
+        overlay: committed,
         origin: originRef.current,
         srt,
         videoUrl: videoUrl?.startsWith("/_media/") ? videoUrl : undefined,
@@ -339,7 +349,7 @@ export default function App() {
     // videoUrl 也要在依赖里:少了它,「清除视频」之后不会重新落盘,存档里留着旧地址,
     // 刷新一次视频又回来了 —— 用户看到的就是「清了个寂寞」。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay, srt, videoUrl, example]);
+  }, [overlay, srt, videoUrl, example, historyRevision]);
 
   // ---- 撤销/重做(⌘Z / ⇧⌘Z):存 overlay + 字幕稿 快照 ----
   // 字幕稿也要进快照:「清空」会把它一起清掉,而弹窗承诺了能 ⌘Z 撤销 ——
@@ -357,20 +367,50 @@ export default function App() {
   snapRef.current = snap;
   const undoRef = useRef<Snap[]>([]);
   const redoRef = useRef<Snap[]>([]);
-  const lastEditRef = useRef(0);
-
-  /**
-   * 每次改动前调用:把当前 overlay 压进撤销栈。
-   * 400ms 内的连续改动(拖拽/滑块)合并成同一步;force = 独立操作(加卡/导入/换卡)必压。
-   */
-  const pushHistory = (force = false) => {
-    const now = performance.now();
-    const coalesce = !force && now - lastEditRef.current < 400;
-    lastEditRef.current = now;
-    if (coalesce) return;
-    undoRef.current.push(structuredClone(snapRef.current));
+  const recordHistory = (before: Snap) => {
+    undoRef.current.push(structuredClone(before));
     if (undoRef.current.length > 50) undoRef.current.shift();
     redoRef.current = [];
+    setHistoryRevision((revision) => revision + 1);
+  };
+
+  const finishEdit = (commit: boolean) => {
+    window.clearTimeout(wheelTimer.current);
+    const transaction = transactionRef.current;
+    if (!transaction) return;
+    transactionRef.current = null;
+    const { before, draft } = transaction;
+    if (commit && draft !== before.overlay && JSON.stringify(draft) !== JSON.stringify(before.overlay)) {
+      recordHistory(before);
+    } else {
+      snapRef.current = { ...snapRef.current, overlay: before.overlay };
+      setOverlay(before.overlay);
+    }
+  };
+
+  const beginEdit = (key: string) => {
+    if (transactionRef.current?.key === key) return;
+    finishEdit(true);
+    const before = snapRef.current;
+    transactionRef.current = { key, before, draft: before.overlay };
+    if (key.startsWith("field:")) setPlaying(false);
+  };
+
+  const editOverlay = (update: (doc: OverlayDoc) => OverlayDoc) => {
+    const transaction = transactionRef.current;
+    const before = transaction ? transaction.draft : snapRef.current.overlay;
+    if (!before) return;
+    const next = update(before);
+    if (next === before) return;
+    if (transaction) transaction.draft = next;
+    else recordHistory(snapRef.current);
+    snapRef.current = { ...snapRef.current, overlay: next };
+    setOverlay(next);
+  };
+
+  const pushHistory = (_force?: boolean) => {
+    finishEdit(true);
+    recordHistory(snapRef.current);
   };
 
   const applySnap = (s: Snap) => {
@@ -384,14 +424,18 @@ export default function App() {
     originRef.current = s.origin;
   };
   const undo = () => {
+    finishEdit(true);
     if (!undoRef.current.length) return;
     redoRef.current.push(structuredClone(snapRef.current));
     applySnap(undoRef.current.pop()!);
+    setHistoryRevision((revision) => revision + 1);
   };
   const redo = () => {
+    finishEdit(true);
     if (!redoRef.current.length) return;
     undoRef.current.push(structuredClone(snapRef.current));
     applySnap(redoRef.current.pop()!);
+    setHistoryRevision((revision) => revision + 1);
   };
 
   // 编辑台总时长 = max(视频时长, 最后一张卡结束)
@@ -476,6 +520,11 @@ export default function App() {
         tag === "SELECT" ||
         (tag === "INPUT" &&
           ["text", "number", "search"].includes((el as HTMLInputElement).type));
+      if (e.key === "Escape" && transactionRef.current) {
+        e.preventDefault();
+        finishEdit(false);
+        return;
+      }
       if (typing) return;
 
       if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ") {
@@ -499,6 +548,7 @@ export default function App() {
           setPlayToken((t) => t + 1);
         }
       } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
+        if (tag === "INPUT" && (el as HTMLInputElement).type === "range") return;
         // 两个模式都可用:效果库里用它挪 ➕ 的插入位置
         e.preventDefault();
         const step = (e.shiftKey ? 3 : 0.5) * (e.code === "ArrowLeft" ? -1 : 1);
@@ -673,6 +723,7 @@ export default function App() {
 
   const handleExportJson = async () => {
     if (!overlay || saving) return false;
+    finishEdit(true);
     if (production) {
       setSaving(true);
       try {
@@ -736,7 +787,7 @@ export default function App() {
   // 「第几层」只在和它同时出现的卡里数 —— 全局第几张对观众没意义,同屏谁压谁才有
   const layerInfo = (() => {
     if (!overlay || !selCard) return undefined;
-    const co = overlay.cards.filter(
+    const co = paintCards(overlay).filter(
       (c) => c.start < selCard.end && c.end > selCard.start,
     );
     return { index: co.findIndex((c) => c.id === selCard.id) + 1, total: co.length };
@@ -746,47 +797,153 @@ export default function App() {
   // 改选中卡的参数:必须用函数式 setOverlay。
   // 以前是 setOverlay({...overlay, …}),连着调 N 次会 N 次都从同一份旧
   // overlay 出发 —— 只有最后一个 key 生效。
-  const patchCardParams = (patch: Record<string, unknown>) => {
-    if (!selCardId) return;
-    pushHistory();
-    setOverlay((o) =>
-      o
-        ? {
-            ...o,
-            cards: o.cards.map((c) =>
-              c.id === selCardId ? { ...c, params: { ...c.params, ...patch } } : c,
-            ),
-          }
-        : o,
-    );
+  const updateCardParams = (id: string, patch: Record<string, unknown>) => {
+    editOverlay((doc) => {
+      const card = doc.cards.find((item) => item.id === id);
+      if (!card || Object.entries(patch).every(([key, value]) => Object.is(card.params[key], value))) return doc;
+      return { ...doc, cards: doc.cards.map((item) => item === card ? { ...item, params: { ...item.params, ...patch } } : item) };
+    });
   };
   const handleCardParamChange = (key: string, value: unknown) => {
-    patchCardParams({ [key]: value });
+    if (!selCard) return;
+    if (selectedPlacement?.mode === "auto" && Object.hasOwn(placementParams(selCard.kind, { [key]: value }), key)) {
+      editOverlay((doc) => {
+        const card = doc.cards.find(({ id }) => id === selCard.id);
+        const current = card && frameOf(doc, card, shownAspect)?.current;
+        if (!card || current?.mode !== "auto" || Object.is(current.placement?.[key as keyof typeof current.placement], value)) return doc;
+        const placement = placementParams(card.kind, { ...current.placement, [key]: value });
+        return writePlacement(doc, originRef.current, card, shownAspect, getLayout(card.id), { ...current, placement });
+      });
+    } else {
+      updateCardParams(selCard.id, { [key]: value });
+    }
   };
 
   // 更换选中卡片的特效类型(时间/落位保留,参数回到新卡默认值)
   const handleCardKindChange = (kind: string) => {
-    if (!overlay || !selCardId) return;
-    if (!EFFECTS.some((e) => e.id === kind)) return;
-    pushHistory(true);
-    setOverlay({
-      ...overlay,
-      cards: overlay.cards.map((c) =>
-        c.id === selCardId
-          ? {
-              ...c,
-              kind,
-              params: { ...(EFFECTS.find((e) => e.id === kind)?.defaults ?? {}) },
-            }
-          : c,
-      ),
+    if (!selCard || selCard.kind === kind) return;
+    const effect = EFFECTS.find((item) => item.id === kind);
+    if (!effect) return;
+    finishEdit(true);
+    editOverlay((doc) => withOverlayCards(doc, doc.cards.map((card) => card.id === selCard.id ? {
+      ...card, kind, params: { ...effect.defaults, ...placementParams(kind, card.params) },
+    } : card)));
+  };
+
+  const getLayout = (id: string) => layoutRef.current.get(id);
+  const receiveLayout = (layouts: Map<string, CardLayout>) => {
+    layoutRef.current = layouts;
+    if (!playing) setLayoutScale(selCardId ? layouts.get(selCardId)?.scale : undefined);
+  };
+
+  const setCardPlacement = (
+    id: string, layout: CardLayout, change: { dx: number; dy: number } | { scale: number; ax: number; ay: number },
+    wholeGroup = false, wheelOffset = { x: 0, y: 0 },
+  ) => {
+    const aspect = trialAspect ?? aspectOfDoc(snapRef.current.overlay);
+    editOverlay((doc) => {
+      const card = doc.cards.find((item) => item.id === id);
+      if (!card) return doc;
+      const startCard = transactionRef.current?.before.overlay?.cards.find((item) => item.id === id) ?? card;
+      const initialDoc = transactionRef.current?.before.overlay ?? doc;
+      const initial = frameOf(initialDoc, startCard, aspect)?.current;
+      const group = layout.group;
+      const box = wholeGroup && group ? group.box : layout.box;
+      const target = "dx" in change ? { ...box, ...moveBox(box, change.dx, change.dy, aspect), scale: layout.scale }
+        : resizeBox(layout, change.scale, change.ax, change.ay, aspect);
+      const dx = target.x - box.x, dy = target.y - box.y;
+      if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001 && Math.abs(target.scale - layout.scale) < 0.00001) {
+        // 回到手势起点时丢掉临时精修覆盖。
+        return transactionRef.current?.key.startsWith("wheel") ? doc : initialDoc;
+      }
+      if (wholeGroup && group) {
+        const saved = own(doc.refinement?.groups, group.name);
+        return {
+          ...doc,
+          refinement: {
+            schema: 1, ...doc.refinement,
+            groups: {
+              ...doc.refinement?.groups,
+              [group.name]: {
+                order: group.order,
+                frames: { ...saved?.frames, [aspect]: { ...group.frame, x: group.frame.x + dx, y: group.frame.y + dy } },
+              },
+            },
+          },
+        };
+      }
+      const current: CardPlacement = group
+        ? { mode: "group", group: group.name, x: dx / group.frame.fit + wheelOffset.x + (initial?.mode === "group" ? initial.x : 0),
+            y: dy / group.frame.fit + wheelOffset.y + (initial?.mode === "group" ? initial.y : 0), scale: target.scale / group.frame.fit }
+        : { mode: "free", x: target.x, y: target.y, scale: target.scale };
+      return writePlacement(doc, originRef.current, card, aspect, layout, current);
     });
+  };
+
+  const scaleCard = (id: string, value: number, layout?: CardLayout) => {
+    const start = layout ?? getLayout(id);
+    if (start) setCardPlacement(id, start, { scale: value, ax: 0.5, ay: 0.5 });
+  };
+
+  const wheelCard = (id: string, delta: number) => {
+    const layout = getLayout(id);
+    if (!layout || !delta) return;
+    selectCard(id);
+    beginEdit(`wheel:${id}`);
+    const aspect = trialAspect ?? aspectOfDoc(snapRef.current.overlay);
+    const doc = snapRef.current.overlay;
+    const card = doc?.cards.find((item) => item.id === id);
+    const current = doc && card ? frameOf(doc, card, aspect)?.current : undefined;
+    const initialDoc = transactionRef.current?.before.overlay;
+    const initial = initialDoc && card ? frameOf(initialDoc, card, aspect)?.current : undefined;
+    const relative = current?.mode === "group" && initial?.mode === "group" ? { x: current.x - initial.x, y: current.y - initial.y }
+      : current?.mode === "group" ? current : { x: 0, y: 0 };
+    // Each wheel event extends the result of the previous event in this burst.
+    setCardPlacement(id, layout, { scale: (Math.round(layout.scale / SCALE_STEP) - Math.sign(delta)) * SCALE_STEP, ax: 0.5, ay: 0.5 }, false, relative);
+    window.clearTimeout(wheelTimer.current);
+    wheelTimer.current = window.setTimeout(() => finishEdit(true), 220);
+  };
+
+  const resetCardPlacement = (id: string) => {
+    finishEdit(true);
+    const aspect = trialAspect ?? aspectOfDoc(snapRef.current.overlay);
+    editOverlay((doc) => {
+      const card = doc.cards.find((item) => item.id === id);
+      if (!card) return doc;
+      const saved = frameOf(doc, card, aspect);
+      const origin = originRef.current?.cards.find((item) => item.id === id);
+      const base = saved?.base ?? {
+        mode: "auto" as const, placement: placementParams(card.kind, origin?.params ?? card.params),
+        ...(card.seg && { group: card.seg }),
+      };
+      if (JSON.stringify(saved?.current) === JSON.stringify(base)) return doc;
+      if (!saved?.current && base.mode === "auto" && (base.group ?? card.seg) === card.seg &&
+          JSON.stringify(placementParams(card.kind, card.params)) ===
+          JSON.stringify(placementParams(card.kind, base.placement ?? {}))) return doc;
+      return writePlacement(doc, originRef.current, card, aspect, getLayout(id), base);
+    });
+    setMoveGroup(false);
+  };
+
+  const detachCard = (id: string) => {
+    finishEdit(true);
+    const layout = getLayout(id);
+    if (!layout?.group) return;
+    const aspect = trialAspect ?? aspectOfDoc(snapRef.current.overlay);
+    editOverlay((doc) => {
+      const card = doc.cards.find((item) => item.id === id);
+      if (!card) return doc;
+      return writePlacement(doc, originRef.current, card, aspect, layout,
+        { mode: "free", x: layout.box.x, y: layout.box.y, scale: layout.scale });
+    });
+    setMoveGroup(false);
   };
 
   // 画布比例(Kai fork · P1):写进编排文件(16:9 时存 undefined,旧文件字节不变),
   // 画布尺寸由上面的 effect 统一跟随;可 ⌘Z 撤销。注意:切换只换画布,卡片落位
   // 仍是横屏逻辑——竖屏三带落位是 P2 的事,别指望切完卡片自动排好。
   const handleAspect = (aspect: Aspect) => {
+    finishEdit(true);
     setPlaying(false);
     setTrialAspect(aspect === (overlay ? aspectOfDoc(overlay) : "9:16") ? null : aspect);
   };
@@ -821,26 +978,25 @@ export default function App() {
 
   // 时间轴色块拖拽:直接写回某张卡的起止时间
   const handleCardTimes = (id: string, start: number, end: number) => {
-    pushHistory();
-    setOverlay((o) =>
-      o
-        ? {
-            ...o,
-            cards: o.cards.map((c) => (c.id === id ? { ...c, start, end } : c)),
-          }
-        : o,
-    );
+    editOverlay((doc) => {
+      const card = doc.cards.find((item) => item.id === id);
+      if (!card || !Number.isFinite(start) || !Number.isFinite(end) || end <= start ||
+          (card.start === start && card.end === end)) return doc;
+      const original = transactionRef.current?.before.overlay;
+      const originalCard = original?.cards.find((item) => item.id === id);
+      if (original && originalCard?.start === start && originalCard.end === end) return original;
+      return { ...preserveGroupOrder(doc, card), cards: doc.cards.map((item) => item === card ? { ...item, start, end } : item) };
+    });
   };
 
   /**
-   * 叠放:把选中卡片在 cards 数组里挪位置。
-   * 画布是按数组顺序画的,**排在后面的压在上面**。
+   * 叠放顺序从底到顶单独保存，时间轴和组内顺排使用各自的顺序。
    * 只在"和它时间上有重叠"的卡之间挪 —— 跟不同时出现的卡换先后没有任何视觉意义,
    * 白白把数组搅乱。挪不动(上面/下面没有重叠的卡了)就原样返回。
    */
   const handleCardLayer = (dir: "up" | "down" | "top" | "bottom") => {
     if (!overlay || !selCardId) return;
-    const cards = overlay.cards.slice();
+    const cards = paintCards(overlay).slice();
     const i = cards.findIndex((c) => c.id === selCardId);
     if (i < 0) return;
     const me = cards[i];
@@ -856,37 +1012,19 @@ export default function App() {
     // 往上挪:插到目标后面(删除自己后目标退了一格,插在 j 正好就是它后面)
     // 往下挪:插到目标前面(目标索引比自己小,删除不影响它,插在 j 就是它前面)
     cards.splice(j, 0, me);
-    setOverlay({ ...overlay, cards });
+    setOverlay({ ...overlay, refinement: { schema: 1, ...overlay.refinement, paintOrder: cards.map(({ id }) => id) } });
   };
 
   // 编辑选中卡片的出现/消失时间(秒)
   const handleCardTimeChange = (key: "start" | "end", value: number) => {
-    if (!overlay || !selCardId || !Number.isFinite(value)) return;
-    pushHistory();
-    setOverlay({
-      ...overlay,
-      cards: overlay.cards.map((c) => {
-        if (c.id !== selCardId) return c;
-        const next = { ...c, [key]: value };
-        return next.end > next.start ? next : c;
-      }),
-    });
+    if (!selCard) return;
+    handleCardTimes(selCard.id, key === "start" ? value : selCard.start, key === "end" ? value : selCard.end);
   };
 
   // 画布直接拖拽/滚轮:给卡片参数打补丁(不触发重放)
   const handleNudge = (cardId: string | null, patch: Record<string, number>) => {
     if (cardId) {
-      pushHistory();
-      setOverlay((o) =>
-        o
-          ? {
-              ...o,
-              cards: o.cards.map((c) =>
-                c.id === cardId ? { ...c, params: { ...c.params, ...patch } } : c,
-              ),
-            }
-          : o,
-      );
+      updateCardParams(cardId, patch);
     } else {
       setParamsById((prev) => ({
         ...prev,
@@ -901,7 +1039,7 @@ export default function App() {
     const baseCards = overlay?.cards ?? [];
     let n = baseCards.length + 1;
     while (baseCards.some((c) => c.id === `card-${n}`)) n++;
-    const card = {
+    const card: OverlayCard = {
       id: `card-${n}`,
       kind: selectedId,
       start,
@@ -910,11 +1048,23 @@ export default function App() {
       params: { ...paramsById[selectedId] },
     };
     pushHistory(true);
-    setOverlay((o) =>
-      o
-        ? withOverlayCards(o, [...o.cards, card].sort((a, b) => a.start - b.start))
-        : { version: 1 as const, aspect: "9:16" as const, theme: paramsById[selectedId]?.theme, cards: [card] },
-    );
+    setOverlay((o) => {
+      const doc: OverlayDoc = o ? withOverlayCards(o, [...o.cards, card].sort((a, b) => a.start - b.start))
+        : { version: 1 as const, aspect: "9:16" as const, theme: paramsById[selectedId]?.theme, cards: [card] };
+      return {
+        ...doc,
+        refinement: {
+          schema: 1, ...doc.refinement,
+          byCard: {
+            ...doc.refinement?.byCard,
+            [card.id]: { frames: {
+              "9:16": { base: { mode: "auto", placement: placementParams(card.kind, card.params) } },
+              "16:9": { base: { mode: "auto", placement: placementParams(card.kind, card.params) } },
+            } },
+          },
+        },
+      };
+    });
     setSelCardId(card.id);
     // 以前这里 setTab("edit") 把人甩回编辑台:点一下整个界面就变了,是最容易
     // 让人失去方向的一种反馈,想连着加三张卡也得来回切。时间轴两个模式都常驻,
@@ -938,11 +1088,17 @@ export default function App() {
 
   const changeTab = (next: StudioTab) => {
     if (next === tab) return;
+    finishEdit(true);
     setPlaying(false);
     setTab(next);
   };
 
-  const selectCard = (id: string) => {
+  const selectCard = (id: string | null) => {
+    if (id !== selCardIdRef.current) {
+      finishEdit(true);
+      setMoveGroup(false);
+      setLayoutScale(id ? layoutRef.current.get(id)?.scale : undefined);
+    }
     setTab("edit");
     setPlaying(false);
     setSelCardId(id);
@@ -1194,6 +1350,7 @@ export default function App() {
     setExample(false);
     setLintIssues([]);
     setCommittedDraft(null);
+    finishEdit(false);
     undoRef.current = [];
     redoRef.current = [];
     originRef.current = null;
@@ -1208,7 +1365,21 @@ export default function App() {
     // 这里以前的 ! 是「整页白屏」的根因:编排里只要有一张不认识的卡,
     // 查出来就是 undefined。现在照实传下去,由 ParamsPanel 说清楚是哪张。
     inEdit && selCard ? EFFECTS.find((e) => e.id === selCard.kind) : effect;
-  const panelParams = inEdit && selCard ? selCard.params : params;
+  const shownAspect = trialAspect ?? aspectOfDoc(overlay);
+  const selectedPlacement = overlay && selCard ? frameOf(overlay, selCard, shownAspect)?.current : undefined;
+  const panelParams = inEdit && selCard ? { ...selCard.params, ...(selectedPlacement?.mode === "auto" && selectedPlacement.placement) } : params;
+  const selectedGroup = selCard ? cardGroup(selCard, selectedPlacement) : undefined;
+  const dragWholeGroup = moveGroup && !!selectedGroup;
+  const sliderStart = useRef<CardLayout | undefined>(undefined);
+  const beginSlider = () => {
+    if (!selCard) return;
+    sliderStart.current = getLayout(selCard.id);
+    beginEdit(`scale:${selCard.id}`);
+  };
+  const finishSlider = (commit: boolean) => {
+    sliderStart.current = undefined;
+    finishEdit(commit);
+  };
   const panelOnChange = inEdit && selCard ? handleCardParamChange : handleParamChange;
 
   return (
@@ -1253,7 +1424,11 @@ export default function App() {
         onAspect={handleAspect}
         onConfirmAspect={confirmAspect}
         onCancelAspect={() => setTrialAspect(null)}
-        onPreparation={() => { setPlaying(false); setScreen("prepare"); }}
+        onPreparation={() => { finishEdit(true); setPlaying(false); setScreen("prepare"); }}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={undoRef.current.length > 0}
+        canRedo={redoRef.current.length > 0}
         onStartOver={startOver}
         onExportJson={handleExportJson}
         saving={saving}
@@ -1393,6 +1568,13 @@ export default function App() {
           videoUrl={videoUrl}
           fxScale={fxScale}
           overlayCards={inEdit ? activeCards : null}
+          overlayDoc={overlay}
+          onLayout={receiveLayout}
+          onBeginEdit={beginEdit}
+          onFinishEdit={finishEdit}
+          onPlaceCard={setCardPlacement}
+          onWheelCard={wheelCard}
+          moveGroup={dragWholeGroup}
           now={sampleTime}
           playing={playing}
           seekVersion={seekVersion}
@@ -1433,8 +1615,17 @@ export default function App() {
         onTimeChange={handleCardTimeChange}
         onKindChange={handleCardKindChange}
         onDelete={handleDeleteCard}
-        onResetPlacement={inEdit && selCard?.kind === "chapter-bar" ? () =>
-          handleNudge(selCard.id, { manualX: 0, manualY: 0, offsetX: 0, offsetY: 0 }) : undefined}
+        onResetPlacement={inEdit && selCard ? () => resetCardPlacement(selCard.id) : undefined}
+        onDetach={inEdit && selCard && selectedGroup && layoutScale !== undefined ? () => detachCard(selCard.id) : undefined}
+        groupName={inEdit ? selectedGroup : undefined}
+        moveGroup={dragWholeGroup}
+        onToggleMoveGroup={() => setMoveGroup((value) => !value)}
+        editScale={inEdit && selCard ? layoutScale : undefined}
+        onBeginScale={beginSlider}
+        onFinishScale={finishSlider}
+        onEditScale={inEdit && selCard ? (value) => scaleCard(selCard.id, value, sliderStart.current) : undefined}
+        onBeginEdit={beginEdit}
+        onFinishEdit={finishEdit}
         onAddToTimeline={handleAddToTimeline}
         globalBreath={overlay?.breath === true}
         addAt={curT}
@@ -1456,6 +1647,8 @@ export default function App() {
           fpsLabel={preset.fps === "30000/1001" ? "29.97" : String(preset.fps)}
           onStepFrame={stepFrame}
           onTimes={handleCardTimes}
+          onBeginEdit={beginEdit}
+          onFinishEdit={finishEdit}
         />
 
       {delivery && <div className="production-delivery" role={delivery.error || delivery.brollError ? "alert" : "status"}>

@@ -1,3 +1,4 @@
+import { editPointer } from "./editPointer";
 import { useLayoutEffect, useRef, useState } from "react";
 import { isVisibleAt } from "../overlay/export-preset";
 import type { OverlayCard } from "../overlay/types";
@@ -22,6 +23,8 @@ interface TimelineBarProps {
   onSelect: (id: string) => void;
   /** 拖动色块 / 拖边缘后写回卡片时间 */
   onTimes: (id: string, start: number, end: number) => void;
+  onBeginEdit: (key: string) => void;
+  onFinishEdit: (commit: boolean) => void;
 }
 
 function fmt(t: number) {
@@ -75,6 +78,8 @@ export function TimelineBar({
   onSeek,
   onSelect,
   onTimes,
+  onBeginEdit,
+  onFinishEdit,
 }: TimelineBarProps) {
   const dur = Math.max(duration, 0.001);
   /** 滚动容器(视口) */
@@ -194,6 +199,7 @@ export function TimelineBar({
     const e0 = card.end;
     const x0 = e.clientX;
     let moved = false;
+    onBeginEdit(`timeline:${card.id}`);
 
     // 磁吸对齐:其他卡的起止 + 播放头 + 0 点;10px 内自动吸附(按 Alt 拖 = 关磁吸)
     const targets: number[] = [0, t];
@@ -235,16 +241,14 @@ export function TimelineBar({
         onTimes(card.id, s0, round2(Math.max(en, s0 + MIN_DUR)));
       }
     };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
+    editPointer(e.pointerId, onMove, onFinishEdit);
   };
 
   return (
-    <section className="tlb" aria-label="时间轴">
+    <section className="tlb" aria-label="时间轴" onPointerDownCapture={() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.hasAttribute("data-field-edit")) active.blur();
+    }}>
       <div
         className={`tlb-resize ${resizing ? "is-drag" : ""}`}
         onPointerDown={startResize}

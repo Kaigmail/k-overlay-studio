@@ -64,6 +64,61 @@ npm run verify:003 -- --suite frames --suite document --suite us1 --case-dir "<�
 
 在隔离工作区启用桌面服务，忽略生成帧目录的文件监听。新的源时间戳缓存名和旧缓存名均可按需读取 JPEG，实际导出含卡内媒体的 12 帧 1080×1920、30 fps、带 alpha 的 ProRes 4444 MOV。报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase1-3-desktop-frames-20261124/result.json`。桌面宿主在隔离目录编译通过。桌面模式下整套 US1 曾等待超时，桌面专项覆盖服务取帧和实际 MOV。原生桌面取消导出、中文输入法和剪映交付仍待实际验证。本轮 `npm run build` 和 `npm run check:cards` 均通过。
 
+### 阶段四验收记录
+
+2026-11-24 复用佩雷斯原案例。阶段四实现和阶段三回归使用同一批次，在 `motion-playground/` 执行下面的命令。Windows 浏览器使用本机 Edge。
+
+```powershell
+npm run build
+npm run check:cards
+npm run verify:003 -- --suite frames --suite document --suite us2 --suite us1 --case-dir "<佩雷斯案例目录>" --run-id phase4-final-20261124
+npm run verify:002 -- --suite geometry --fixture-run-id phase3-inputs --baseline-run-id 003-closeout-final-geometry-20261124 --run-id 003-phase4-geometry-final
+npm run verify:003 -- --suite us2 --case-dir "<佩雷斯案例目录>" --run-id phase4-complete-20261124
+```
+
+- SC-02 通过四角手柄、滚轮和滑杆测量同倍率外框。手调卡可到达画布右、下边缘，同组另一卡大小不变。拖到边缘附近仍可吸附，按 Alt 可以关闭本次吸附。通过编辑台下载实际 JSON 并重开，对照位置和大小。
+- SC-03 在节目帧索引 659、660、659 核对首成员的退场与回退。组原点保持一致，后续成员按序补位。另验证跨组换层、移动整组、脱组原位接管和分画幅恢复。恢复后保留三处改过的文案。
+- SC-04 核对拖动中途停一秒仍可一步撤销。Esc 和指针取消均回到起点。验证滚轮连续事件、恢复摆放与换型的撤销和重做，并在滑杆获得焦点时验证 Ctrl+Z。字段输入和原生中文候选操作由阶段五覆盖。
+- 使用重开的手调稿导出 12 帧透明 ProRes 4444 MOV，1080×1920、30 fps，和同一节目帧的预览抽图比较。横竖屏默认导出样张与阶段三收尾样张的 SHA-256 一致。
+- 最终交互报告与截图见 `D:/Codex-acceptance/k-overlay-studio/003/phase4-complete-20261124/result.json`。合并回归见 `D:/Codex-acceptance/k-overlay-studio/003/phase4-final-20261124/result.json`，横竖屏基线见 `D:/Codex-acceptance/k-overlay-studio/002/003-phase4-geometry-final/geometry/result.json`。本阶段使用普通编辑台和实际本机导出，原生 EXE 焦点及剪映交付留待对应验收。
+
+### 阶段四补充复核
+
+把佩雷斯首张组内卡的开始时间改到第二张之后，验证撤销和重做、草稿恢复后的组顺序和手调坐标。另核对未改过的卡点击恢复不会新增精修覆盖，下一次手势长按时草稿仍能保存上一笔已提交的编辑。通过准备页选择隔离制作目录，实际写入 JSON，再从交稿文件重开核对精修数据与位置。
+
+```powershell
+npm run verify:003 -- --suite frames --suite document --suite us2 --case-dir "<佩雷斯案例目录>" --run-id phase4-audit-closeout-20261124
+```
+
+报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase4-audit-closeout-20261124/result.json`。
+
+### 阶段五验收
+
+在 `motion-playground/` 运行。US3 使用隔离的数字与多行文本样稿。桌面扩展启动真实 EXE，使用独立草稿目录和 WebView2 连接。运行时需空出端口 5177。系统中文候选使用本机键盘输入并记录可信的合成事件、候选提交后的字段值和焦点。
+
+```powershell
+npm run build
+npm run sync:cards
+npm run check:cards
+npm run build:desktop
+$env:PUPPETEER_EXECUTABLE_PATH = (Get-Content desktop/bin/renderer-path.txt -Raw).Trim()
+npm run verify:003 -- --suite us3 --desktop
+npm run verify:003 -- --suite frames --suite document --suite us2 --case-dir "<佩雷斯案例目录>"
+```
+
+2026-11-24 本机验收记录
+
+- SC-05 覆盖单行 Enter、多行 Ctrl+Enter、完成按钮、Tab、点击画布和时间轴。合法数字即时更新当前帧，单独的负号留在输入框，原数字保持显示。用撤销和重做核对单次文字编辑，验证点击另一张卡时原卡收到已完成的文字。
+- StatProof、RankBars、RingMetric 和 GrowthCurve 各导出 12 帧 1080×1920、30 fps 的透明 ProRes 4444 MOV。带分组符的源值及排名独立数值编辑均对照定格显示，四个样片的预览和解码帧边界偏差均为 0。每个样片的色差、透明度差、MOV 和抽帧路径见 `D:/Codex-acceptance/k-overlay-studio/003/phase5-browser-mov-20261124/result.json`。
+- 本版 EXE 实测选框的缩放角点、文字输入后的焦点和空格续播。用本机拼音输入 `huoche`，键盘选中「火车」并保留焦点和原帧。再按 Enter 结束，核对撤销和重做。候选截图、系统合成更新和确认后的字段值见 `D:/Codex-acceptance/k-overlay-studio/003/phase5-native-ime-final-20261124/result.json`。只复跑桌面可用 `npm run verify:003 -- --suite us3-desktop`。
+- SC-04 使用佩雷斯编排验证移动、缩放、恢复摆放和换型的一步撤销及重做。手动移动和缩放后换型，仍保留时段、摆放记录和倍率，撤销恢复原卡及文字。报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase5-us2-final-20261124/result.json`。
+
+阶段五补充复核。增长曲线点位 `.50` 显示为 `0.50`，普通标签标点保留。曲线字段收到 `-12.` 时保持上一合法画面，Tab 离开后保留输入，再补齐可提交并撤销。覆盖窄不换行空格分组的旧数字、失焦后的修正入口和字段内 Ctrl+Z。复跑四张卡的透明 MOV、佩雷斯摆放回归与真实 Windows 拼音候选确认。
+
+- 浏览器和 MOV 报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase5-audit-browser-20261124/result.json`。
+- 桌面和原生中文输入报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase5-audit-native-final-20261124/result.json`。
+- 布局、撤销和换型复跑见 `D:/Codex-acceptance/k-overlay-studio/003/phase5-audit-us2-20261124/result.json`。
+
 ### 真实导出短样
 
 保持 dev 服务运行，在同目录另开 PowerShell。以下命令以仓库示例生成独立 12 帧管线样片。真实案例的同帧比对另从佩雷斯编排复制所需时段：同步平移卡时段和卡内绝对事件，使用同一剪取的口播作两端对照；含绝对时间且难以裁切的卡直接按原时间导出至目标帧。

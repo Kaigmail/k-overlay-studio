@@ -1,13 +1,18 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, parse, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { tsImport } from "tsx/esm/api";
-import { withEditor } from "./verify-002/editor.mjs";
+import { verifyDesktop } from "./verify-002/desktop.mjs";
+import { isolateWorkspace, withEditor } from "./verify-002/editor.mjs";
 import { verifyBaseline } from "./verify-003/baseline.mjs";
 import { verifyUS1 } from "./verify-003/us1.mjs";
+import { verifyUS2 } from "./verify-003/us2.mjs";
+
+import { saveUS3Fixture, verifyUS3, verifyUS3Desktop } from "./verify-003/us3.mjs";
 
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
 const suites = new Map([
@@ -17,11 +22,12 @@ const suites = new Map([
     parentURL: import.meta.url, tsconfig: join(appRoot, "tsconfig.app.json"),
   })).verifyDocument() }],
   ["us1", { run: verifyUS1, editor: true }],
-  ["us2", {}],
-  ["us3", {}],
+  ["us2", { run: verifyUS2, editor: true }],
+  ["us3", { run: verifyUS3, editor: true }],
+  ["us3-desktop", { desktop: true }],
   ["us4", {}],
 ]);
-const usage = "npm run verify:003 -- --suite <baseline|frames|document|us1|us2|us3|us4|all> [--case-dir <path>] [--run-id <id>]";
+const usage = "npm run verify:003 -- --suite <baseline|frames|document|us1|us2|us3|us3-desktop|us4|all> [--case-dir <path>] [--run-id <id>] [--desktop]";
 
 async function main() {
   const { values } = parseArgs({
@@ -29,6 +35,7 @@ async function main() {
       suite: { type: "string", multiple: true },
       "case-dir": { type: "string" },
       "run-id": { type: "string" },
+      desktop: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -38,7 +45,7 @@ async function main() {
   }
 
   const selected = [...new Set((values.suite ?? ["all"]).flatMap((name) =>
-    name.toLowerCase() === "all" ? [...suites.keys()] : [name.toLowerCase()],
+    name.toLowerCase() === "all" ? [...suites.keys()].filter((key) => !suites.get(key).desktop) : [name.toLowerCase()],
   ))];
   if (selected.some((name) => !suites.has(name))) throw new Error(usage);
 
@@ -75,6 +82,7 @@ async function main() {
   const editorSuites = [];
   for (const name of selected) {
     const suite = suites.get(name);
+    if (suite.desktop) continue;
     if (suite.editor) editorSuites.push([name, suite.run]);
     else await check(name, suite.run && (() => suite.run(context)));
   }
@@ -88,6 +96,27 @@ async function main() {
         });
       }
     }, { isolateUploads: true, demo: true }));
+  }
+  if (selected.includes("us3-desktop") || (values.desktop && selected.includes("us3"))) {
+    await check("us3-desktop", async () => {
+      const target = join(evidenceDir, "us3-desktop");
+      await mkdir(target);
+      const file = await saveUS3Fixture(target);
+      const exec = promisify(execFile);
+      await verifyDesktop({
+        evidenceDir: target,
+        signal: new AbortController().signal,
+        isolateWorkspace: () => isolateWorkspace(target, { demo: true }),
+        command: async (...args) => (await exec(...args)).stdout,
+        check: async (name, run) => {
+          await check(name, run);
+          return report.checks.at(-1).details;
+        },
+        skip: (name, reason) => report.checks.push({ name, status: "pending", reason }),
+      }, (page, ui) => verifyUS3Desktop(page, { file, ui, evidenceDir: target }));
+      const ime = report.checks.find(({ name }) => name === "desktop-editor-fields")?.details?.ime;
+      if (ime?.status === "pending") report.checks.push({ name: "desktop-native-ime", ...ime });
+    });
   }
   report.status = report.checks.some(({ status }) => status === "failed") ? "failed"
     : report.checks.some(({ status }) => status === "pending") ? "pending" : "passed";

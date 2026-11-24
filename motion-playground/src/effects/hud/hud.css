@@ -1019,3 +1019,18 @@
   translate: calc(var(--br-hx, 0px) + var(--br-x, 0px)) calc(var(--br-hy, 0px) + var(--br-y, 0px));
   rotate: var(--br-hr, 0deg);
 }
+
+/* 各组只决定位置。卡片各自形成绘制层，可跨组调整遮挡。 */
+.overlay-layout { display: contents; }
+.overlay-layout .overlay-layout-group { z-index: auto; pointer-events: none; }
+.overlay-layout-card { position: absolute; inset: 0; pointer-events: none; transform-origin: 0 0; }
+.overlay-layout-member { position: relative; pointer-events: none; transform-origin: 0 0; }
+.overlay-layout-member[data-layout-probe] { position: absolute; top: 0; left: 0; visibility: hidden; }
+.overlay-layout-member[data-layout-probe] * { pointer-events: none !important; }
+.overlay-layout-group > .overlay-layout-member .hud-anchor {
+  transform: translate(var(--hud-ox, 0px), var(--hud-oy, 0px));
+}
+.overlay-layout-group > [data-seg-head] .hud-anchor { transform: none; }
+.overlay-layout-card .hud-anchor, .overlay-layout-member .hud-anchor { pointer-events: auto; }
+.overlay-layout-card .ctrack-cue { pointer-events: auto; }
+.overlay-layout-card .detached-card-shape .hud-anchor { transform: none; }

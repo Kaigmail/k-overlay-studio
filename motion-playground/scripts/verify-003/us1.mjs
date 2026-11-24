@@ -40,7 +40,7 @@ async function step(page, delta) {
   await waitFrame(page, next);
 }
 
-async function seekFrame(page, target, duration) {
+export async function seekFrame(page, target, duration) {
   const time = Math.min(duration, (target + 0.2) / fps);
   await page.$eval(".tlb-ruler", (ruler, ratio) => {
     const box = ruler.getBoundingClientRect();
@@ -192,18 +192,18 @@ async function overlayPage(context, file, visit) {
   return result;
 }
 
-async function fullSize(page) {
-  await page.setViewport({ width, height, deviceScaleFactor: 1 });
+export async function fullSize(page, w = width, h = height) {
+  await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await page.addStyleTag({ content: `
     html, body, #root { background: transparent !important; }
     #root { visibility: hidden; }
     .stage.is-hud { visibility: visible; position: fixed !important; left: 0 !important; top: 0 !important;
       transform: none !important; border: none !important; background: transparent !important; }
-    .stage::before, .stage .person, .stage .stage-video, .stage .canvas-safety-mask { display: none !important; }
+    .stage::before, .stage .person, .stage .stage-video, .stage .canvas-safety-mask, .stage .card-edit-box { display: none !important; }
   ` });
 }
 
-async function capture(page, file) {
+export async function capture(page, file) {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -424,12 +424,12 @@ async function verifyTimedRegistry(context) {
   }
 }
 
-async function exportFrame(mov, index, target) {
+export async function exportFrame(mov, index, target) {
   await command("ffmpeg", ["-v", "error", "-i", mov, "-vf", `select=eq(n\\,${index})`,
     "-frames:v", "1", "-threads", "1", target]);
 }
 
-async function render(context, job, name) {
+export async function render(context, job, name) {
   const file = join(context.evidenceDir, `${name}-job.json`);
   await writeFile(file, JSON.stringify({ ...job, fps, base: context.url, keepFrames: true }));
   const output = await command(process.execPath, ["scripts/export-frames.mjs", file], {
@@ -444,7 +444,7 @@ async function render(context, job, name) {
   return result;
 }
 
-async function measure(preview, target) {
+export async function measure(preview, target) {
   const rgba = (file) => command("ffmpeg", [
     "-v", "error", "-i", file, "-frames:v", "1", "-vf", "scale=540:960:flags=area,format=rgba",
     "-threads", "1", "-f", "rawvideo", "pipe:1",
