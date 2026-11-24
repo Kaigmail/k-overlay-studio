@@ -531,12 +531,77 @@ export async function verifyUS4(context) {
   const probe = JSON.parse((await command("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,duration",
     "-of", "json", videoFile])).stdout);
   assert.ok(probe.streams.some(({ codec_type }) => codec_type === "audio"));
+  const competingTabs = await verifyCompetingTabs(context, draftFile, loopFile);
   return {
     "SC-06": await verifyDrafts(context, draftFile),
     legacyDraft: await verifyLegacyDraft(context, draftFile),
     lateFiles: await verifyLateFiles(context, draftFile),
+    competingTabs,
     afterVideo: await verifyAfterVideo(context, extendedFile, videoFile),
     "SC-07": { input: source ?? "合成画面和测试音", streams: probe.streams,
       withVideo: await verifyLoop(context, loopFile, videoFile), withoutVideo: await verifyLoop(context, loopFile) },
   };
+}
+
+async function verifyCompetingTabs(context, oldFile, newFile) {
+  const openTab = async (page) => {
+    const next = await page.browserContext().newPage();
+    await next.setViewport(page.viewport());
+    await next.setCacheEnabled(false);
+    await next.goto(new URL("/index.html", context.url).href, { waitUntil: "domcontentloaded", timeout: 30_000 });
+    await next.waitForSelector(prepInput);
+    return next;
+  };
+
+  await openEditorPage(context, async (oldTab, dialogs) => {
+    const newTab = await openTab(oldTab);
+    // 将旧标签页的防抖保存推迟，保证新标签页先完成写入。
+    await oldTab.evaluate(() => {
+      const setTimeout = window.setTimeout;
+      window.setTimeout = (callback, delay, ...args) => setTimeout(callback, delay === 800 ? 60_000 : delay, ...args);
+    });
+    await upload(oldTab, prepInput, oldFile);
+    await oldTab.waitForSelector('[data-draft-status="saving"]');
+    await upload(newTab, prepInput, newFile);
+    const latest = await waitSaved(newTab);
+    assert.equal(latest.revision, 1, "两个标签页可以生成同一个本地修订号");
+    assert.ok(latest.overlay.cards.some(({ id }) => id === "middle-target"));
+
+    await oldTab.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
+    const conflict = await oldTab.waitForSelector('[data-draft-status="conflict"]');
+    assert.match(await conflict.evaluate((node) => node.textContent), /导出当前编排 JSON/);
+    await oldTab.waitForSelector('.tlb-card[data-card-id="draft-target"]');
+    await oldTab.evaluate(() => {
+      window.alert = () => {};
+      const createObjectURL = URL.createObjectURL;
+      URL.createObjectURL = (blob) => {
+        if (blob.type === "application/json") window.__verifyDraftDownload = blob.text();
+        return createObjectURL(blob);
+      };
+    });
+    await oldTab.bringToFront();
+    await oldTab.locator(".production-editbar button::-p-text(导出编排 JSON)").click();
+    await oldTab.waitForSelector("[data-json-delivery]");
+    const exported = await oldTab.evaluate(() => window.__verifyDraftDownload);
+    assert.equal(JSON.parse(exported).cards[0].id, "draft-target");
+    await oldTab.goto("about:blank");
+    assert.deepEqual(await draft(newTab), latest, "旧标签页退出不能覆盖已保存的新稿");
+    await oldTab.close();
+    assert.deepEqual(dialogs, []);
+
+    const otherEditor = await openTab(newTab);
+    otherEditor.on("dialog", (dialog) => dialog.accept());
+    await restore(otherEditor, "循环验收");
+    await newTab.bringToFront();
+    await newTab.locator('.fx-item[data-card-id="middle-target"]').click();
+    await newTab.keyboard.press("Delete");
+    const edited = await waitSaved(newTab, latest.revision);
+    assert.equal(edited.project.id, latest.project.id);
+    await otherEditor.bringToFront();
+    await button(otherEditor, "清空").click();
+    await otherEditor.waitForSelector(".tlb-card", { hidden: true });
+    assert.deepEqual(await draft(newTab), edited, "旧标签页清空同一期不能删除新版本");
+  });
+  return { conflictReported: true, conflictedDraftExportable: true,
+    newerDraftPreservedOnExit: true, newerRevisionPreservedOnClear: true };
 }

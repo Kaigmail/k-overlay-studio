@@ -23,8 +23,9 @@ export interface SavedDraft extends Omit<DraftSnapshot, "overlay"> {
   savedAt?: string;
 }
 
-export function readDraft(): SavedDraft | null {
-  const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+function parseDraft(raw: string | null): SavedDraft | null {
+  let saved;
+  try { saved = JSON.parse(raw ?? "null"); } catch { return null; }
   if (!saved || (!Array.isArray(saved.overlay?.cards) && !Array.isArray(saved.srt) &&
     !(typeof saved.videoUrl === "string" && saved.videoUrl.startsWith("/_media/")))) return null;
   return {
@@ -40,17 +41,25 @@ export function readDraft(): SavedDraft | null {
   };
 }
 
+export function readDraft() {
+  const raw = localStorage.getItem(DRAFT_KEY);
+  return { raw, saved: parseDraft(raw) };
+}
+
 export function draftTime(savedAt: string) {
   return new Date(savedAt).toLocaleString("zh-CN", { hour12: false });
 }
 
 type PendingDraft = DraftSnapshot & { revision: number };
-type DraftStatus = "saving" | "saved" | "failed" | null;
+type DraftStatus = "saving" | "saved" | "failed" | "conflict" | null;
 
 export function useLocalDraft(snapshot: DraftSnapshot | null, pristineManual = false) {
-  const [saved, setSaved] = useState(() => {
+  const [record, setRecord] = useState(() => {
     try { return readDraft(); } catch { return null; }
   });
+  const saved = record?.saved ?? null;
+  // 保留本标签页读取或写入过的版本。修订号在两个标签页中可能相同。
+  const expectedRaw = useRef(record?.raw);
   const [status, setStatus] = useState<DraftStatus>(null);
   const revision = useRef(saved?.revision ?? 0);
   const restored = useRef<DraftSnapshot | null>(null);
@@ -62,10 +71,18 @@ export function useLocalDraft(snapshot: DraftSnapshot | null, pristineManual = f
     const attempt = pending.current;
     if (!attempt) return true;
     try {
+      const current = localStorage.getItem(DRAFT_KEY);
+      if (current !== (expectedRaw.current ?? null)) {
+        setRecord({ raw: current, saved: parseDraft(current) });
+        setStatus("conflict");
+        return false;
+      }
       const written = { ...attempt, savedAt: new Date().toISOString() };
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(written));
+      const raw = JSON.stringify(written);
+      localStorage.setItem(DRAFT_KEY, raw);
+      expectedRaw.current = raw;
       pending.current = null;
-      setSaved(written);
+      setRecord({ raw, saved: written });
       setStatus("saved");
       return true;
     } catch {
@@ -83,9 +100,13 @@ export function useLocalDraft(snapshot: DraftSnapshot | null, pristineManual = f
 
   const discard = (projectId: string) => {
     try {
-      if (readDraft()?.project.id === projectId) {
+      const current = readDraft();
+      if (current.raw === expectedRaw.current && current.saved?.project.id === projectId) {
         localStorage.removeItem(DRAFT_KEY);
-        setSaved(null);
+        expectedRaw.current = null;
+        setRecord({ raw: null, saved: null });
+      } else {
+        setRecord(current);
       }
       cancel();
       return true;
@@ -94,10 +115,11 @@ export function useLocalDraft(snapshot: DraftSnapshot | null, pristineManual = f
     }
   };
 
-  const resume = (snapshot: DraftSnapshot, saved: SavedDraft) => {
+  const resume = (snapshot: DraftSnapshot, saved: SavedDraft, raw: string | null) => {
     restored.current = snapshot;
     revision.current = Math.max(revision.current, saved.revision);
-    setSaved(saved);
+    expectedRaw.current = raw;
+    setRecord({ raw, saved });
     setStatus("saved");
   };
 

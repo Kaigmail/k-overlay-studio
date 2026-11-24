@@ -325,7 +325,7 @@ export default function App() {
   const restoreDraft = () => {
     if (hasCurrentDraft && !confirm("恢复草稿会替换当前编排，继续吗？")) return;
     try {
-      const saved = readDraft();
+      const { raw, saved } = readDraft();
       if (!saved) throw new Error("没有可恢复的草稿。");
       const result = saved.overlay ? parseOverlay(saved.overlay) : null;
       if (result?.error) throw new Error(result.error);
@@ -347,7 +347,7 @@ export default function App() {
           }
         }).catch(() => {});
       }
-      draft.resume({ project: saved.project, overlay: doc, origin: originRef.current, srt: lines, videoUrl: url }, saved);
+      draft.resume({ project: saved.project, overlay: doc, origin: originRef.current, srt: lines, videoUrl: url }, saved, raw);
       setEntryProduction(null);
       setApplied(null);
     } catch (error) { alert(String(error)); }
@@ -1595,8 +1595,9 @@ export default function App() {
       {((draftProject && draft.status) || jsonDelivery) && (
         <div className="editor-save-feedback">
           {draftProject && draft.status && (
-            <div role={draft.status === "failed" ? "alert" : "status"} data-draft-status={draft.status}>
+            <div role={draft.status === "failed" || draft.status === "conflict" ? "alert" : "status"} data-draft-status={draft.status}>
               {draft.status === "saving" ? "正在保存本机草稿…" : draft.status === "failed" ? "本机草稿保存失败"
+                : draft.status === "conflict" ? "其他窗口已更改本机草稿。可导出当前编排 JSON，或返回准备页恢复最新草稿。"
                 : draft.saved?.savedAt ? `本机草稿已保存 · ${draftTime(draft.saved.savedAt)}` : "本机草稿已保存"}
               {draft.status === "failed" && <button onClick={draft.flush}>重试保存草稿</button>}
             </div>
