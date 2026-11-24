@@ -148,10 +148,17 @@ async function verifyPlaybackTransitions(page, first, cardSelector) {
   const buttonSelector = ".topbar button";
   const playLabel = "▶ 播放";
   const advance = async (from) => {
-    await page.evaluate((selector, label) => Array.from(document.querySelectorAll(selector))
-      .find((button) => button.textContent.includes(label)).click(), buttonSelector, playLabel);
+    await page.locator(`${buttonSelector}::-p-text(${playLabel})`).click();
     await page.waitForFunction((selector, from) => !document.querySelector(".stage-video").paused &&
-      Number(document.querySelector(selector)?.dataset.frameIndex) > from + 2, {}, frameSelector, from);
+      Number(document.querySelector(selector)?.dataset.frameIndex) > from + 2, {}, frameSelector, from)
+      .catch(async (error) => {
+        const state = await page.$eval(".stage-video", (video) => ({
+          paused: video.paused, seeking: video.seeking, ended: video.ended,
+          currentTime: video.currentTime, readyState: video.readyState,
+          frame: document.querySelector("[data-frame-index]")?.dataset.frameIndex,
+        }));
+        throw new Error(`从帧 ${from} 续播失败：${JSON.stringify(state)}`, { cause: error });
+      });
   };
   const atClick = (selector) => page.evaluate((frameSelector, selector) => {
     const index = Number(document.querySelector(frameSelector).dataset.frameIndex);
@@ -378,10 +385,12 @@ async function verifyTimedRegistry(context) {
     const audit = await page.evaluate(async (cards) => {
       const sample = async (time, id) => {
         window.__setExportT(time);
-        await document.fonts.ready;
-        await new Promise((resolve) => requestAnimationFrame(resolve));
         const shell = document.querySelector(`.stage [data-card-id="${id}"]`);
         if (!shell) return null;
+        // SVG 初次出场时，先取字形外框触发字体加载，再等待字体就绪。
+        shell.querySelectorAll("text").forEach((node) => node.getBoundingClientRect());
+        await document.fonts.ready;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
         return Array.from(shell.querySelectorAll("*"), (element) => {
           const style = getComputedStyle(element);
           const box = element.getBoundingClientRect();

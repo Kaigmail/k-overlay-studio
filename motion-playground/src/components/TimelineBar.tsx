@@ -17,6 +17,9 @@ interface TimelineBarProps {
   lastFrame: number;
   fpsLabel: string;
   onStepFrame: (delta: -1 | 1) => void;
+  loopTarget?: OverlayCard | null;
+  loopUnavailable?: string;
+  onToggleLoop: () => void;
   /** 当前时间点显示中的卡片数 */
   shown: number;
   onSeek: (t: number) => void;
@@ -74,6 +77,9 @@ export function TimelineBar({
   lastFrame,
   fpsLabel,
   onStepFrame,
+  loopTarget,
+  loopUnavailable,
+  onToggleLoop,
   shown,
   onSeek,
   onSelect,
@@ -284,6 +290,17 @@ export function TimelineBar({
           <button type="button" className="tlb-zoom-btn" aria-label="上一帧" title="上一帧" disabled={frameIndex <= 0} onClick={() => onStepFrame(-1)}>‹</button>
           <span className="tlb-zoom-val" data-frame-index={frameIndex}>第 {frameIndex + 1} 帧 · {fpsLabel} fps</span>
           <button type="button" className="tlb-zoom-btn" aria-label="下一帧" title="下一帧" disabled={frameIndex >= lastFrame} onClick={() => onStepFrame(1)}>›</button>
+        </span>
+        <span className="tlb-loop">
+          <button type="button" className="tlb-zoom-btn tlb-loop-btn" aria-pressed={!!loopTarget}
+            disabled={!loopTarget && !!loopUnavailable} title={loopTarget ? undefined : loopUnavailable}
+            onClick={onToggleLoop}>
+            {loopTarget ? "退出循环" : "循环所选时段"}
+          </button>
+          {loopTarget && <span role="status" data-loop-card={loopTarget.id}>
+            {effectNames.get(loopTarget.kind) ?? loopTarget.kind} · {fmt(loopTarget.start)}–{fmt(loopTarget.end)}
+          </span>}
+          {!loopTarget && selectedId && loopUnavailable && <span>{loopUnavailable}</span>}
         </span>
         <span className="tlb-keys">
           空格 播放 · ← → ±0.5s · ↑ ↓ 换卡 · ⌘Z 撤销 · Delete 删卡 · 点/拖轨道 跳转

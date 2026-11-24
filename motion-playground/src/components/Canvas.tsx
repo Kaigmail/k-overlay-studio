@@ -354,7 +354,7 @@ export function Canvas({
     if (!overlayMode) {
       v.muted = true;
       v.play().catch(() => {});
-    } else {
+    } else if (!playing) {
       v.pause();
     }
   }, [overlayMode, videoUrl]);

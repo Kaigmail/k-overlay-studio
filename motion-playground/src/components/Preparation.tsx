@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { handoffPrompt, parseHandoff, parsePickedOverlay } from "../overlay/handoff";
 import { productionRequest, subtitleOutputRequest, type DesktopHost, type HandoffRead, type Production, type ProductionContext, type SubtitleOutput } from "../overlay/production";
+import { draftTime, type SavedDraft } from "../overlay/useLocalDraft";
 import type { SrtLine } from "../overlay/srt";
 import type { OverlayDoc } from "../overlay/types";
 import type { Aspect } from "../stage";
@@ -8,7 +9,7 @@ import type { Aspect } from "../stage";
 interface Props {
   desktopHost?: DesktopHost;
   hasEditor: boolean;
-  canRestore: boolean;
+  savedDraft: SavedDraft | null;
   applied: string | null;
   onResume: () => void;
   onManual: (context: ProductionContext | null, aspect: Aspect, video: File | null, lines: SrtLine[] | null) => void;
@@ -272,7 +273,10 @@ export function Preparation(props: Props) {
           <button disabled={busy || awaitingDirectory} onClick={() => void openForEditing()}>手动编排</button>
           <button disabled={busy || awaitingDirectory} onClick={() => importFile.current?.click()}>导入已有编排</button>
           <button disabled={busy} onClick={props.onDemo}>打开示例</button>
-          {props.canRestore && <button disabled={busy} onClick={props.onRestore}>恢复上次草稿</button>}
+          {props.savedDraft && <button disabled={busy} onClick={props.onRestore}>
+            恢复上次草稿 · {props.savedDraft.project.name}
+            {props.savedDraft.savedAt ? ` · ${draftTime(props.savedDraft.savedAt)}` : ""}
+          </button>}
           <a href="/LICENSE.txt" target="_blank" rel="noreferrer" title="K-Overlay-Studio · 原作者一页枝鸥 · 完整授权">关于</a>
           <input ref={importFile} hidden type="file" accept=".json,application/json" onChange={(event) => {
             const file = event.target.files?.[0];

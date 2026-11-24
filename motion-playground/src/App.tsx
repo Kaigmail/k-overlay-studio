@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Preparation } from "./components/Preparation";
 import { productionRequest, subtitleOutputRequest, type DesktopHost, type OutputDirectory, type ProductionContext } from "./overlay/production";
+import { draftTime, readDraft, useLocalDraft, type DraftProject } from "./overlay/useLocalDraft";
 import { Sidebar } from "./components/Sidebar";
 import { Canvas } from "./components/Canvas";
 import { ParamsPanel } from "./components/ParamsPanel";
@@ -62,7 +63,15 @@ export default function App() {
     retry?: string; camNote?: string; sfxSheet?: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const jsonRequest = useRef<object | null>(null);
+  const [jsonDelivery, setJsonDelivery] = useState<{ text: string; error?: boolean } | null>(null);
+  const [draftProject, setDraftProject] = useState<DraftProject | null>(null);
+  const documentLoadRequest = useRef(0);
+  const subtitleRequest = useRef(0);
+  const manualStarter = useRef<OverlayDoc | null>(null);
+  const mediaRequest = useRef(0);
   const [committedDraft, setCommittedDraft] = useState<OverlayDoc | null>(null);
+  const deliveredSubtitles = useRef<SrtLine[] | null>(null);
   // 明牌双模式:编辑台(视频+时间轴,像剪映)/ 效果库(挑卡调样式)
   const [tab, setTab] = useState<StudioTab>("edit");
   const [selectedId, setSelectedId] = useState(EFFECTS[0].id);
@@ -75,6 +84,7 @@ export default function App() {
   const [showPerson, setShowPerson] = useState(true);
   // 导入的本地视频(object URL):编辑台=停在首帧等播放;效果库=静音循环当背景
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [restoredVideoUrl, setRestoredVideoUrl] = useState<string>();
   const uploadedVideo = useRef<File | null>(null);
   // 视频落盘期间锁住导入按钮。以前这里没有任何状态:传一条几百 MB 的口播要几十秒,
   // 界面全程毫无反应(画面里的视频还先被清掉了),换谁都会再点一次 —— 而同一个素材
@@ -151,6 +161,7 @@ export default function App() {
   }, [overlay?.aspect, !!overlay, trialAspect]);
   const [curT, setCurT] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [loopCardId, setLoopCardId] = useState<string | null>(null);
   const [seekVersion, setSeekVersion] = useState(0);
   const [selCardId, setSelCardId] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -162,7 +173,7 @@ export default function App() {
   const layoutRef = useRef(new Map<string, CardLayout>());
   const [layoutScale, setLayoutScale] = useState<number | undefined>();
   const [moveGroup, setMoveGroup] = useState(false);
-  const [historyRevision, setHistoryRevision] = useState(0);
+  const [, setHistoryRevision] = useState(0);
 
   // ---- 检查器:导入 JSON 时自动跑,只提醒不阻断;忽略标记写进卡片随 JSON 持久化 ----
   const [lintIssues, setLintIssues] = useState<LintIssue[]>([]);
@@ -171,8 +182,6 @@ export default function App() {
   // ---- 字幕稿(SRT):点句跳转 / 标记覆盖情况 ----
   const [srt, setSrt] = useState<SrtLine[] | null>(null);
 
-  // 浏览器草稿由准备页显式恢复。
-  const AUTOSAVE_KEY = "overlayStudioAutosave";
   // 「学一下」是这套工具里唯一一个用户发现不了的能力 —— 不主动说,它就等于不存在。
   // 每次导出都会落一份 review-log(初选 vs 终选),但用户不说那三个字就没人去读。
   // 第 1 次和第 3 次导出各提醒一次:第 1 次让他知道有这回事,第 3 次他已经攒够改动了。
@@ -282,29 +291,64 @@ export default function App() {
     };
   }, []);
 
-  const [canRestore, setCanRestore] = useState(() => {
-    try {
-      const item = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
-      return !!item?.overlay?.cards?.length || typeof item?.videoUrl === "string";
-    } catch { return false; }
-  });
+  const committedOverlay = transactionRef.current ? transactionRef.current.before.overlay : overlay;
+  const draftOrigin = originRef.current;
+  const savedVideoUrl = videoUrl?.startsWith("/_media/") ? videoUrl : restoredVideoUrl;
+  const pristineManual = committedOverlay === manualStarter.current && !srt?.length && !savedVideoUrl;
+  const draftSnapshot = useMemo(() => draftProject && committedOverlay && !example ? {
+    project: draftProject,
+    overlay: committedOverlay,
+    origin: draftOrigin,
+    srt,
+    videoUrl: savedVideoUrl,
+  } : null, [draftProject, committedOverlay, draftOrigin, srt, savedVideoUrl, example]);
+  const draft = useLocalDraft(draftSnapshot, pristineManual);
+  const hasEditableDraft = ({ overlay: doc, srt: lines, draftProject: project, manualStarter: starter }:
+    Pick<Snap, "overlay" | "srt" | "draftProject" | "manualStarter">) =>
+    !!doc && (doc.cards.length > 0 || !!lines?.length || (!!project && doc !== starter && doc !== committedDraft));
+  const hasCurrentDraft = hasEditableDraft({ overlay, srt, draftProject, manualStarter: manualStarter.current });
+
+  const invalidateDocument = () => {
+    documentLoadRequest.current++;
+    subtitleRequest.current++;
+    mediaRequest.current++;
+    setRestoredVideoUrl(undefined);
+    setVideoBusy(false);
+    if (jsonRequest.current) {
+      jsonRequest.current = null;
+      setSaving(false);
+    }
+    setJsonDelivery(null);
+    draft.cancel();
+  };
 
   const restoreDraft = () => {
-    if (overlay?.cards.length && !confirm("恢复草稿会替换当前编排，继续吗？")) return;
+    if (hasCurrentDraft && !confirm("恢复草稿会替换当前编排，继续吗？")) return;
     try {
-      const saved = JSON.parse(localStorage.getItem(AUTOSAVE_KEY) || "null");
+      const saved = readDraft();
       if (!saved) throw new Error("没有可恢复的草稿。");
       const result = saved.overlay ? parseOverlay(saved.overlay) : null;
       if (result?.error) throw new Error(result.error);
+      const doc = result?.doc ?? { version: 1 as const, aspect: "9:16" as const, cards: [] };
+      const lines = Array.isArray(saved.srt) && saved.srt.length ? saved.srt : null;
+      const url = typeof saved.videoUrl === "string" && saved.videoUrl.startsWith("/_media/")
+        ? saved.videoUrl : undefined;
       resetSource();
-      openDocument(result?.doc ?? { version: 1, aspect: "9:16", cards: [] }, result?.dropped, result?.warnings);
+      openDocument(doc, result?.dropped, result?.warnings, saved.project);
       originRef.current = saved.origin ?? null;
-      setSrt(Array.isArray(saved.srt) && saved.srt.length ? saved.srt : null);
-      if (typeof saved.videoUrl === "string" && saved.videoUrl.startsWith("/_media/")) {
-        const url = saved.videoUrl;
-        fetch(url, { method: "HEAD" }).then((r) => r.ok && setVideoUrl(url)).catch(() => {});
+      setSrt(lines);
+      setRestoredVideoUrl(url);
+      if (url) {
+        const request = mediaRequest.current;
+        void fetch(url, { method: "HEAD" }).then((response) => {
+          if (response.ok && request === mediaRequest.current) {
+            setVideoUrl(url);
+            setRestoredVideoUrl(undefined);
+          }
+        }).catch(() => {});
       }
-      setProduction(null);
+      draft.resume({ project: saved.project, overlay: doc, origin: originRef.current, srt: lines, videoUrl: url }, saved);
+      setEntryProduction(null);
       setApplied(null);
     } catch (error) { alert(String(error)); }
   };
@@ -324,33 +368,6 @@ export default function App() {
     setOverlay((o) => (o && !o.cam ? { ...o, cam: videoUrl } : o));
   }, [overlay, videoUrl]);
 
-  // 独立示例不占用用户的浏览器草稿。
-  const saveBrowserDraft = () => {
-    const transaction = transactionRef.current;
-    const committed = transaction ? transaction.before.overlay : overlay;
-    if (example || !committed?.cards.length) return;
-    try {
-      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
-        overlay: committed,
-        origin: originRef.current,
-        srt,
-        videoUrl: videoUrl?.startsWith("/_media/") ? videoUrl : undefined,
-        savedAt: new Date().toISOString(),
-      }));
-      setCanRestore(true);
-    } catch {
-      /* 存储异常不打扰编辑 */
-    }
-  };
-
-  useEffect(() => {
-    const id = setTimeout(saveBrowserDraft, 800);
-    return () => clearTimeout(id);
-    // videoUrl 也要在依赖里:少了它,「清除视频」之后不会重新落盘,存档里留着旧地址,
-    // 刷新一次视频又回来了 —— 用户看到的就是「清了个寂寞」。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay, srt, videoUrl, example, historyRevision]);
-
   // ---- 撤销/重做(⌘Z / ⇧⌘Z):存 overlay + 字幕稿 快照 ----
   // 字幕稿也要进快照:「清空」会把它一起清掉,而弹窗承诺了能 ⌘Z 撤销 ——
   // 只记 overlay 的话,撤销回来卡片在、字幕稿没了,自动存档还会顺手把最后一份也覆盖掉。
@@ -361,8 +378,11 @@ export default function App() {
     applied: string | null;
     origin: OverlayDoc | null;
     example: boolean;
+    draftProject: DraftProject | null;
+    manualStarter: OverlayDoc | null;
   };
-  const snap = { overlay, srt, production, applied, origin: originRef.current, example };
+  const snap = { overlay, srt, production, applied, origin: originRef.current, example, draftProject,
+    manualStarter: manualStarter.current };
   const snapRef = useRef<Snap>(snap);
   snapRef.current = snap;
   const undoRef = useRef<Snap[]>([]);
@@ -414,7 +434,13 @@ export default function App() {
   };
 
   const applySnap = (s: Snap) => {
+    if (snapRef.current.draftProject?.id !== s.draftProject?.id || snapRef.current.example !== s.example) {
+      invalidateDocument();
+      setLoopCardId(null);
+    }
     if (sourceChanged(snapRef.current.production, s.production)) resetSource();
+    setDraftProject(s.draftProject);
+    manualStarter.current = s.manualStarter;
     setOverlay(s.overlay);
     setSrt(s.srt);
     setProduction(s.production);
@@ -460,45 +486,21 @@ export default function App() {
     return { peak, perMin: overlay.cards.length / Math.max(span / 60, 0.1) };
   }, [overlay]);
 
-  // 时钟(仅编辑台):有视频跟视频走(rAF 读 currentTime),没视频自走
-  useLayoutEffect(() => {
-    if (tab !== "edit" || !playing) return;
-    const v = videoRef.current;
-    let active = true;
-    let raf = 0;
-    let last = performance.now();
-    // 播放被浏览器拒绝时(极少见)老实退回暂停,不让 UI 假装在播
-    if (v) v.play().catch(() => { if (active) setPlaying(false); });
-    const tick = (now: number) => {
-      const next = Math.min(duration, v ? v.currentTime : curTRef.current + (now - last) / 1000);
-      curTRef.current = next;
-      setCurT(next);
-      if (v?.ended || next >= duration) {
-        setPlaying(false);
-        return;
-      }
-      last = now;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      active = false;
-      cancelAnimationFrame(raf);
-      if (v) v.pause();
-    };
-  }, [tab, playing, duration, videoUrl]);
-
-  const seek = (t: number) => {
+  const seek = (t: number, syncPausedVideo = false) => {
     curTRef.current = t;
     setCurT(t);
     setSeekVersion((version) => version + 1);
     const video = videoRef.current;
-    if (video?.readyState && !video.paused) video.currentTime = t;
+    if (video && Number.isFinite(video.duration) &&
+      (syncPausedVideo || !video.paused || (tabRef.current === "edit" && playingRef.current))) {
+      video.currentTime = Math.min(t, video.duration);
+    }
   };
 
   // 最新播放状态存 ref,给全局快捷键读(避免每帧重挂监听)
+  const playingRef = useRef(false);
+  playingRef.current = playing;
   const curTRef = useRef(0);
-  curTRef.current = curT;
   const selCardIdRef = useRef<string | null>(null);
   selCardIdRef.current = selCardId;
   const deleteRef = useRef<(id: string) => void>(() => {});
@@ -567,7 +569,12 @@ export default function App() {
     lines?: SrtLine[] | null,
   ) => {
     if (!file) return;
-    const text = await file.text();
+    const request = ++documentLoadRequest.current;
+    const text = await file.text().catch((error) => {
+      if (request === documentLoadRequest.current) alert(`❌ JSON 读取失败：${error}`);
+      return null;
+    });
+    if (text === null || request !== documentLoadRequest.current) return;
     const { doc, error, dropped, warnings } = parseOverlay(text);
     if (error || !doc) {
       alert(`❌ JSON 导入失败:${error}`);
@@ -575,14 +582,15 @@ export default function App() {
     }
     // 和「载入示例」一样先问一句。这个入口以前不问:拖错一个 JSON 进窗口,当前编排立刻被换掉,
     // 800ms 后自动存档也跟着被盖 —— ⌘Z 能救,刷新一次就救不回了。
-    if (overlay?.cards.length && !confirm("导入这份编排会替换当前编排(可撤销),继续吗?")) return;
+    const current = snapRef.current;
+    if (hasEditableDraft(current) && !confirm("导入这份编排会替换当前编排(可撤销),继续吗?")) return;
     if (context !== undefined) {
-      if (sourceChanged(production, context)) resetSource();
+      if (sourceChanged(current.production, context)) resetSource();
       setEntryProduction(context);
       setApplied(null);
       setSrt(lines ?? null);
     }
-    openDocument(doc, dropped, warnings);
+    openDocument(doc, dropped, warnings, newDraftProject(context === undefined ? current.production : context, file.name));
     if (sourceVideo) void handleVideo(sourceVideo, false);
   };
 
@@ -591,12 +599,23 @@ export default function App() {
     setScreen("edit");
   };
 
-  const openDocument = (doc: OverlayDoc, dropped?: { kind: string; n: number }[], warnings?: string[]) => {
+  const newDraftProject = (context: ProductionContext | null, filename?: string): DraftProject => ({
+    id: crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join("-"),
+    name: context?.subtitle?.name || context?.directory.name || filename || "手动编排",
+  });
+
+  const openDocument = (doc: OverlayDoc, dropped?: { kind: string; n: number }[], warnings?: string[],
+    project: DraftProject | null = null, isManual = false) => {
     pushHistory(true);
+    invalidateDocument();
+    setDraftProject(project);
+    setLoopCardId(null);
     setExample(false);
     setTrialAspect(null);
     setVideoScale(1);
     setCommittedDraft(doc);
+    deliveredSubtitles.current = null;
+    manualStarter.current = isManual ? doc : null;
     enterEditor();
     camClearedRef.current = false; // 新编排:口播视频该挂还得挂
     setOverlay(doc);
@@ -656,12 +675,14 @@ export default function App() {
 
   /** 载入内置演示编排(public/demo/):示例 SRT + 示例 JSON,不需要自己的视频 */
   const handleLoadDemo = async () => {
-    if (overlay?.cards.length && !confirm("载入示例会替换当前编排(可撤销),继续吗?")) return;
+    if (hasCurrentDraft && !confirm("载入示例会替换当前编排(可撤销),继续吗?")) return;
+    const request = ++documentLoadRequest.current;
     try {
       const [jsonText, srtText] = await Promise.all([
         fetch("/demo/demo-overlay.json").then((r) => r.text()),
         fetch("/demo/demo.srt").then((r) => r.text()),
       ]);
+      if (request !== documentLoadRequest.current) return;
       const { doc, error, dropped, warnings } = parseOverlay(jsonText);
       if (error || !doc) {
         alert(`❌ 示例载入失败:${error}`);
@@ -671,7 +692,10 @@ export default function App() {
       // 留这行 warn 当信号,别让示例悄悄少几张卡还没人发现。
       if (dropped?.length)
         console.warn("[示例] 跳过了认不出的卡:", dropped.map((d) => `${d.kind}×${d.n}`).join(", "));
-      saveBrowserDraft();
+      if (!draft.flush()) {
+        enterEditor();
+        return;
+      }
       resetSource();
       setProduction(null);
       setApplied(null);
@@ -680,21 +704,34 @@ export default function App() {
       const lines = parseSrt(srtText);
       setSrt(lines.length ? lines : null);
     } catch (e) {
-      alert(`❌ 示例载入失败:${e}`);
+      if (request === documentLoadRequest.current) alert(`❌ 示例载入失败:${e}`);
     }
   };
 
   const handleImportSrt = async (file: File | null) => {
     if (!file) return;
-    const lines = parseSrt(await file.text());
+    const request = ++subtitleRequest.current;
+    const text = await file.text().catch((error) => {
+      if (request === subtitleRequest.current) alert(`❌ SRT 读取失败：${error}`);
+      return null;
+    });
+    if (text === null || request !== subtitleRequest.current) return;
+    const lines = parseSrt(text);
     if (!lines.length) {
       alert("❌ SRT 解析失败:没读到任何字幕条。");
       return;
     }
+    pushHistory(true);
+    const current = snapRef.current;
+    const subtitleOverlay = current.overlay ?? { version: 1 as const, aspect: "9:16" as const, cards: [] };
+    if (!current.example) {
+      if (!current.draftProject) setDraftProject(newDraftProject(current.production, file.name));
+      else if (!current.production) setDraftProject({ ...current.draftProject, name: file.name });
+    }
     setSrt(lines);
     // 已有编排且还没有字幕层卡:自动生成一张常驻双语字幕卡(中文先就位,
     // 英文和 *关键词* 由生成器或你在右栏字幕表里补)
-    if (overlay && !overlay.cards.some((c) => c.kind === "caption-track")) {
+    if (current.overlay && !subtitleOverlay.cards.some((c) => c.kind === "caption-track")) {
       const def = EFFECTS.find((e) => e.id === "caption-track");
       const end = Math.ceil(Math.max(...lines.map((l) => l.end)));
       const linesText = lines
@@ -706,49 +743,68 @@ export default function App() {
               .trim()}`,
         )
         .join("\n");
-      pushHistory(true);
-      setOverlay(withOverlayCards(overlay, [
-        ...overlay.cards,
+      setOverlay(withOverlayCards(subtitleOverlay, [
+        ...subtitleOverlay.cards,
         {
-          id: `caption-track-${overlay.cards.length + 1}`,
+          id: `caption-track-${subtitleOverlay.cards.length + 1}`,
           kind: "caption-track",
           start: 0,
           end,
           params: { ...(def?.defaults ?? {}), lines: linesText },
         },
       ]));
-    }
+    } else if (!current.overlay) setOverlay(subtitleOverlay);
     setTab("edit");
   };
 
   const handleExportJson = async () => {
-    if (!overlay || saving) return false;
+    if (!overlay || saving || jsonRequest.current) return false;
     finishEdit(true);
+    const { overlay: doc, srt: subtitles } = snapRef.current;
+    if (!doc) return false;
+    const isCurrent = () => {
+      const current = transactionRef.current?.before ?? snapRef.current;
+      return current.overlay === doc && current.srt === subtitles;
+    };
     if (production) {
+      const request = {};
+      jsonRequest.current = request;
       setSaving(true);
+      setJsonDelivery({ text: "正在交付编排 JSON…" });
       try {
-        let result: { path: string };
-        if (subtitleOutput) {
-          result = await subtitleOutputRequest("save", subtitleOutput.destinationId, { doc: overlay });
-        } else {
-          result = await productionRequest<{ path: string }>("save-json", {
-            root: production.directory.root, subtitle: production.subtitle?.relative, doc: overlay,
+        const result = subtitleOutput
+          ? await subtitleOutputRequest<{ path: string }>("save", subtitleOutput.destinationId, { doc })
+          : await productionRequest<{ path: string }>("save-json", {
+            root: production.directory.root, subtitle: production.subtitle?.relative, doc,
           });
+        if (jsonRequest.current !== request) return false;
+        if (!isCurrent()) {
+          setJsonDelivery(null);
+          return false;
         }
-        setDelivery({ path: result.path });
+        setJsonDelivery({ text: `编排 JSON 已交付：${result.path}` });
       } catch (error) {
-        setDelivery({ path: "", error: String(error) });
+        if (jsonRequest.current === request) {
+          setJsonDelivery(isCurrent() ? { text: `编排 JSON 交付失败：${error}`, error: true } : null);
+        }
         return false;
-      } finally { setSaving(false); }
+      } finally {
+        if (jsonRequest.current === request) {
+          jsonRequest.current = null;
+          setSaving(false);
+        }
+      }
     } else {
-      const blob = new Blob([JSON.stringify(overlay, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = "overlay.json";
       link.click();
       URL.revokeObjectURL(link.href);
+      setJsonDelivery({ text: "已发起编排 JSON 下载" });
     }
-    setCommittedDraft(overlay);
+    setCommittedDraft(doc);
+    deliveredSubtitles.current = subtitles;
     // 学习闭环:AI 初选 + 用户终选 一起落盘(失败不打扰导出)
     fetch("/api/review-log", {
       method: "POST",
@@ -756,7 +812,7 @@ export default function App() {
       body: JSON.stringify({
         savedAt: new Date().toISOString(),
         origin: originRef.current,
-        final: overlay,
+        final: doc,
       }),
     }).catch(() => {});
     if (!production) maybeShowLearnTip();
@@ -769,11 +825,14 @@ export default function App() {
     // 导入的视频不在此列,它有自己的「清除」按钮,不该被这里顺手带走。
     if (!confirm("清空这条编排?\n\n卡片和字幕稿都会清掉(导入的视频不受影响)。\n可以用 ⌘Z 撤销。"))
       return;
-    pushHistory(true);
-    if (!example) {
-      try { localStorage.removeItem(AUTOSAVE_KEY); } catch { /* 浏览器可能禁用存储 */ }
-      setCanRestore(false);
+    if (draftProject && !example && !draft.discard(draftProject.id)) {
+      alert("无法清除本机草稿，请重试。");
+      return;
     }
+    pushHistory(true);
+    invalidateDocument();
+    setDraftProject(null);
+    setLoopCardId(null);
     setOverlay((doc) => doc ? withOverlayCards(doc, []) : null);
     setTrialAspect(null);
     setSrt(null);
@@ -973,6 +1032,7 @@ export default function App() {
       o ? withOverlayCards(o, o.cards.filter((c) => c.id !== id)) : o,
     );
     setSelCardId((cur) => (cur === id ? null : cur));
+    setLoopCardId((current) => current === id ? null : current);
   };
   deleteRef.current = handleDeleteCard; // 给全局快捷键(Delete)用
 
@@ -1035,6 +1095,7 @@ export default function App() {
 
   // 效果库 → 时间轴:把当前效果(带调好的参数)插到当前时刻
   const handleAddToTimeline = () => {
+    if (!draftProject && !example) setDraftProject(newDraftProject(production));
     const start = Math.round(curTRef.current * 10) / 10;
     const baseCards = overlay?.cards ?? [];
     let n = baseCards.length + 1;
@@ -1086,10 +1147,101 @@ export default function App() {
   const activeCards = useMemo(() => overlay?.cards.filter((card) => isVisibleAt(sampleTime, card)) ?? [], [overlay, sampleTime]);
   const selectedFrames = selCard && duration > 0 ? visibleFrameRange(selCard, exportSize.rate, exportSize.frames) : null;
 
+  const loopCard = loopCardId ? overlay?.cards.find((card) => card.id === loopCardId) : null;
+  const loopFrames = loopCard && visibleFrameRange(loopCard, exportSize.rate, exportSize.frames);
+  const loopStart = loopFrames ? frameTime(loopFrames.first, exportSize.rate) : undefined;
+  const loopEnd = loopFrames && loopCard
+    ? Math.min(loopCard.end, frameTime(loopFrames.endExclusive, exportSize.rate), duration)
+    : undefined;
+
+  useLayoutEffect(() => {
+    if (loopCardId && !loopFrames) setLoopCardId(null);
+  }, [loopCardId, !!loopFrames]);
+
+  // 口播有效时跟随视频时钟，编排超出口播尾部时接续本地时钟。
+  useLayoutEffect(() => {
+    if (tab !== "edit" || !playing) return;
+    const video = videoRef.current;
+    let active = true;
+    let followingVideo = false;
+    let raf = 0;
+    let last = performance.now();
+    const looping = loopStart !== undefined && loopEnd !== undefined;
+
+    const insideVideo = () => !!video && (!Number.isFinite(video.duration) || curTRef.current < video.duration);
+    const syncVideo = () => {
+      if (!video) return;
+      const shouldFollow = insideVideo();
+      if (shouldFollow === followingVideo) return;
+      followingVideo = shouldFollow;
+      if (shouldFollow) video.play().catch(() => { if (active) setPlaying(false); });
+      else video.pause();
+    };
+
+    if (looping && (curTRef.current < loopStart || curTRef.current >= loopEnd)) seek(loopStart, true);
+    if (!looping && video?.ended && curTRef.current >= duration) seek(0, true);
+    syncVideo();
+    const tick = (now: number) => {
+      // 首个动画帧的时间戳可能早于刚切换时钟时读取的 performance.now()。
+      const elapsed = Math.max(0, now - last) / 1000;
+      const next = Math.min(duration, video && insideVideo() && !video.ended
+        ? video.currentTime
+        : Math.max(curTRef.current, video?.currentTime ?? 0) + elapsed);
+      last = now;
+      if (looping && (next < loopStart || next >= loopEnd)) {
+        if (video?.paused) followingVideo = false;
+        seek(loopStart, true);
+      } else {
+        curTRef.current = next;
+        setCurT(next);
+        if (!looping && next >= duration) {
+          setPlaying(false);
+          return;
+        }
+      }
+      syncVideo();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      active = false;
+      cancelAnimationFrame(raf);
+      video?.pause();
+    };
+  }, [tab, playing, duration, videoUrl, loopStart, loopEnd]);
+
+  const keepDisplayedPosition = () => {
+    // 保留点击时已显示的位置，避免同一轮尚未提交的播放时钟更新改变它。
+    curTRef.current = curT;
+    setCurT(curT);
+  };
+
+  const toggleLoop = () => {
+    if (loopCardId) {
+      if (playing) {
+        if (curTRef.current < curT) seek(curT, true);
+        else keepDisplayedPosition();
+      }
+      setLoopCardId(null);
+      return;
+    }
+    if (!selCard || !selectedFrames) return;
+    finishEdit(true);
+    setLoopCardId(selCard.id);
+    setTab("edit");
+    seek(frameTime(selectedFrames.first, exportSize.rate), true);
+    setPlaying(true);
+  };
+
+  const pauseAtCurrentPosition = () => {
+    if (playing) keepDisplayedPosition();
+    setPlaying(false);
+  };
+
   const changeTab = (next: StudioTab) => {
     if (next === tab) return;
     finishEdit(true);
-    setPlaying(false);
+    pauseAtCurrentPosition();
     setTab(next);
   };
 
@@ -1100,7 +1252,7 @@ export default function App() {
       setLayoutScale(id ? layoutRef.current.get(id)?.scale : undefined);
     }
     setTab("edit");
-    setPlaying(false);
+    pauseAtCurrentPosition();
     setSelCardId(id);
   };
 
@@ -1228,22 +1380,24 @@ export default function App() {
   };
 
   const handleVideo = async (file: File | null, replacePrevious = true) => {
-    if (videoBusy) return;
+    if (videoBusy && replacePrevious) return;
     if (file && file === uploadedVideo.current) return;
     setVideoScale(1);
     uploadedVideo.current = null;
+    setVideoDur(0);
     camClearedRef.current = false; // 换了视频,之前那次「清除」不作数
     // 记住换之前的主视频:下面落盘成功后,如果全局「口播视频」(overlay.cam)就是它,要跟着换。
     // 以前不换 —— 自动挂载只在 cam 为空时生效,换视频后 cam 还指着上一条:预览里运镜卡
     // 圆窗放的是新视频(预览用 videoUrl),导出烤进去的却是旧的(导出用 doc.cam),而且没有任何提示。
     // 只在「cam 等于旧主视频」时换:用户在侧栏手动选过别的口播视频,那是他的选择,不动。
+    const request = ++mediaRequest.current;
+    setRestoredVideoUrl(undefined);
     const prevUrl = videoUrl;
     setVideoUrl((prev) => {
       if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
       return null;
     });
     if (!file) {
-      setVideoDur(0);
       setPlaying(false);
       return;
     }
@@ -1260,6 +1414,7 @@ export default function App() {
       // 非 2xx 也要把响应体读出来:后台写盘失败时会认真回一句原因(500 + JSON),
       // 以前 `r.ok ? … : null` 直接把它扔了,页面一声不吭退回 blob,用户以为导入成功了
       const d = await r.json().catch(() => null);
+      if (request !== mediaRequest.current) return;
       if (d?.ok && d.url) {
         uploadedVideo.current = file;
         setVideoUrl(d.url);
@@ -1271,14 +1426,15 @@ export default function App() {
           "先用临时地址预览;这种情况下刷新要重新导入,导出时也带不上口播。",
       );
     } catch (e) {
+      if (request !== mediaRequest.current) return;
       // 本地服务没在跑的时候会走到这儿。以前这里一声不吭地退回 blob,用户不知道后台已经
       // 掉线,只会觉得「刷新一次素材就没了」。和其他三个上传入口一样弹一句人话;
       // 顶部横幅交给心跳去判(它要连续两次探不到才报,这里一次失败就翻旗会闪一下又消失)。
       alert(`❌ 视频落盘失败:${uploadErrText(e)}`);
     } finally {
-      setVideoBusy(false);
+      if (request === mediaRequest.current) setVideoBusy(false);
     }
-    setVideoUrl(URL.createObjectURL(file));
+    if (request === mediaRequest.current) setVideoUrl(URL.createObjectURL(file));
   };
 
   // 效果库当前效果。selectedId 一直来自 EFFECTS,理论上找得到,
@@ -1312,33 +1468,51 @@ export default function App() {
   };
 
   const startManual = (context: ProductionContext | null, aspect: Aspect, video: File | null, lines: SrtLine[] | null) => {
-    if (overlay?.cards.length && !confirm("开始手动编排会替换当前编排，继续吗？")) return;
+    if (hasCurrentDraft && !confirm("开始手动编排会替换当前编排，继续吗？")) return;
+    if (!video && !lines?.length && !draft.flush()) {
+      enterEditor();
+      return;
+    }
     resetSource();
     setEntryProduction(context);
     setApplied(null);
-    openDocument({ version: 1, aspect, cards: [] });
+    openDocument({ version: 1, aspect, cards: [] }, undefined, undefined, newDraftProject(context), true);
     setSrt(lines);
-    if (video) void handleVideo(video);
+    if (video) void handleVideo(video, false);
   };
 
   const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[]) => {
-    if (overlay?.cards.length && !confirm("用这份候选替换当前编排？当前手调内容会被替换。")) return false;
+    if (hasCurrentDraft && !confirm("用这份候选替换当前编排？当前手调内容会被替换。")) return false;
     if (sourceChanged(production, context)) resetSource();
     setEntryProduction(context);
-    openDocument(doc, undefined, warnings);
+    openDocument(doc, undefined, warnings, newDraftProject(context));
     setSrt(lines);
     setApplied(identity);
-    if (video) void handleVideo(video);
+    if (video) void handleVideo(video, false);
     return true;
   };
 
   const startOver = async () => {
-    if (overlay?.cards.length && overlay !== committedDraft) {
+    finishEdit(true);
+    let discard = false;
+    const hasUndeliveredSubtitles = overlay?.cards.length === 0 && !!srt?.length && srt !== deliveredSubtitles.current;
+    if (!example && hasCurrentDraft && (overlay !== committedDraft || hasUndeliveredSubtitles)) {
       if (confirm("本次有未导出的手调稿。先导出编排 JSON？")) {
         if (!await handleExportJson()) return;
         if (production) return; // 保留导出路径提示，再点一次即可重新开始。
-      } else if (!confirm("确认放弃尚未导出的手调稿并重新开始？")) return;
+      } else {
+        if (!confirm("确认放弃尚未导出的手调稿并重新开始？")) return;
+        discard = true;
+      }
     }
+    if (discard && draftProject && !draft.discard(draftProject.id)) {
+      alert("无法清除本机草稿，请重试。");
+      return;
+    }
+    if (!discard && !draft.flush()) return;
+    invalidateDocument();
+    setDraftProject(null);
+    setLoopCardId(null);
     resetSource();
     setOverlay(null);
     setSelCardId(null);
@@ -1350,7 +1524,8 @@ export default function App() {
     setExample(false);
     setLintIssues([]);
     setCommittedDraft(null);
-    finishEdit(false);
+    deliveredSubtitles.current = null;
+    manualStarter.current = null;
     undoRef.current = [];
     redoRef.current = [];
     originRef.current = null;
@@ -1385,7 +1560,7 @@ export default function App() {
   return (
     <>
     <div hidden={screen !== "prepare"}>
-      <Preparation key={preparationKey} desktopHost={exportHost} hasEditor={started} canRestore={canRestore} applied={applied}
+      <Preparation key={preparationKey} desktopHost={exportHost} hasEditor={started} savedDraft={draft.saved} applied={applied}
         onResume={enterEditor} onManual={startManual} onApply={applyCandidate} onImport={handleImportJson}
         onDemo={handleLoadDemo} onRestore={restoreDraft} />
     </div>
@@ -1415,6 +1590,18 @@ export default function App() {
         <div className="offline-bar">
           ⚠️ 本地服务已停止 —— 这个页面还开着,但导入、上传、导出都不会成功。
           回到启动时那个终端窗口,重新运行 <code>npm run dev</code>(或再双击一次启动器),然后刷新本页。
+        </div>
+      )}
+      {((draftProject && draft.status) || jsonDelivery) && (
+        <div className="editor-save-feedback">
+          {draftProject && draft.status && (
+            <div role={draft.status === "failed" ? "alert" : "status"} data-draft-status={draft.status}>
+              {draft.status === "saving" ? "正在保存本机草稿…" : draft.status === "failed" ? "本机草稿保存失败"
+                : draft.saved?.savedAt ? `本机草稿已保存 · ${draftTime(draft.saved.savedAt)}` : "本机草稿已保存"}
+              {draft.status === "failed" && <button onClick={draft.flush}>重试保存草稿</button>}
+            </div>
+          )}
+          {jsonDelivery && <div role={jsonDelivery.error ? "alert" : "status"} data-json-delivery>{jsonDelivery.text}</div>}
         </div>
       )}
       <TopBar
@@ -1646,6 +1833,9 @@ export default function App() {
           lastFrame={duration > 0 ? exportSize.frames - 1 : 0}
           fpsLabel={preset.fps === "30000/1001" ? "29.97" : String(preset.fps)}
           onStepFrame={stepFrame}
+          loopTarget={loopCard}
+          loopUnavailable={selectedFrames ? undefined : selCard ? "该卡时段没有可播放的成品帧" : "请先选择一张卡片"}
+          onToggleLoop={toggleLoop}
           onTimes={handleCardTimes}
           onBeginEdit={beginEdit}
           onFinishEdit={finishEdit}

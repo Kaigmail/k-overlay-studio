@@ -13,6 +13,7 @@ import { verifyUS1 } from "./verify-003/us1.mjs";
 import { verifyUS2 } from "./verify-003/us2.mjs";
 
 import { saveUS3Fixture, verifyUS3, verifyUS3Desktop } from "./verify-003/us3.mjs";
+import { verifyUS4 } from "./verify-003/us4.mjs";
 
 const appRoot = fileURLToPath(new URL("../", import.meta.url));
 const suites = new Map([
@@ -25,7 +26,7 @@ const suites = new Map([
   ["us2", { run: verifyUS2, editor: true }],
   ["us3", { run: verifyUS3, editor: true }],
   ["us3-desktop", { desktop: true }],
-  ["us4", {}],
+  ["us4", { run: verifyUS4, editor: true }],
 ]);
 const usage = "npm run verify:003 -- --suite <baseline|frames|document|us1|us2|us3|us3-desktop|us4|all> [--case-dir <path>] [--run-id <id>] [--desktop]";
 
@@ -72,7 +73,7 @@ async function main() {
       entry = run ? { name, status: "passed", details: await run() }
         : { name, status: "pending", reason: "此用户故事在后续阶段接入。" };
     } catch (error) {
-      entry = { name, status: "failed", error: error.message };
+      entry = { name, status: "failed", error: error.message, stack: error.stack };
     }
     report.checks.push(entry);
     console.log(`${entry.status} ${name} ${entry.error ?? entry.reason ?? ""}`.trimEnd());

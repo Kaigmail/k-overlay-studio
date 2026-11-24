@@ -39,14 +39,16 @@
 
 ## 阶段六 · US4 草稿与循环（第二波）
 
-- [ ] T017 [P] [US4] 在 src/App.tsx、src/components/Preparation.tsx、src/overlay/production.ts 的现有保存和恢复路径接入正式编辑会话、项目标识、修订与成功时间。区分保存中、成功、失败、重试及 JSON 交付。修复删到零张卡后的保存、恢复入口、空稿导出与重读。显式放弃、示例、切项目及迟到回调保护当前正式稿，沿用原存储键与目录授权。
-- [ ] T018 [P] [US4] 在 src/components/TimelineBar.tsx 增加显式循环入口与状态；操作可用性、目标卡及停止事件由上层传入，覆盖无选区与极短不可采样区间。
-- [ ] T019 [US4] 在 src/App.tsx 接入 T018、T003 和 T007 的播放控制。有口播及无口播均在结束帧之前回环，先处理回环再处理片尾。切换选区保留目标，删除目标或换稿结束循环；主动退出从当前位置继续。
-- [ ] T020 [US4] 用 scripts/verify-003.mjs 验 FR-10、FR-11 / SC-06、SC-07。在同一临时配置中重开检查字幕和零卡稿；注入一次写入失败，验证仍能交付 JSON，重试后记录最新成功。分别循环有口播及纯编排两轮，核对同屏卡、片尾、切选区、退出及删除目标。第二波单独汇报。
+- [X] T017 [P] [US4] 在 src/App.tsx、src/components/Preparation.tsx、src/overlay/production.ts 的现有保存和恢复路径接入正式编辑会话、项目标识、修订与成功时间。区分保存中、成功、失败、重试及 JSON 交付。修复删到零张卡后的保存、恢复入口、空稿导出与重读。显式放弃、示例、切项目及迟到回调保护当前正式稿，沿用原存储键与目录授权。
+- [X] T018 [P] [US4] 在 src/components/TimelineBar.tsx 增加显式循环入口与状态；操作可用性、目标卡及停止事件由上层传入，覆盖无选区与极短不可采样区间。
+- [X] T019 [US4] 在 src/App.tsx 接入 T018、T003 和 T007 的播放控制。有口播及无口播均在结束帧之前回环，先处理回环再处理片尾。切换选区保留目标，删除目标或换稿结束循环；主动退出从当前位置继续。
+- [X] T020 [US4] 用 scripts/verify-003.mjs 验 FR-10、FR-11 / SC-06、SC-07。在同一临时配置中重开检查字幕和零卡稿；注入一次写入失败，验证仍能交付 JSON，重试后记录最新成功。分别循环有口播及纯编排两轮，核对同屏卡、片尾、切选区、退出及删除目标。第二波单独汇报。
+
+阶段六本机验收见 quickstart.md。零卡草稿、写入失败后的 JSON 交付与重试、有口播和纯编排的回环均已通过。
 
 ## 阶段七 · 合并验收与交付
 
-- [ ] T021 在 package.json 对应的 motion-playground 目录运行 npm run build、npm run check:cards。按 specs/003-refine-overlay-editor/quickstart.md 汇总 SC-01～SC-07、横屏基线、竖屏构图和真实 MOV 的 ffprobe/抽帧证据，标明版本、时间点及任何缺证。保留已通过且对应最终相关代码的结果，若渲染或共享播放逻辑后续改动则重跑受影响场景。仅将用户可见的操作更新写入 README-KAI.md。
+- [X] T021 在 package.json 对应的 motion-playground 目录运行 npm run build、npm run check:cards。按 specs/003-refine-overlay-editor/quickstart.md 汇总 SC-01～SC-07、横屏基线、竖屏构图和真实 MOV 的 ffprobe/抽帧证据，标明版本、时间点及任何缺证。保留已通过且对应最终相关代码的结果，若渲染或共享播放逻辑后续改动则重跑受影响场景。仅将用户可见的操作更新写入 README-KAI.md。
 
 ## 依赖与可并行工作
 

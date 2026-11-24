@@ -142,3 +142,73 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,profile,wid
 - **SC-06** 在新的测试配置内写一份正式稿，等保存成功，关闭后恢复。删除最后一张卡再保存、重开，断言原字幕及零张卡，主动导出 JSON 后仍可读回空编排。模拟存储写入失败，失败状态下先导出 JSON，再恢复存储重试，核对成功时间与最近编辑。检查恢复本机稿和交付 JSON 的反馈各自对应实际结果。
 - **SC-07** 对有口播及纯编排分别循环一张卡，至少两轮。记录起末帧号，检查同屏卡及口播随回环对齐。循环中切换选区、主动退出、删除目标及目标结束于片尾分别验证。退出后可连续播放越过原区间终点。
 - 将两波操作记录与对应 SC 编号放在同一验收目录。桌面焦点、浏览器检查、无头样张、真实 MOV 各注明入口；记录未执行项目及原因。
+
+### 阶段六本机验收记录
+
+2026-11-24 使用 Windows 上的 Edge 和隔离工作区，复用佩雷斯案例。以下命令均在 `motion-playground/` 运行。
+
+```powershell
+npm run build
+npm run check:cards
+$env:PUPPETEER_EXECUTABLE_PATH = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+npm run verify:003 -- --suite frames --suite document --suite us1 --suite us4 --case-dir "<佩雷斯案例目录>" --run-id phase6-verified-20261124
+```
+
+- SC-06 关闭并恢复草稿后，项目名和上次保存时间仍可辨认。模拟一次存储写入失败后，制作目录实际收到零卡 JSON。重试写入新的成功时间，重开仍保留原字幕与零张卡。示例保留正式草稿，切换编排后旧交付响应未更新当前页面，显式清空移除了对应草稿。
+- SC-07 在 30 fps 下，有口播的片尾卡连续两次回到帧索引 48，纯编排连续两次回到帧索引 15。有口播场景记录了实际呈现的视频帧，FFprobe 确认源片含 AAC 音轨。切换选区保持原帧和原循环目标，可从当前帧继续。退出后正常向前播放，删除目标或更换编排后循环结束。
+- 成品帧计算、文档往返及 US1 回归均通过。US1 首次 SVG 字形测量会触发字体加载，本轮在等待字体就绪前触发该测量，继续按原标准比较直接定位和倒退到达的同帧。回归含佩雷斯选卡、暂停续播、卡内视频和真实透明 MOV 抽帧。
+- 本轮报告、截图和新样片见 `D:/Codex-acceptance/k-overlay-studio/003/phase6-verified-20261124/result.json`。阶段七 T021 汇总最终交付证据。
+
+### 阶段六补充复核
+
+2026-11-24 在隔离工作区复查旧草稿、并发导入与口播片尾。复跑命令沿用上文的 Edge 和案例目录，选择 `--suite frames --suite document --suite us4`，使用 `--run-id phase6-audit-closeout-20261124`。
+
+- SC-06 旧记录可恢复。只打开空白手动编排，或打开示例后撤销回空白，保留上一份正式草稿。同一期已经保存过，撤销回零卡会正常保存。仅有字幕的草稿也会在重新开稿前提示确认。
+- SC-06 连续导入字幕或 JSON 时，以最后选定的文件为准；读字幕期间删除的卡不会复活。旧的交付请求即使成功写入文件，也不能把后续编辑或另一份编排标成已交付。零卡交付、存储失败重试和关闭标签后恢复空稿均通过。
+- SC-07 使用含 AAC 音轨的 3 秒口播，分别从帧索引 94、97、100、103 退出跨片尾循环。四次都从退出时显示的帧向前走至帧索引 114，期间口播停在 3.000 秒。有口播与纯编排循环均完成两次回环。
+- Edge 的成品帧计算、文档往返及 US4 报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase6-audit-closeout-20261124/result.json`。构建和卡库自检均通过。US1 在 `D:/Codex-acceptance/k-overlay-studio/003/phase6-audit-verified-20261124/result.json` 单项通过，含佩雷斯逐帧、暂停续播及透明 MOV 抽帧。同一批次的 US4 曾在重开标签时超时，调整验收脚本的重开步骤后在上述收尾批次复跑通过。
+- US2 使用同一案例加 `--suite us2 --run-id phase6-audit-layout-20261124` 复跑通过，覆盖竖横屏摆放、历史操作、目录交付，以及 12 帧竖屏透明 MOV 与预览同帧对照。报告见 `D:/Codex-acceptance/k-overlay-studio/003/phase6-audit-layout-20261124/result.json`。
+
+## 阶段七 · 合并验收与交付
+
+2026-11-24（北京时间）。验收对象为 `codex/remove-upstream-promotion` 的 `7869c8a` 加阶段六补修在内的本机工作区版本。本阶段仅更新文档和任务状态。运行环境为 Windows、Node v24.21.0、Edge 158、桌面 WebView2 及 FFmpeg 8.1.1。构建的 `App-Lqrnk_J_.js` SHA-256 为 `2d418125a9726f48663789f493ba7aa8a6dcc45b00466e1176fcee2ec162e2fc`。桌面报告记录了本轮编译的 EXE 摘要。
+
+### 执行命令
+
+以下命令在 `motion-playground/` 执行。案例沿用佩雷斯只读素材，结果写到独立验收目录。
+
+```powershell
+npm run build
+npm run check:cards
+$env:PUPPETEER_EXECUTABLE_PATH = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+$caseDir = "<佩雷斯案例目录>"
+npm run verify:003 -- --suite all --case-dir $caseDir --run-id phase7-final-20261124
+foreach ($suite in @('us1', 'us2', 'us3', 'us4')) {
+  npm run verify:003 -- --suite $suite --case-dir $caseDir --run-id "phase7-final-$suite-20261124"
+}
+npm run verify:003 -- --suite us3-desktop --run-id phase7-desktop-20261124
+npm run verify:002 -- --suite geometry --fixture-run-id phase3-inputs --baseline-run-id 003-closeout-final-geometry-20261124 --run-id 003-phase7-geometry-recheck-20261124
+```
+
+构建和卡库自检通过。合并批次 `phase7-final-20261124` 的帧计算、文档往返和案例取样通过。四个浏览器故事在该批次遇到无头 Edge 打开页面超时。后续以独立进程串行复跑，使用同一份产品代码和素材，结果见下表。
+
+### SC-01～SC-07 结果
+
+以下批次的 `result.json` 位于 `D:/Codex-acceptance/k-overlay-studio/003/` 下。
+
+| 验收 | 结果 | 批次与实测证据 |
+|---|---|---|
+| SC-01 当前帧与成片 | 通过 | `phase7-final-us1-20261124`。22 秒（帧 660）选卡各入口偏移 0 帧。进场、数字滚动、退场及卡内视频按目标帧比较，三张佩雷斯 MOV 抽帧的可见边界偏移均为 0 像素。 |
+| SC-02 单卡手调 | 通过 | `phase7-final-us2-20261124`。手柄、滚轮和滑杆等比结果一致。画布边界结果能经 JSON 重开，透明输出去掉选框。 |
+| SC-03 分组与基准 | 通过 | 同 US2。帧 659 → 660 → 659 验证组原点、成员退场和回退。换层、脱组、按画幅恢复及恢复时保留文案通过。 |
+| SC-04 撤销重做 | 通过 | `phase7-final-us2-20261124`、`phase7-final-us3-20261124`。移动、缩放、文字、换型和恢复各可一步撤销、重做，取消拖动回到原位。 |
+| SC-05 文案与数字 | 通过 | `phase7-final-us3-20261124`、`phase7-desktop-20261124`。四种输入路径、旧数字格式及四张数字卡透明输出通过。Windows 实际提交拼音候选「火车」，核对画布文字、原帧、焦点和撤销重做。 |
+| SC-06 本机草稿 | 通过 | `phase7-final-us4-20261124`。关闭标签并恢复原字幕与零张卡。模拟写入失败后可独立交付 JSON，重试更新保存时间。旧草稿、空白手动编排、并发导入和迟到交付响应均核对。 |
+| SC-07 循环回看 | 通过 | 同 US4。有口播和纯编排均各走两轮。片尾后四处退出循环继续向前，口播停在源片末尾。 |
+
+### 画幅与透明 MOV
+
+- 改前案例报告为 `phase1-verified-baseline/result.json`（`4835d50`）。本轮在 `phase7-final-20261124/result.json` 重新取样，保留横竖示例第 90 帧和佩雷斯第 660 帧。第 660 帧两张卡的屏幕预览缩放有变化，换算到 1080×1920 舞台后，卡片外框坐标与基线的差均小于 0.001 像素。
+- 导出视图在 1.5 秒核对横屏几何常量与竖屏安全区。横、竖两张固定构图 PNG 的 SHA-256 分别与同环境基线一致。首次几何批次的竖屏人物框导航超时，独立复跑后横竖人物框各动画阶段、导出位置及基线对照均通过。报告见 `D:/Codex-acceptance/k-overlay-studio/002/003-phase7-geometry-recheck-20261124/geometry/result.json`。
+- US2 的 12 帧竖屏短样由 `ffprobe` 确认 1080×1920、30/1、ProRes 4444、`yuva444p12le`。样片帧索引 1 对应节目 22 秒，`us2/mov-preview.png` 与 `us2/mov-frame.png` 比对边界偏移 0 像素。US1 的 150 帧同规格短片比对索引 11、39、135，另保留卡内视频样片。文件路径、抽帧及差异指标详见各批次报告。
+- 验收结果记录于 22:06–22:19（北京时间）。T021 在本机交付范围内无缺证。剪映实际导入和发布未纳入本阶段。
