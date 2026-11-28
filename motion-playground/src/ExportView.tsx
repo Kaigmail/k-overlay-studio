@@ -11,6 +11,8 @@ import { mediaTime, sourceFrameAt } from "./overlay/media-time";
 import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS } from "./stage";
 import { OverlayLayout } from "./components/OverlayLayout";
 import "./effects/hud/hud.css";
+import "./effects/hud/pro/pro-bars.css";
+import "./effects/hud/narrative/narrative.css";
 import "./App.css";
 
 /**
@@ -41,7 +43,7 @@ function renderCard(
   // 每卡缩放/倍速 × 全局值,和 Studio 预览一致
   const scale = fxScale * (Number(card.params.scale) || 1);
   const speed = jobSpeed * (Number(card.params.speed) || 1);
-  const { past, outro, style } = cardFrame(t, card);
+  const { past, outro, style } = cardFrame(t, card, def.selfExit);
   return (
       <div
         style={{

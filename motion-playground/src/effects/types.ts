@@ -71,6 +71,10 @@ export interface EffectDef<P = Record<string, unknown>> {
   Component: ComponentType<EffectProps<P>>;
   /** HUD 族:组件自己用锚点定位,不放进左右槽;并启用主题底色 */
   selfPosition?: boolean;
+  /** 作者建议的竖屏构图档位。此处只记录卡型能力。 */
+  vTier?: "still" | "half";
+  /** 在卡内逐帧计算退场。 */
+  selfExit?: boolean;
   /** 视觉标签:这张卡「看起来怎么动」,可多个,用于跨组检索 */
   tags?: VisualTag[];
 }

@@ -589,7 +589,7 @@ export function Canvas({
                       stageScale={scale}
                       fxScale={fxScale}
                       animSpeed={animSpeed ?? 1}
-                      frame={cardFrame(sample, card)}
+                      frame={cardFrame(sample, card, def.selfExit)}
                       time={sample}
                       start={card.start}
                       playing={!measurement && playing}

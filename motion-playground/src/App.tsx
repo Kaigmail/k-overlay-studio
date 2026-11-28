@@ -34,14 +34,18 @@ const LINT_CFG = mergeLintConfig(
   Object.values(lintLocalModules)[0]?.default,
 );
 import "./effects/hud/hud.css";
+import "./effects/hud/pro/pro-bars.css";
+import "./effects/hud/narrative/narrative.css";
 import "./App.css";
 import "./Production.css";
 
-/** 新卡默认多长:整段演示类的卡要 15 秒才够看完一轮,其余 5 秒。
+/** 新卡默认多长:按各卡完整展示所需的时间设定，默认 5 秒。
     右栏那颗「加到 x:xx,时长 n 秒」按钮和真正的插入逻辑共用这一个数,
     避免文案说 5 秒、插进去却是别的。 */
 function addSecFor(kind: string) {
-  return kind === "focus-card" ? 15 : 5;
+  if (kind === "focus-card") return 15;
+  if (kind === "waterfall-bridge") return 7; // 给默认终点柱和总变化留出展示时间。
+  return 5;
 }
 
 function sourceChanged(previous: ProductionContext | null, next: ProductionContext | null) {

@@ -4,11 +4,11 @@
 
 ## Phase 1 · 建立共同起点
 
-固定可复查的来源和首组卡。首组能在 K 中添加、保存、回读，是后续工作线共同入口。
+固定可复查的来源和首组卡。首组能在 K 中添加、保存、回读，是后续工作线共同入口。固定来源见 [卡型基线](card-baseline.json)，本阶段的实测证据见 [Phase 1 验收记录](quickstart.md#phase-1-验收记录)。
 
-- [ ] T001 对照原包和 K 的 `src/effects/registry.ts`，从作者注册表展开 501 个唯一 ID，记录现有 20 个及其缺省行为；把固定版本的 ID 集作为 SC-001 的比对依据。（前置：无）
-- [ ] T002 在 `src/effects/types.ts`、`src/stage.ts` 接入首组卡所需的控件、档位和画幅映射，通过 stageGeom 使用 K 的横屏几何与竖屏安全区。（前置：T001）
-- [ ] T003 在 `src/effects/registry.ts` 注册 pro-bars、瀑布图和逐字字幕，带入实际使用的样式和素材。运行 sync:cards、build 与 check:cards，确认首组可用现有入口加入时间轴并保存回读。（前置：T002）
+- [X] T001 对照原包和 K 的 `src/effects/registry.ts`，从作者注册表展开 501 个唯一 ID，记录现有 20 个及其缺省行为；把固定版本的 ID 集作为 SC-001 的比对依据。（前置：无）
+- [X] T002 在 `src/effects/types.ts`、`src/stage.ts` 接入首组卡所需的控件、档位和画幅映射，通过 stageGeom 使用 K 的横屏几何与竖屏安全区。（前置：T001）
+- [X] T003 在 `src/effects/registry.ts` 注册 pro-bars、瀑布图和逐字字幕，带入实际使用的样式和素材。运行 sync:cards、build 与 check:cards，确认首组可用现有入口加入时间轴并保存回读。（前置：T002）
 
 ## Phase 2A · US1 完整卡库与旧稿（P1）
 

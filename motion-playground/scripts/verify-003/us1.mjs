@@ -373,7 +373,8 @@ async function verifyTimedRegistry(context) {
         params: { speed: 1.25, dimAt: i * 5 + 2 },
       }));
     });
-    assert.equal(cards.length, 20);
+    assert.ok(cards.length >= 20, "原有卡库不应缩水");
+    assert.equal(new Set(cards.map(({ kind }) => kind)).size, cards.length);
     const doc = { aspect: "9:16", breath: true, cards };
     await page.evaluateOnNewDocument((json) => { window.__EXPORT_DOC = json; }, JSON.stringify(doc));
     await page.goto(`${context.url}/?export=1&spd=1.6`);

@@ -21,6 +21,9 @@ import { statProofDef } from "./hud/StatProof";
 import { growthCurveDef } from "./hud/GrowthCurve";
 import { entityChipsDef } from "./hud/EntityChips";
 import { pinBoardDef } from "./hud/PinBoard";
+import { proBarsDef } from "./hud/pro/ProBars";
+import { waterfallBridgeDef } from "./hud/narrative/WaterfallBridge";
+import { captionRevealDef } from "./captions/reveal";
 import { withBreath } from "./breath";
 
 /** 按用途分组:同组内是"同一类需求的可选项",挑一张用即可 */
@@ -42,7 +45,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "数据指标",
-    effects: [ringMetricDef, odometerDef, rankBarsDef, growthCurveDef],
+    effects: [ringMetricDef, odometerDef, rankBarsDef, growthCurveDef, proBarsDef, waterfallBridgeDef],
   },
   {
     title: "对比取舍",
@@ -62,7 +65,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "文字进场",
-    effects: [blurTextDef, typeShiftDef],
+    effects: [blurTextDef, typeShiftDef, captionRevealDef],
   },
   {
     /* 人物锚定:效果直接"碰"人物 */

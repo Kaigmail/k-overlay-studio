@@ -58,7 +58,8 @@ export type VerticalBand = keyof typeof VERTICAL_LAYOUT;
 
 export function verticalBand(kind: string, params: Record<string, unknown>): VerticalBand {
   if (kind === "chapter-bar") return "chapter";
-  if (kind === "caption-track") return "caption";
+  if (kind === "caption-track" || kind === "caption-reveal") return "caption";
+  if (kind === "pro-bars") return "upper";
   const position = params.position ?? params.side;
   return position === "right" || position === "center" || position === "bottom" || params.centerOnStage === true ||
     kind === "versus-card" || kind === "ui-callout"
@@ -84,6 +85,11 @@ export interface StageGeom {
   maxRightX: number;
   minLeftX: number;
   topEdge: number;
+}
+
+/** Pro 卡片内部使用的画幅标记，工程仍保存 K 的 Aspect。 */
+export function stageRatio(geom = stageGeom()): "v" | "h" {
+  return geom.vertical ? "v" : "h";
 }
 
 export function stageGeom(): StageGeom {

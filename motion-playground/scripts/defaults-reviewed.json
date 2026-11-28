@@ -3,6 +3,10 @@
     "hash": "8f38a94332a3",
     "file": "src/effects/hud/BlurText.tsx"
   },
+  "caption-reveal": {
+    "hash": "d2e2bf5a1067",
+    "file": "src/effects/captions/reveal.tsx"
+  },
   "caption-track": {
     "hash": "3d718126ae6e",
     "file": "src/effects/hud/CaptionTrack.tsx"
@@ -34,6 +38,10 @@
   "pin-board": {
     "hash": "a0a83bc8caaf",
     "file": "src/effects/hud/PinBoard.tsx"
+  },
+  "pro-bars": {
+    "hash": "7862759c9d99",
+    "file": "src/effects/hud/pro/ProBars.tsx"
   },
   "punch-pill": {
     "hash": "9c54343fc4ea",
@@ -78,5 +86,9 @@
   "versus-card": {
     "hash": "312ac4854fa6",
     "file": "src/effects/hud/VersusCard.tsx"
+  },
+  "waterfall-bridge": {
+    "hash": "2d3913abfa0f",
+    "file": "src/effects/hud/narrative/WaterfallBridge.tsx"
   }
 }
