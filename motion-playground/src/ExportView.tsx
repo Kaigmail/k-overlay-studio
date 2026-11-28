@@ -11,6 +11,7 @@ import { mediaTime, sourceFrameAt } from "./overlay/media-time";
 import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS } from "./stage";
 import { OverlayLayout } from "./components/OverlayLayout";
 import "./effects/hud/hud.css";
+import "./effects/library.css";
 import "./effects/hud/pro/pro-bars.css";
 import "./effects/hud/narrative/narrative.css";
 import "./App.css";
@@ -38,7 +39,7 @@ function renderCard(
   // __t/__end:让时间感知卡(章节条/字幕层)拿到时间轴当前秒和自己的终点
   const params: Record<string, unknown> = { ...card.params, __start: card.start, __t: t, __end: card.end };
   // 运镜卡的口播:单卡没传就用全局口播(doc.cam),按时间轴自动对位
-  if (cam && !params.camSrc) params.camSrc = cam;
+  if (card.kind === "focus-card" && cam && !params.camSrc) params.camSrc = cam;
   if (measurement) params.camSrc = undefined;
   // 每卡缩放/倍速 × 全局值,和 Studio 预览一致
   const scale = fxScale * (Number(card.params.scale) || 1);
@@ -137,12 +138,14 @@ export function ExportView() {
         if (!media?.timestamps.length) {
           throw new Error(`卡内视频无法读取或抽帧，请检查素材路径并重新导出：${asset}`);
         }
+        const clipEnd = Number(image.dataset.fxEnd);
+        const duration = clipEnd > Number(image.dataset.fxClip) ? Math.min(clipEnd, media.dur) : media.dur;
         const seconds = mediaTime(time, {
           start: Number(image.dataset.tStart),
           clip: Number(image.dataset.fxClip),
           rate: Number(image.dataset.fxRate),
           loop: image.dataset.fxLoop === "1",
-          duration: media.dur,
+          duration,
         });
         const frame = sourceFrameAt(seconds, media.timestamps);
         const source = `${media.dir}/f_${String(frame + 1).padStart(5, "0")}.jpg`;
@@ -172,8 +175,8 @@ export function ExportView() {
   (window as unknown as { __CAM_SEGMENTS?: unknown }).__CAM_SEGMENTS = doc.cards
     .filter((c) => {
       const def = EFFECTS.find((e) => e.id === c.kind);
-      const takesCam = def?.controls?.some((x) => (x as { key?: string }).key === "camSrc");
-      return takesCam && (c.params.camSrc || doc.cam);
+      const takesCam = def?.controls.some((control) => control.key === "camSrc");
+      return takesCam && (c.params.camSrc || (c.kind === "focus-card" && doc.cam));
     })
     .map((c) => ({ kind: c.kind, start: c.start, end: c.end }));
   return <TimelineExport doc={doc} scale={Number(q.get("fx") ?? 1)} speed={speed} />;

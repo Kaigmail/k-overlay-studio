@@ -1,6 +1,17 @@
 import { EFFECTS } from "../effects/registry";
+import type { Control } from "../effects/types";
 import type { Aspect } from "../stage";
 import { parseRefinement, type OverlayRefinement } from "./refinement";
+
+export function acceptsCardParam(control: Control, value: unknown, defaultValue: unknown): boolean {
+  if (control.type === "range") return typeof value === "number" && Number.isFinite(value);
+  if (control.type === "toggle") return typeof value === "boolean";
+  if (typeof value === "string") return true;
+  // Some dropdowns store a numeric default and expose string-valued options in the UI.
+  if (typeof value !== "number" || !Number.isFinite(value) || typeof defaultValue !== "number") return false;
+  return control.type === "text" ||
+    (control.type === "select" && control.options.some((option) => option.value === String(value)));
+}
 
 /** 时间轴上的一张动效卡 */
 export interface OverlayCard {
@@ -89,9 +100,10 @@ export function parseOverlay(raw: unknown): {
     const ids = new Set<string>();
     const cards: OverlayCard[] = [];
     const dropCount = new Map<string, number>();
+    const warnings: string[] = [];
     for (let i = 0; i < o.cards.length; i++) {
       const c = o.cards[i];
-      const def = EFFECTS.find((e) => e.id === c.kind);
+      const def = EFFECTS.find((e) => e.id === c?.kind);
       if (!def) {
         const k = String(c?.kind ?? "(没写 kind)");
         dropCount.set(k, (dropCount.get(k) ?? 0) + 1);
@@ -102,8 +114,24 @@ export function parseOverlay(raw: unknown): {
       const id = String(c.id ?? `card-${i + 1}`);
       if (ids.has(id)) return { error: `卡片 id 重复: "${id}"` };
       ids.add(id);
-      // 特效默认值垫底,JSON 里的参数覆盖
-      const params = { ...def.defaults, ...(c.params ?? {}) };
+      const rawParams = c.params;
+      const isParamObject = rawParams !== null && typeof rawParams === "object" && !Array.isArray(rawParams);
+      const params = { ...def.defaults, ...(isParamObject ? rawParams : {}) };
+      if (rawParams !== undefined && !isParamObject) {
+        warnings.push(`卡片「${id}」(${c.kind}) 的参数格式无效，已使用默认参数。`);
+      }
+      for (const control of def.controls) {
+        const { key } = control;
+        if (!isParamObject || !Object.hasOwn(rawParams, key) || acceptsCardParam(control, params[key], def.defaults[key])) continue;
+        // 旧稿可能把数字滑杆保存为字符串，保留其实际数值。
+        if (control.type === "range" && typeof params[key] === "string" && params[key].trim() && Number.isFinite(Number(params[key]))) {
+          params[key] = Number(params[key]);
+          continue;
+        }
+        if (Object.hasOwn(def.defaults, key)) params[key] = def.defaults[key];
+        else delete params[key];
+        warnings.push(`卡片「${id}」(${c.kind}) 的参数 ${key} 类型不符，已回退。`);
+      }
       const seg = typeof c.seg === "string" && c.seg ? c.seg : undefined;
       const lintOff =
         c.lintOff === true
@@ -122,13 +150,14 @@ export function parseOverlay(raw: unknown): {
           .slice(0, 3)
           .join("、")}${dropCount.size > 3 ? " 等" : ""})`,
       };
-    const { refinement, warnings, error } = parseRefinement(o.refinement, cards, [...ids]);
+    const { refinement, warnings: refinementWarnings, error } = parseRefinement(o.refinement, cards, [...ids]);
     if (error) return { error };
+    if (refinementWarnings) warnings.push(...refinementWarnings);
     const dropped = [...dropCount].map(([kind, n]) => ({ kind, n }));
     const theme = o.theme === "light" ? "light" : o.theme === "dark" ? "dark" : undefined;
     return {
       dropped: dropped.length ? dropped : undefined,
-      ...(warnings && { warnings }),
+      ...(warnings.length && { warnings }),
       doc: {
         version: 1,
         aspect: o.aspect === "9:16" ? "9:16" : undefined,

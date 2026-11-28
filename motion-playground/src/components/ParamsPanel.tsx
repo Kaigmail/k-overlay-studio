@@ -390,13 +390,13 @@ function renderControl(
       </div>
     );
   }
-  if (c.key === "camSrc")
+  if (c.type === "text" && (c.accept || /(?:Src|Img)\d*$/.test(c.key)))
     return (
       <MediaRow
         key={c.key}
-        label="口播视频(烤进导出 · 需 H264)"
-        accept="video/*"
-        noun="口播文件"
+        label={c.key === "camSrc" ? "口播视频(烤进导出 · 需 H264)" : c.label}
+        accept={c.accept || (c.key === "camSrc" ? "video/*" : "image/*,video/mp4,video/quicktime,video/webm")}
+        noun={c.key === "camSrc" ? "口播文件" : "素材"}
         value={params[c.key]}
         onChange={(v) => onChange(c.key, v)}
       />
@@ -497,7 +497,7 @@ export function ParamsPanel({
   }
 
   // 所有控件(含通用大小/速度)按组归类,顺序:内容 → 节奏 → 样式 → 落位
-  const own = effect.controls;
+  const own = effect.controls.filter(({ key }) => !effect.hideControls?.includes(key));
   // 通用控件给卡自带的同名控件让位:卡自己带了 speed 这类同名控件时,
   // 再叠通用 SPEED_CONTROL 就是两个滑杆写同一个参数 + React 重复 key
   const ownKeys = new Set(own.map((c) => c.key));

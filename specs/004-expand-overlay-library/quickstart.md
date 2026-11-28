@@ -49,3 +49,26 @@ ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height,r_frame_ra
 - **导出与工具**　沿现有 `scripts/export-frames.mjs` 取得 12 帧短 MOV，`ffprobe` 确认为 `1080×1920`、30 fps、ProRes alpha（`yuva444p12le`）。`npm run sync:cards`、`npm run build`、`npm run check:cards`、`npm run verify:003 -- --suite us1`（佩雷斯案例）通过。23 张卡的清单已同步四个技能入口，四份个人偏好文件哈希一致。
 
 机器证据在 `D:/Codex-acceptance/k-overlay-studio/004/phase1-run8/result.json`。旧卡几何报告在同级验收根的 `002/004-p1-before-edge/geometry/result.json` 和 `002/004-p1-after-edge/geometry/result.json`，003 回归报告在 `003/004-p1-us1/result.json`。本阶段短片用于验证现有透明导出。完整卡库、编排模式、人物跟随和提速继续按后续任务验收。
+
+## Phase 2A 验收记录
+
+2026-11-28 在 Windows 本地完成 T004–T013，阶段起点为 Phase 1 提交 `e6aec5b`。人物跟随开关和导出提速按后续阶段验收。
+
+- **SC-001 卡库和检索。** 固定来源、运行时注册和四入口生成卡表均有 501 个唯一 ID。原 20 张 K 卡的定义继续使用，默认参数与基线逐项相同。四套完整风格的注册数为专业 57、财经 57、手账 57、节目 58。无头编辑台搜索「瀑布图」找到 `waterfall-bridge`，筛财经风得到 57 张，清空恢复 501 张，原时间轴内容和位置保持，随后从库内添加了 `fin-bars`。横屏旧稿可编辑，未知卡仍有提示。
+- **SC-002 交稿。** 用同一份内置 `demo.srt` 和财经风分别完成快排、精编。快排从单 SRT 入口交付 `fin-quote`，精编从制作目录交付 `fin-ticker`。两份稿均核对了 SRT 摘要并成功应用到 9:16 时间轴。精编附有流程节拍表，工作台显示录屏缺项。`lint:overlay`、精编语义和来源检查通过。样稿只有 SRT，按句级对齐。词级通路另用固定时间样本核对，关键动作落在 4.000 秒，估算词时间按句级处理。本机未用匹配口播和 Whisper 验证识别质量。
+- **画幅和导出。** 横、竖屏全量挂载各 501 张卡，未发现运行时错误或无效坐标。有几张卡需视频、背景或可见字幕内容才会出画。实帧抽查了 K 线、财经柱图、专业标题和字幕，另在编辑预览测量了竖屏柱图，默认落在上带。旧几何回归 14 项通过，Phase 1 的两张参考导出图与本阶段对应图 SHA-256 相同。现有导出入口生成了 12 帧透明 MOV 和 WebM；MOV 经 ffprobe 确认为 1080×1920、30 fps、ProRes 4444 alpha（`yuva444p12le`）。
+- **定位和素材。** `npm run verify:003 -- --suite us1` 佩雷斯案例通过，20 张原卡、Phase 1 的 3 张代表卡及新段标题通过实际导出视图来回取帧检查，报告在 `003/004-p2a-us1-final6/result.json`。新增演示窗的竖屏 MOV 也用测试录屏复核，报告在 `004/p2a-screen-media3/result.json`。
+- **工程检查。** `npm run sync:cards`、`npm run build`、`npm run check:cards` 通过。四份《我的偏好.md》哈希一致。Vite 报告主包超过默认体积警告阈值。
+
+机器证据位于 `D:/Codex-acceptance/k-overlay-studio/004/phase2a-run8/result.json`，同目录保留两份交稿、精编节拍表、画面和短片。旧卡几何证据在验收根的 `002/004-p2a-geometry-final3/geometry/result.json`，词级工具样本在 `004/p2a-cues`。
+
+### Phase 2A 补漏复验
+
+2026-11-28 复查范围为 T004–T013。
+
+- **搜索与交稿。** 用无头编辑台复测 `constructor` 和 `__proto__`，均正常显示无匹配。`npm run check:cards` 另通过实际交稿校验，确认 501 张卡的默认参数可读，含 `demo-tour` 和 `demo-rail` 的默认数字倍速。
+- **旧稿导入。** 混合样本中保留可读卡片和旧稿的数字滑杆值。未知卡型生成跳过提示，已知卡片的错误参数回退到默认值并给出提示。带字幕身份的 Agent 交稿仍校验参数类型。
+- **精编词对齐。** 混合词时样本中，可靠落点对齐至 4.000 秒，估算词按句级检查。只有估算项的样本明确回报没有可靠词时间。此次使用固定时间样本，Whisper 识别质量未实测。
+- **回读与导出。** 无头编辑台重新通过 SC-001 和 SC-002，快排、精编成功应用到 9:16 时间轴。两份稿通过 `npm run lint:overlay`，精编通过语义检查。重新检查横竖屏代表帧，并复核 12 帧的 1080×1920、30 fps ProRes 透明 MOV 与 VP9 透明 WebM。`npm run verify:003 -- --suite us1` 的佩雷斯旧稿和编辑器回归通过。`npm run build` 和 `npm run check:cards` 通过，Vite 仍提示主包超过默认体积阈值。
+
+证据在 `D:/Codex-acceptance/k-overlay-studio/004/phase2a-audit/result.json`，词级检查记录在同级 `p2a-audit-cues/check.log`，佩雷斯回归报告在验收根的 `003/004-p2a-audit-us1/result.json`。

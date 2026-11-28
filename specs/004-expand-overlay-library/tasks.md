@@ -14,26 +14,26 @@
 
 完成标准为 501 个唯一 ID，旧稿的画幅、位置、时间与参数可继续编辑。
 
-- [ ] T004 [US1] 迁入 `src/effects/hud/` 中专业、财经、手账和节目组的剩余组件、套卡注册和素材。逐套核对组的 set 归属并合入 `src/effects/registry.ts`。（前置：T003）
-- [ ] T005 [US1] 迁入 `src/effects/hud/narrative/` 等目录的数据图表、字幕及其余通用和风格卡。根据固定 ID 差集补齐依赖与注册，K 线等财经卡用文字或方向表达涨跌并沿用 K 色义。与 T004 分批串行合入共享注册表。（前置：T003）
-- [ ] T006 [US1] 对照 `src/overlay/types.ts` 和 `src/effects/registry.ts` 处理 20 个同名卡的参数兼容，保留手动尺寸、位置、旧默认值、未知卡提示和缺省 16:9。运行 sync:cards 并报告实际注册数。（前置：T004、T005）
+- [X] T004 [US1] 迁入 `src/effects/hud/` 中专业、财经、手账和节目组的剩余组件、套卡注册和素材。逐套核对组的 set 归属并合入 `src/effects/registry.ts`。（前置：T003）
+- [X] T005 [US1] 迁入 `src/effects/hud/narrative/` 等目录的数据图表、字幕及其余通用和风格卡。根据固定 ID 差集补齐依赖与注册，K 线等财经卡用文字或方向表达涨跌并沿用 K 色义。与 T004 分批串行合入共享注册表。（前置：T003）
+- [X] T006 [US1] 对照 `src/overlay/types.ts` 和 `src/effects/registry.ts` 处理 20 个同名卡的参数兼容，保留手动尺寸、位置、旧默认值、未知卡提示和缺省 16:9。运行 sync:cards 并报告实际注册数。（前置：T004、T005）
 
 ## Phase 2A · US2 快排与精编（P1）
 
 首组接通即可动工。用同一份短 SRT 分别快排、精编，工作台能读取并应用两份交稿。
 
-- [ ] T007 [P] [US2] 更新仓库根 `.claude/skills/overlay-fx-generator/SKILL.md` 和快排说明，迁入模板、风格预设、素材盘点、节拍表和语义检查。两种模式按整期或指定段落风格选卡，回退时说明依据，沿用 Kai 的数字、引语和偏好规则。（前置：T003）
-- [ ] T008 [P] [US2] 接通 `scripts/cues.ts` 与技能 scripts/check-cues.py、word-times.py 的 Windows 工具调用及实际落点参数。逐字时间可核准时检查关键动作；工具缺失、时间估算或只有字幕时注明句级精度。（前置：T003）
-- [ ] T009 [US2] 将 `src/overlay/handoff.ts` 的单文件及制作目录交稿契约接入快排和精编：保留 K 的 version、aspect、srtSha256 和 missing；缺数字或素材时报告待补项。依 `scripts/sync-agent-skills.mjs` 同步四入口并核对个人偏好。（前置：T007、T008）
-- [ ] T010 [US2] 执行 `specs/004-expand-overlay-library/quickstart.md` 的 SC-002：同一短 SRT 按指定风格选新增卡，快排、精编分别交稿并应用；打开一份旧稿做一次编辑。留存交稿与结果。（前置：T009）
+- [X] T007 [P] [US2] 更新仓库根 `.claude/skills/overlay-fx-generator/SKILL.md` 和快排说明，迁入模板、风格预设、素材盘点、节拍表和语义检查。两种模式按整期或指定段落风格选卡，回退时说明依据，沿用 Kai 的数字、引语和偏好规则。（前置：T003）
+- [X] T008 [P] [US2] 接通 `scripts/cues.ts` 与技能 scripts/check-cues.py、word-times.py 的 Windows 工具调用及实际落点参数。逐字时间可核准时检查关键动作；工具缺失、时间估算或只有字幕时注明句级精度。（前置：T003）
+- [X] T009 [US2] 将 `src/overlay/handoff.ts` 的单文件及制作目录交稿契约接入快排和精编：保留 K 的 version、aspect、srtSha256 和 missing；缺数字或素材时报告待补项。依 `scripts/sync-agent-skills.mjs` 同步四入口并核对个人偏好。（前置：T007、T008）
+- [X] T010 [US2] 执行 `specs/004-expand-overlay-library/quickstart.md` 的 SC-002：同一短 SRT 按指定风格选新增卡，快排、精编分别交稿并应用；打开一份旧稿做一次编辑。留存交稿与结果。（前置：T009）
 
 ## Phase 2A · US3 效果库搜索与风格（P2）
 
 按用途查到瀑布图，按财经风筛出套卡，清空后恢复完整清单并保留时间轴。
 
-- [ ] T011 [P] [US3] 在 `src/effects/libraryIndex.ts` 整合用途、名称、搜索词、单卡 stylePack 与组级 set，生成供编辑器和技能共用的分类。（前置：T003）
-- [ ] T012 [US3] 在 `src/components/Sidebar.tsx` 接入卡名、用途、整套风格筛选与清除，保持已编辑卡、草稿及播放状态。（前置：T011）
-- [ ] T013 [US3] 用 `scripts/sync-skill-cards.mjs` 与 `package.json` 的 build、check:cards 完成 SC-001。比对来源、实际注册和四入口为同一 501 个 ID，检查 20 个原 ID、财经筛选及瀑布图搜索；完整功能直接可用。（前置：T006、T009、T012）
+- [X] T011 [P] [US3] 在 `src/effects/libraryIndex.ts` 整合用途、名称、搜索词、单卡 stylePack 与组级 set，生成供编辑器和技能共用的分类。（前置：T003）
+- [X] T012 [US3] 在 `src/components/Sidebar.tsx` 接入卡名、用途、整套风格筛选与清除，保持已编辑卡、草稿及播放状态。（前置：T011）
+- [X] T013 [US3] 用 `scripts/sync-skill-cards.mjs` 与 `package.json` 的 build、check:cards 完成 SC-001。比对来源、实际注册和四入口为同一 501 个 ID，检查 20 个原 ID、财经筛选及瀑布图搜索；完整功能直接可用。（前置：T006、T009、T012）
 
 ## Phase 2B · US1 单卡人物构图（P1，与 2A 并行）
 

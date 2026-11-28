@@ -71,16 +71,56 @@ const finalDir = path.join(workDir, stageOnly ? `.staged-${stageKey}` : "output"
 // 预抽素材为静态帧，截图前等待当前目标图像解码。
 const VIDEO_RE = /\.(mp4|mov|webm|m4v)(\?|$)/i;
 
+function localVideoFile(src) {
+  let rel;
+  try {
+    rel = decodeURIComponent(src.split("?")[0]).replace(/^\//, "");
+  } catch {
+    return undefined;
+  }
+  const root = path.resolve(ROOT, "public");
+  const file = path.resolve(root, rel);
+  const relative = path.relative(root, file);
+  if (!relative || relative.startsWith(".." + path.sep) || relative === ".." || path.isAbsolute(relative)) return undefined;
+  return file;
+}
+
 function collectVideoUses() {
   const need = new Map();
+  const fullSources = new Set();
   for (const card of doc?.cards ?? []) {
-    const src = card.params?.camSrc || (card.kind === "focus-card" ? doc.cam : undefined);
-    if (typeof src !== "string" || !VIDEO_RE.test(src)) continue;
-    const delay = Number(card.params?.camDelay) || 0;
-    const end = Math.min(card.end ?? duration, duration);
-    need.set(src, Math.max(need.get(src) ?? 0, end - delay));
+    const cam = card.params?.camSrc || (card.kind === "focus-card" ? doc.cam : undefined);
+    if (typeof cam === "string" && VIDEO_RE.test(cam)) {
+      const delay = Number(card.params?.camDelay) || 0;
+      const end = Math.min(card.end ?? duration, duration);
+      need.set(cam, Math.max(need.get(cam) ?? 0, end - delay));
+      if (card.kind !== "focus-card") fullSources.add(cam);
+    }
+
+    // Imported cards accept uploaded clips in single slots and in line/pipe-separated lists.
+    // Until per-slot source-range calculation lands, such clips need their source duration.
+    for (const [key, value] of Object.entries(card.params ?? {})) {
+      if (key === "camSrc" || typeof value !== "string") continue;
+      for (const match of value.matchAll(/\/(?:_media|demo)\/[^|\r\n,;]+?\.(?:mp4|mov|webm|m4v)(?:\?[^|\s,;]*)?/gi)) {
+        fullSources.add(match[0]);
+      }
+    }
+  }
+
+  for (const src of fullSources) {
+    const file = localVideoFile(src);
+    const length = file && fs.existsSync(file) ? probeVideoDuration(file) : 0;
+    need.set(src, Math.max(need.get(src) ?? 0, length || duration));
   }
   return need;
+}
+
+function probeVideoDuration(file) {
+  const probe = spawnSync("ffprobe", [
+    "-v", "error", "-show_entries", "format=duration",
+    "-of", "default=noprint_wrappers=1:nokey=1", file,
+  ], { encoding: "utf8" });
+  return parseFloat(probe.stdout) || 0;
 }
 
 const cacheRoot = path.join(ROOT, "public", "_fxframes");
@@ -117,19 +157,13 @@ function extractVideoFrames(need = collectVideoUses()) {
     }
   }
   for (const [src, needSec] of need) {
-    const rel = decodeURIComponent(src.split("?")[0]);
-    const file = path.join(ROOT, "public", rel.replace(/^\//, ""));
-    if (!fs.existsSync(file)) {
-      console.log(`vid-frames: 找不到 ${rel}`);
+    const file = localVideoFile(src);
+    if (!file || !fs.existsSync(file)) {
+      console.log("vid-frames: 找不到 " + src);
       continue;
     }
-    const probe = spawnSync(
-      "ffprobe",
-      ["-v", "error", "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1", file],
-      { encoding: "utf8" },
-    );
-    const dur = parseFloat(probe.stdout) || 0;
+    const rel = path.relative(path.join(ROOT, "public"), file).split(path.sep).join("/");
+    const dur = probeVideoDuration(file);
     if (!dur) {
       console.log(`vid-frames: 读不到时长 ${rel}`);
       continue;

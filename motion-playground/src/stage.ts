@@ -1,3 +1,5 @@
+import { createContext, useContext } from "react";
+
 /**
 * 画布尺寸的唯一源头。
 *
@@ -58,7 +60,7 @@ export type VerticalBand = keyof typeof VERTICAL_LAYOUT;
 
 export function verticalBand(kind: string, params: Record<string, unknown>): VerticalBand {
   if (kind === "chapter-bar") return "chapter";
-  if (kind === "caption-track" || kind === "caption-reveal") return "caption";
+  if (kind === "caption-track" || kind === "caption-stream" || kind.startsWith("caption-")) return "caption";
   if (kind === "pro-bars") return "upper";
   const position = params.position ?? params.side;
   return position === "right" || position === "center" || position === "bottom" || params.centerOnStage === true ||
@@ -71,6 +73,8 @@ export const VERTICAL_STAGE_VARS = {
   "--vertical-left": `${VERTICAL_LAYOUT.upper.left}px`,
   "--vertical-right": `${STAGES["9:16"].w - VERTICAL_LAYOUT.upper.right}px`,
   "--vertical-top": `${VERTICAL_LAYOUT.upper.top}px`,
+  "--vertical-upper-height": `${VERTICAL_LAYOUT.upper.bottom - VERTICAL_LAYOUT.upper.top}px`,
+  "--vertical-camera-top": `${VERTICAL_PERSON.top}px`,
   "--vertical-lower-center": `${(VERTICAL_LAYOUT.lower.left + VERTICAL_LAYOUT.lower.right) / 2}px`,
   "--vertical-lower-right": `${STAGES["9:16"].w - VERTICAL_LAYOUT.lower.right}px`,
   "--vertical-lower-bottom": `${STAGES["9:16"].h - VERTICAL_LAYOUT.lower.bottom}px`,
@@ -98,4 +102,27 @@ export function stageGeom(): StageGeom {
   return vertical
     ? { sw: STAGE.w, sh: STAGE.h, vertical, edge: left, maxRightX: right, minLeftX: left, topEdge: top }
     : { sw: STAGE.w, sh: STAGE.h, vertical, edge: 120, maxRightX: 700, minLeftX: 1220, topEdge: 96 };
+}
+
+/** The imported cards use short ratio tokens. K's active canvas remains the default. */
+export type StageRatio = "h" | "v" | "4:3";
+export const StageRatioContext = createContext<StageRatio | undefined>(undefined);
+
+export function stageSize(ratio?: StageRatio | string) {
+  if (ratio === undefined) return STAGE;
+  return STAGES[ratio === "v" ? "9:16" : "16:9"];
+}
+
+export function useStageRatio(): StageRatio {
+  const override = useContext(StageRatioContext);
+  return override ?? stageRatio();
+}
+
+export function useStageSize() {
+  return stageSize(useStageRatio());
+}
+
+/** Phase 2A keeps the default person composition for all cards. */
+export function effectiveTier(): "still" | "half" | "full" {
+  return "still";
 }

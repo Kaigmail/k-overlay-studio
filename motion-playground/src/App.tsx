@@ -34,6 +34,7 @@ const LINT_CFG = mergeLintConfig(
   Object.values(lintLocalModules)[0]?.default,
 );
 import "./effects/hud/hud.css";
+import "./effects/library.css";
 import "./effects/hud/pro/pro-bars.css";
 import "./effects/hud/narrative/narrative.css";
 import "./App.css";
@@ -78,7 +79,7 @@ export default function App() {
   const deliveredSubtitles = useRef<SrtLine[] | null>(null);
   // 明牌双模式:编辑台(视频+时间轴,像剪映)/ 效果库(挑卡调样式)
   const [tab, setTab] = useState<StudioTab>("edit");
-  const [selectedId, setSelectedId] = useState(EFFECTS[0].id);
+  const [selectedId, setSelectedId] = useState("chapter-bar");
   // 每个动效各自保存一份参数,切换不丢
   const [paramsById, setParamsById] = useState<Record<string, any>>(() =>
     Object.fromEntries(EFFECTS.map((e) => [e.id, { ...e.defaults }])),
