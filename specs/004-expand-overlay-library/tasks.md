@@ -39,10 +39,10 @@
 
 以 pro-bars 为代表。On 通过合成验收后才标为完成，未通过时先交付可用的 Off 与 2A。
 
-- [ ] T014 [P] [US1] 在 `src/components/ParamsPanel.tsx` 给支持作者构图的竖屏卡加入实例开关。params.followCardComposition 缺省或 false 为 Off，严格 true 为 On；通过原有编辑路径支持撤销、保存、回读并保留播放头和手调参数。（前置：T003）
-- [ ] T015 [US1] 在 `src/stage.ts` 复用作者档位与过渡计算，为 `src/components/Canvas.tsx` 提供确定的同帧人物框，处理显式运镜优先、重叠时段与退场恢复。仅开启实例参与。（前置：T003）
-- [ ] T016 [US1] 在 `src/ExportView.tsx` 和 `scripts/export-frames.mjs` 接入同一镜头计算，按正确源时间读取构图及过渡帧，用底板遮住原人物并只重绘一次；素材失效时返回可定位的错误。（前置：T015）
-- [ ] T017 [US1] 依 `specs/004-expand-overlay-library/quickstart.md` 试跑 SC-003：同帧切换、保存回读、短 MOV 叠回原片验证 On、Off 和退场。记录失败时段与实际支持状态，允许 2A 独立交付。（前置：T014、T016）
+- [X] T014 [P] [US1] 在 `src/components/ParamsPanel.tsx` 给支持作者构图的竖屏卡加入实例开关。params.followCardComposition 缺省或 false 为 Off，严格 true 为 On；通过原有编辑路径支持撤销、保存、回读并保留播放头和手调参数。（前置：T003）
+- [X] T015 [US1] 在 `src/stage.ts` 复用作者档位与过渡计算，为 `src/components/Canvas.tsx` 提供确定的同帧人物框，处理显式运镜优先、重叠时段与退场恢复。仅开启实例参与。（前置：T003）
+- [X] T016 [US1] 在 `src/ExportView.tsx` 和 `scripts/export-frames.mjs` 接入同一镜头计算，按正确源时间读取构图及过渡帧，用底板遮住原人物并只重绘一次；素材失效时返回可定位的错误。（前置：T015）
+- [X] T017 [US1] 依 `specs/004-expand-overlay-library/quickstart.md` 试跑 SC-003：同帧切换、保存回读、短 MOV 叠回原片验证 On、Off 和退场。记录失败时段与实际支持状态，允许 2A 独立交付。（前置：T014、T016）
 
 ## Phase 3 · 功能收齐与稳定提交点
 

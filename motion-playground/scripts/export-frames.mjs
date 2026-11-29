@@ -3,7 +3,8 @@
  * 导出透明动效层 · PNG 序列
  * 无头浏览器按成品帧号计算节目秒，等待该帧布局与素材后截图。
  * 用法: node scripts/export-frames.mjs <job.json>
- * job: { doc, fps, duration, base }
+ * job: { doc, fps, duration, base, compositionCam? }
+ * compositionCam 是编辑台当前的主视频，null 表示未导入；旧 job 缺省回退到 doc.cam。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -28,6 +29,8 @@ const {
   doc = null, // 整份 overlay JSON
   scale = 1,
   speed = 1, // 动画速度倍率(与 Studio「动画速度」滑杆一致)
+  videoScale = 1,
+  compositionCam = doc?.cam,
   base = "http://localhost:5177",
   keepFrames = false, // true = 保留 PNG 中间目录
   stageOnly = false,
@@ -126,7 +129,7 @@ function probeVideoDuration(file) {
 const cacheRoot = path.join(ROOT, "public", "_fxframes");
 const pendingCaches = desktopWorkDir && path.join(desktopWorkDir, "pending-frame-caches");
 
-function extractVideoFrames(need = collectVideoUses()) {
+function extractVideoFrames(need) {
   const manifest = {};
   if (!need.size) return manifest;
   // 抽帧要 ffmpeg 和 ffprobe 两个命令,**分别探**。
@@ -138,14 +141,13 @@ function extractVideoFrames(need = collectVideoUses()) {
   // 所以纯图文的片子不装 ffmpeg 照样导得出来,这里不会误伤。
   for (const [bin, what] of [["ffmpeg", "抽帧"], ["ffprobe", "读视频时长"]]) {
     if (spawnSync(bin, ["-version"], { stdio: "ignore" }).status !== 0) {
-      console.error(
-        `\n【导出失败原因】这条编排里有卡要放视频,需要 ${bin}(用来${what}),但本机没装或不在 PATH 里。\n` +
+      throw new Error(
+        `这条编排里有卡要放视频,需要 ${bin}(用来${what}),但本机没装或不在 PATH 里。\n` +
           `装好之后重新导出即可:\n` +
           `  macOS:   brew install ffmpeg\n` +
           `  Windows: winget install --id Gyan.FFmpeg -e\n` +
           `(ffmpeg 和 ffprobe 通常一起装上;只装了一个的话把另一个补齐。装完要重开终端。)`,
       );
-      process.exit(1);
     }
   }
   // 清理 7 天前的旧缓存
@@ -231,30 +233,24 @@ function extractVideoFrames(need = collectVideoUses()) {
 // 以前只算 PNG 序列 + ProRes 成片,**卡内视频抽的 JPEG 不在账里** —— 全局口播是按整条时长抽的,
 // 20 分钟的口播在 30fps 下就是三万多张 JPEG(几个 GB),预检说「够」,抽到一半盘满了。
 // 按每帧 200KB 估(1080p、-q:v 4 的典型量级),宁可高估。
-const videoUses = collectVideoUses();
-const frameBytes = [...videoUses.values()].reduce((a, sec) => a + sec * Math.max(FPS, 60) * 200 * 1024, 0);
-const needTotal = needBytes + frameBytes;
-const freeNow = freeBytes(ROOT);
-if (freeNow < needTotal) {
-  console.error(
-    `\n【导出失败原因】磁盘空间不够:还剩 ${gb(freeNow)}GB,这条 ${Math.round(duration)}s 的片子` +
+function checkDisk(videoUses) {
+  const frameBytes = [...videoUses.values()].reduce((a, sec) => a + sec * Math.max(FPS, 60) * 200 * 1024, 0);
+  const needTotal = needBytes + frameBytes;
+  const freeNow = freeBytes(ROOT);
+  if (freeNow >= needTotal) return;
+  throw new Error(
+    `磁盘空间不够:还剩 ${gb(freeNow)}GB,这条 ${Math.round(duration)}s 的片子` +
       `大约需要 ${gb(needTotal)}GB(PNG 序列 + ProRes 成片` +
       (frameBytes ? ` + 卡内视频抽帧 ${gb(frameBytes)}GB` : "") +
       ` + 余量)。\n` +
       `先腾地方再导 —— exports/ 里除 output 外的目录都是 PNG 中间产物,成片出来后可以整个删;` +
       `public/_fxframes/ 是视频抽帧缓存,也可以整个删。`,
   );
-  process.exit(1);
 }
-
-fs.mkdirSync(outDir, { recursive: true });
-fs.mkdirSync(finalDir, { recursive: true });
-
-const vidFrames = extractVideoFrames(videoUses);
 
 // 整份编排不放 URL:中文转码后网址会超过服务器 16KB 上限(HTTP 431),
 // 改在 page.goto 前用 evaluateOnNewDocument 注入 window.__EXPORT_DOC
-const url = `${base}/?export=1&fx=${scale}&spd=${speed}`;
+const url = `${base}/?export=1&fx=${scale}&spd=${speed}&videoScale=${encodeURIComponent(videoScale)}`;
 
 const LAUNCH_OPTS = {
   headless: "new",
@@ -305,14 +301,10 @@ try {
   });
 
   // 整份编排在页面脚本运行前注入(见上面 url 处注释)
-  await page.evaluateOnNewDocument((s) => {
+  await page.evaluateOnNewDocument((s, cam) => {
     window.__EXPORT_DOC = s;
-  }, JSON.stringify(doc));
-  // 视频帧序列清单:页面 __seekVideos 按它逐帧换 img.src
-  await page.evaluateOnNewDocument((m) => {
-    window.__VID_FRAMES = m;
-  }, vidFrames);
-
+    window.__COMPOSITION_CAM = cam;
+  }, JSON.stringify(doc), compositionCam ?? null);
   // 页面收到首帧前保持透明。
   await page.goto(url, { waitUntil: "networkidle0", timeout: 30000 }).catch((e) => {
     throw new Error(
@@ -323,7 +315,7 @@ try {
   // TimelineExport 挂载后才有 __setExportT;
   // 没有 = 编排解析失败(页面上会显示红字原因)或页面 JS 崩溃
   await page
-    .waitForFunction("typeof window.__setExportT === 'function' && typeof window.__seekVideos === 'function'", { timeout: 15000 })
+    .waitForFunction("typeof window.__setExportT === 'function' && typeof window.__seekVideos === 'function' && typeof window.__getCompositionSegments === 'function'", { timeout: 15000 })
     .catch(async () => {
       const hint = await page
         .evaluate(() => (document.body.innerText || "").trim().slice(0, 200))
@@ -332,6 +324,26 @@ try {
         `导出页面未就绪:${hint || pageErrors[0] || "页面白屏(JS 报错)"}`,
       );
     });
+
+  const compositionSegments = await page.evaluate((frames, rate) => window.__getCompositionSegments(frames, rate), totalFrames, rate);
+  const formatSpan = ({ start, end }) => `${start.toFixed(3)}–${end.toFixed(3)} 秒`;
+  const videoUses = collectVideoUses();
+  const cam = typeof compositionCam === "string" ? compositionCam : "";
+  const compositionLabel = `跟随卡片构图口播「${cam || "未设置"}」（${compositionSegments.map(formatSpan).join("、")}）`;
+  if (compositionSegments.length) {
+    const file = cam && localVideoFile(cam);
+    if (!file || !fs.existsSync(file)) throw new Error(`${compositionLabel}找不到素材，请重新导入口播视频后重试。`);
+    videoUses.set(cam, Math.max(videoUses.get(cam) ?? 0, compositionSegments.at(-1).end));
+  }
+  checkDisk(videoUses);
+  const vidFrames = extractVideoFrames(videoUses);
+  if (compositionSegments.length && !vidFrames[cam]?.timestamps.length) {
+    throw new Error(`${compositionLabel}无法读取或抽帧，请检查素材后重试。`);
+  }
+  // 页面 __seekVideos 按实际素材时间戳为每一帧选择已抽取的图像。
+  await page.evaluate((manifest) => { window.__VID_FRAMES = manifest; }, vidFrames);
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(finalDir, { recursive: true });
 
   console.log(`rendering frames: ${totalFrames}`);
 
@@ -529,22 +541,22 @@ try {
     }
   }
 
-  // ---- 合成说明:只在真的烤了人物时才生成 ----
-  // 这几段的透明层里已经有一份人物画面,剪映里必须把原始口播轨盖住,
-  // 否则会看到两层人。说明放在成品旁边,而不是 README —— 用户打开
-  // exports/output/ 拿 MOV 的那一刻,正好是他要去剪映的前一秒。
-  if (camSegs.length && result.mov) {
+  // 合成说明区分自带遮挡底板的构图与既有运镜，避免误切口播底轨。
+  if ((camSegs.length || compositionSegments.length) && result.mov) {
     const fmt2 = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
     const note = [
       `合成说明 · ${name}-${stamp}`,
       "",
-      "这条动效层里有 " + camSegs.length + " 段把口播人物烤了进去(运镜/取景类卡片)。",
-      "剪映里这几段要把【原始口播轨盖住】,否则会看到两层人:",
-      "",
-      ...camSegs.map((s) => `  ${fmt2(s.start)} — ${fmt2(s.end)}   ${s.kind}`),
-      "",
-      "做法:把 MOV 放在最上层轨道,上面这几个时间段把下面的原始口播轨切开、静音或删除画面",
-      "(声音要留)。其余时间段照常,MOV 盖在原片上即可。",
+      ...(compositionSegments.length ? [
+        "跟随卡片构图已覆盖下层原人物。将 MOV 从同一时间起点叠在原片上，保留原片的声音。",
+        ...compositionSegments.map((segment) => `  ${formatSpan(segment)}   跟随卡片构图`),
+        "",
+      ] : []),
+      ...(camSegs.length ? [
+        "既有运镜区间如出现两层人物，请遮住原始口播画面并保留声音。",
+        ...camSegs.map((s) => `  ${fmt2(s.start)} — ${fmt2(s.end)}   ${s.kind}`),
+        "",
+      ] : []),
     ].join("\n");
     const notePath = path.join(finalDir, `${name}-${stamp}-合成说明.txt`);
     fs.writeFileSync(notePath, note, "utf8");

@@ -1,6 +1,6 @@
 import { inkVars } from "./effects/hud/accent";
 import { BreathContext } from "./effects/breath";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import "./fonts"; // 自定义字体注册:导出端也要有 @font-face,成片字体才和预览一致
 import { EFFECTS } from "./effects/registry";
@@ -8,7 +8,9 @@ import { FxSpeedScope } from "./effects/FxSpeedScope";
 import { parseOverlay, type OverlayCard, type OverlayDoc } from "./overlay/types";
 import { cardFrame } from "./overlay/card-frame";
 import { mediaTime, sourceFrameAt } from "./overlay/media-time";
-import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS } from "./stage";
+import { frameTime, isVisibleAt } from "./overlay/export-preset";
+import { FxVideo } from "./effects/hud/MediaImg";
+import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS, buildCardComposition, cardCompositionAt, cardCameraStyle, usesExplicitCamera } from "./stage";
 import { OverlayLayout } from "./components/OverlayLayout";
 import "./effects/hud/hud.css";
 import "./effects/library.css";
@@ -18,7 +20,7 @@ import "./App.css";
 
 /**
  * 导出专用视图(?export=1)
- * 只渲染动效本体:透明背景、无视频、无人物、无参考线、无UI。
+ * 渲染透明动效层，以及编排需要烤入的口播；无参考线或操作界面。
  * 渲染整条时间轴(&doc=<overlay json>),卡片按 start/end 出现;
  * 导出脚本逐帧传入节目时间，React 提交后才读取目标素材。
  */
@@ -86,19 +88,48 @@ const stageStyle = (scale: number) => {
 };
 
 /** 导出渲染直接取被请求的节目帧。 */
-function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number; speed: number }) {
+function TimelineExport({ doc, scale, speed, videoScale, compositionCam }: {
+  doc: OverlayDoc; scale: number; speed: number; videoScale: number; compositionCam?: string;
+}) {
   const [t, setT] = useState(-1);
+  const composition = useMemo(() => buildCardComposition(aspectOfDoc(doc), doc.cards,
+    (kind) => EFFECTS.find((def) => def.id === kind)?.vTier), [doc]);
+  const explicitCameras = useMemo(() => doc.cards.filter((card) =>
+    usesExplicitCamera(card, EFFECTS.find((def) => def.id === card.kind), !!(compositionCam || doc.cam))), [doc, compositionCam]);
+  const cameraAt = useCallback((time: number) => cardCompositionAt(composition, time,
+    explicitCameras.some((card) => isVisibleAt(time, card))), [composition, explicitCameras]);
   useEffect(() => {
-    const target = window as Window & { __setExportT?: (sec: number) => void; __startExport?: () => void };
+    const target = window as Window & {
+      __setExportT?: (sec: number) => void;
+      __startExport?: () => void;
+      __getCompositionSegments?: (frames: number, rate: Parameters<typeof frameTime>[1]) => { start: number; end: number }[];
+    };
     const sample = (time: number) => flushSync(() => setT(time));
     target.__setExportT = sample;
     target.__startExport = () => sample(0);
+    target.__getCompositionSegments = (frames, rate) => {
+      const segments: { start: number; end: number }[] = [];
+      if (!composition.length) return segments;
+      let start: number | undefined;
+      for (let frame = 0; frame <= frames; frame++) {
+        const time = frameTime(frame, rate);
+        if (frame < frames && cameraAt(time)) {
+          start ??= time;
+        } else if (start !== undefined) {
+          segments.push({ start, end: time });
+          start = undefined;
+        }
+      }
+      return segments;
+    };
     return () => {
       delete target.__setExportT;
       delete target.__startExport;
+      delete target.__getCompositionSegments;
     };
-  }, []);
+  }, [cameraAt, composition]);
 
+  const camera = t >= 0 && compositionCam ? cameraAt(t) : null;
   return (
     <BreathContext.Provider value={doc.breath === true}>
       <div
@@ -111,6 +142,10 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
           ...inkVars(doc.inkColor),
         }}
       >
+        {camera && compositionCam && <>
+          <div style={{ position: "absolute", inset: 0, background: "var(--hud-canvas, #0b0b0d)" }} />
+          <FxVideo className="composition-camera" src={compositionCam} style={cardCameraStyle(camera, videoScale)} />
+        </>}
         {t >= 0 && <OverlayLayout doc={doc} time={t}
           render={(card, sample, measurement) => renderCard(card, scale, speed, sample, doc.cam, measurement)} />}
       </div>
@@ -134,9 +169,10 @@ export function ExportView() {
       const images = Array.from(document.querySelectorAll<HTMLImageElement>("img[data-fx-vidimg]"));
       await Promise.all(images.map(async (image) => {
         const asset = image.dataset.fxSrc ?? "";
+        const label = image.classList.contains("composition-camera") ? `跟随卡片构图口播（${time.toFixed(3)} 秒）` : "卡内视频";
         const media = target.__VID_FRAMES?.[asset];
         if (!media?.timestamps.length) {
-          throw new Error(`卡内视频无法读取或抽帧，请检查素材路径并重新导出：${asset}`);
+          throw new Error(`${label}无法读取或抽帧，请检查素材路径并重新导出：${asset}`);
         }
         const clipEnd = Number(image.dataset.fxEnd);
         const duration = clipEnd > Number(image.dataset.fxClip) ? Math.min(clipEnd, media.dur) : media.dur;
@@ -151,7 +187,7 @@ export function ExportView() {
         const source = `${media.dir}/f_${String(frame + 1).padStart(5, "0")}.jpg`;
         if (image.getAttribute("src") !== source) image.src = source;
         await image.decode().catch((error) => {
-          throw new Error(`卡内视频帧解码失败：${asset}（源帧索引 ${frame}）`, { cause: error });
+          throw new Error(`${label}帧解码失败：${asset}（源帧索引 ${frame}）`, { cause: error });
         });
       }));
     };
@@ -161,8 +197,8 @@ export function ExportView() {
   const speed = Number(q.get("spd") ?? 1) || 1;
   // 编排优先读导出脚本注入的 __EXPORT_DOC(整份编排走 URL 会超长 → HTTP 431);
   // URL 的 ?doc= 仅作短编排/手工调试的兜底
-  const injected = (window as unknown as { __EXPORT_DOC?: string }).__EXPORT_DOC;
-  const { doc, error } = parseOverlay(injected ?? q.get("doc") ?? "{}");
+  const { __EXPORT_DOC, __COMPOSITION_CAM } = window as Window & { __EXPORT_DOC?: string; __COMPOSITION_CAM?: string | null };
+  const { doc, error } = parseOverlay(__EXPORT_DOC ?? q.get("doc") ?? "{}");
   if (error || !doc) return <div style={{ color: "red" }}>{error}</div>;
   // 画布跟随编排(Kai fork · P1):必须在 TimelineExport 渲染前把 STAGE 设好,
   // 它和各卡组件渲染时读的都是同一个 STAGE。脚本侧的 viewport 尺寸由
@@ -179,5 +215,8 @@ export function ExportView() {
       return takesCam && (c.params.camSrc || (c.kind === "focus-card" && doc.cam));
     })
     .map((c) => ({ kind: c.kind, start: c.start, end: c.end }));
-  return <TimelineExport doc={doc} scale={Number(q.get("fx") ?? 1)} speed={speed} />;
+  const videoScale = Number(q.get("videoScale"));
+  return <TimelineExport doc={doc} scale={Number(q.get("fx") ?? 1)} speed={speed}
+    videoScale={Number.isFinite(videoScale) && videoScale > 0 ? videoScale : 1}
+    compositionCam={__COMPOSITION_CAM === undefined ? doc.cam : __COMPOSITION_CAM ?? undefined} />;
 }

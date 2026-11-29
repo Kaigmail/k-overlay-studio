@@ -17,7 +17,7 @@ import {
   type StudioTab,
 } from "./components/TopBar";
 import { parseOverlay, withOverlayCards, type OverlayCard, type OverlayDoc } from "./overlay/types";
-import { setStage, aspectOfDoc, type Aspect } from "./stage";
+import { setStage, aspectOfDoc, buildCardComposition, cardCompositionEnd, type Aspect } from "./stage";
 import { frameAtOrBefore, frameTime, isVisibleAt, resolveExport, visibleFrameRange, type ExportPreset } from "./overlay/export-preset";
 import { parseSrt, type SrtLine } from "./overlay/srt";
 import { lintOverlay, mergeLintConfig, type LintConfig, type LintIssue } from "./overlay/lint";
@@ -1314,16 +1314,19 @@ export default function App() {
     if (!production) maybeShowLearnTip();
     setDelivery(null);
     try {
-      // 导出整条 overlay(时长 = 最后一张卡结束 + 0.5s 尾巴)
-      // 尾巴是留给末尾音效收干净的,别用 ceil 取整 —— 28.0s 的片子会被抬到 29s,
-      // 白白多出整整一秒空帧(卡片走到 end 就卸掉了,尾巴里什么都没有)。
+      // 末尾保留原有音效尾巴，并在需要时延长至人物恢复原位。
+      const composition = buildCardComposition(aspectOfDoc(overlay), overlay.cards,
+        (kind) => EFFECTS.find((effect) => effect.id === kind)?.vTier);
       const body = {
         doc: overlay,
         scale: fxScale,
         speed: animSpeed,
+        videoScale,
+        compositionCam: videoUrl, // 跟随构图移动的是预览主视频，编排的 cam 仍供运镜卡使用。
         preset,
         destinationId: activeExportDirectory?.destinationId,
-        duration: Math.max(...overlay.cards.map((c) => c.end)) + 0.5,
+        duration: Math.max(Math.max(...overlay.cards.map((c) => c.end)) + 0.5,
+          cardCompositionEnd(composition) + frameTime(1, exportSize.rate)),
         delivery: production && !subtitleOutput ? { root: production.directory.root, subtitle: production.subtitle?.relative } : undefined,
       };
       const res = await fetch("/api/export", {
@@ -1800,6 +1803,7 @@ export default function App() {
         onChange={panelOnChange}
         card={inEdit ? selCard : null}
         editMode={inEdit}
+        aspect={shownAspect}
         cardTime={sampleTime}
         canLocateCard={!!selectedFrames}
         onLocateCard={locateCard}

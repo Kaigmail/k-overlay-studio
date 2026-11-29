@@ -72,3 +72,34 @@ ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height,r_frame_ra
 - **回读与导出。** 无头编辑台重新通过 SC-001 和 SC-002，快排、精编成功应用到 9:16 时间轴。两份稿通过 `npm run lint:overlay`，精编通过语义检查。重新检查横竖屏代表帧，并复核 12 帧的 1080×1920、30 fps ProRes 透明 MOV 与 VP9 透明 WebM。`npm run verify:003 -- --suite us1` 的佩雷斯旧稿和编辑器回归通过。`npm run build` 和 `npm run check:cards` 通过，Vite 仍提示主包超过默认体积阈值。
 
 证据在 `D:/Codex-acceptance/k-overlay-studio/004/phase2a-audit/result.json`，词级检查记录在同级 `p2a-audit-cues/check.log`，佩雷斯回归报告在验收根的 `003/004-p2a-audit-us1/result.json`。
+
+## Phase 2B · T014 单卡开关验证
+
+无头编辑台验证了 9:16 下的 `pro-bars` 与 `pro-cover` 开关。两张 `pro-bars` 独立保存状态，同帧切换、撤销和重做保持播放头，卡片时间、标题、数据、偏移与缩放值随编排往返。草稿刷新恢复和编排 JSON 重新导入均能恢复开关。缺省值、`false` 和字符串 `"true"` 均显示关闭，横屏和无作者让位档的卡隐藏开关。
+
+`npm run build`、`npm run check:cards` 通过。验证报告在 `D:/Codex-acceptance/k-overlay-studio/004/p2b-t014-run4/result.json`。人物镜头计算、导出和 SC-003 合成验收依次由 T015–T017 完成。
+
+## Phase 2B · T015 人物镜头预览验证
+
+用佩雷斯案例的十秒竖屏口播片段在无头编辑台取帧。同一源时间 2.200 秒切换 `pro-bars`，关闭时人物框为 1080×1920，开启时移至 y=700 并缩至 1080×1220。入场、重叠换档、短空档衔接、`focus-card` 优先、退场恢复、跳回同帧和横屏保持原位均通过。共享计算另核对了全让自定义窗口、实例档位覆盖以及关闭实例不参与衔接。
+
+`npm run build`、`npm run check:cards` 和 `npm run verify:002 -- --suite geometry --fixture-run-id phase6-final` 通过。14 项旧几何检查通过，横竖屏默认导出参考图与 P2A 的 SHA-256 一致。预览实帧与数值见 `D:/Codex-acceptance/k-overlay-studio/004/p2b-t015-run2/result.json`，几何回归见验收根的 `002/004-p2b-t015-geometry/geometry/result.json`。
+
+## Phase 2B · T016–T017 透明导出与叠回原片
+
+2026-11-29 在 Windows 本地完成 SC-003。样稿使用佩雷斯案例的 4.2 秒有声竖屏片段，含两张分别关闭和开启构图的 `pro-bars`、`fin-bars` 与字幕。原片自带硬字幕，取证画面也保留了本次编排的字幕。
+
+- 在 1.867 秒同帧切换时，人物框从 1080×1920 变为 `y=700`、1080×1220。9:16 导出视图使用相同人物框，只绘制一个人物，读取的源帧为 `f_00057.jpg`。同稿的 16:9 导出视图保持 1920×1080，跟随构图区间为空。撤销、重做、草稿恢复和 JSON 回读均通过，卡点、标题、偏移与缩放值保留。
+- 实际导出生成 126 帧、30 fps、1080×1920 的 ProRes 4444 MOV（`yuva444p12le`）和带 alpha 标记的 VP9 WebM。合成说明标出自动覆盖底轨的区间为 0.667–3.367 秒。用 FFmpeg 按预乘 alpha 把 MOV 同步叠回原片，抽验关闭、入场、开启、退场和恢复五帧。构图期间整帧不透明，画面只保留一个人物。关闭及恢复帧的无动效区域重新透出原片，原片 AAC 音轨数据逐包保留。
+- 将口播路径分别换成不存在和损坏的文件，导出均停止并报告路径与受影响时段 0.667–1.200 秒。恢复有效素材后重新导出成功。
+- `npm run build`、`npm run check:cards`、`node --check scripts/export-frames.mjs` 和 `npm run verify:003 -- --suite us1` 通过。用本机 Edge 执行 `npm run verify:002 -- --suite geometry --fixture-run-id phase6-final`，14 项通过，默认横竖屏导出图与 T015 的 SHA-256 一致。Vite 仍提示主包超过默认体积阈值。
+
+验收报告、导出作业、实帧、合成视频与失败日志保存在 `D:/Codex-acceptance/k-overlay-studio/004/p2b-t017-run1/`。佩雷斯旧稿和画幅回归报告分别在验收根的 `003/004-p2b-us1/result.json` 与 `002/004-p2b-final-geometry-chrome/geometry/result.json`。
+
+### Phase 2B 补漏复验
+
+2026-11-29 复查编辑台主视频与全局运镜素材分开设置的情况。跟随构图改用编辑台主视频；原有运镜仍按编排选择素材。设置不同颜色的两条视频，从编辑台实际导出 720×1280、24 fps 的 42 帧 MOV。像素核对确认跟随构图使用主视频，卡片退场后的末帧已恢复透明。仅有全局运镜素材时，跟随构图导出会提示导入主视频并列出受影响时段。另在导出视图实查 `focus-card` 重叠时继续优先使用其运镜素材，前后正确交还给跟随构图。
+
+双素材实片和显式运镜检查报告分别位于验收根 `D:/Codex-acceptance/k-overlay-studio/` 下的 `004/p2b-review-run1/result.json` 和 `004/p2b-review-priority-run1/result.json`。002 的 14 项画幅检查全部通过，横竖屏默认导出图的 SHA-256 与补漏前一致，报告为 `002/004-p2b-review-geometry/geometry/result.json`。
+
+原 4.2 秒佩雷斯样稿从旧命令行作业再次导出，并按预乘 alpha 叠回原片。五个代表帧以及原片音轨数据复验通过，结果见 `004/p2b-review-t017-run1/result.json`。003 的佩雷斯旧稿及编辑器回归通过，报告为 `003/004-p2b-review-us1/result.json`。`npm run build`、`npm run check:cards` 和导出脚本语法检查通过。
