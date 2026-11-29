@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
-<!-- Clean vector redraw of the user's supplied four-part Hyperframes mark. -->
-<defs><linearGradient id="a" x2=".8" y2="1"><stop stop-color="#64ced0"/><stop offset="1" stop-color="#80d569"/></linearGradient><linearGradient id="b" x2="1" y2="1"><stop stop-color="#66c9ed"/><stop offset="1" stop-color="#cba6ed"/></linearGradient><linearGradient id="c" x2="1" y2="1"><stop stop-color="#ecaaf0"/><stop offset="1" stop-color="#94c7ed"/></linearGradient><linearGradient id="d" x2="1" y2="1"><stop stop-color="#68dca9"/><stop offset="1" stop-color="#63cffa"/></linearGradient></defs>
-<path d="M4 44 34 6Q39 0 42 8L49 25Q53 36 42 41L8 49Q0 52 4 44Z" fill="url(#a)"/>
-<path d="M50 4Q48 0 54 4L95 32Q100 36 94 36L74 33Q60 31 56 20Z" fill="url(#b)"/>
-<path d="M7 56 36 47Q52 43 55 57L56 92Q56 100 46 95L9 68Q1 62 7 56Z" fill="url(#c)"/>
-<path d="M69 43 94 47Q101 49 97 58L69 94Q62 101 62 92L62 58Q62 45 69 43Z" fill="url(#d)"/>
-</svg>

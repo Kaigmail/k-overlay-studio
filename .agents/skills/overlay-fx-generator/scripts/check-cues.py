@@ -24,21 +24,11 @@
 import json, re, shutil, subprocess, sys
 from pathlib import Path
 
+from srt_cues import parse_srt
+
 TOL_TIMES = 0.35   # 板内行/步骤点亮:必须精确踩开口
 TOL_START = 0.60   # 段头/独立卡进场:允许提前一点起手
 TOL_LAND = 0.15    # 落点对词:识别的时间本身有约 0.1 秒的误差,再严没有意义
-
-def parse_srt(path):
-    cues = []
-    def ts(s):
-        h, m, rest = s.split(':'); sec, ms = rest.split(',')
-        return int(h)*3600 + int(m)*60 + int(sec) + int(ms)/1000
-    for b in re.split(r'\n\s*\n', open(path, encoding='utf-8-sig').read().strip()):
-        L = b.strip().split('\n')
-        if len(L) < 3: continue
-        a, e = L[1].split(' --> ')
-        cues.append((ts(a), ts(e), ' '.join(L[2:]).strip()))
-    return cues
 
 def norm(s):
     return "".join(c for c in s.lower() if c.isalnum())
@@ -275,7 +265,7 @@ def main(srt_path, json_path, words_path=None):
                     if k not in NOT_SPEECH and isinstance(v, str) and CJK.search(v))
                 weak.append((ratio, c['start'], c, grams, hit, shown[:120], said[:120]))
 
-    weak.sort()
+    weak.sort(key=lambda row: (row[0], row[1]))
     for ratio, _, c, grams, hit, shown, said_s in weak:
         print(f"\n~ {c['id']} ({c['kind']}) {c['start']:.2f}–{c['end']:.2f}s  "
               f"命中 {hit}/{grams} = {ratio:.0%}")

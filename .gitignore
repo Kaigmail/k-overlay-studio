@@ -32,6 +32,9 @@ motion-playground/exports/
 # 临时截图脚本
 motion-playground/_*.mjs
 
+# Python 工具运行时缓存
+__pycache__/
+
 # 字体不随仓库分发:中文字体的授权条款各不相同,多数「免费商用」并不包含
 # 「随软件再分发」。本地丢进去照常用(Studio 下拉里还在),只是不进仓库。
 motion-playground/src/assets/fonts/*

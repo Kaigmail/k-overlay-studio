@@ -15,12 +15,13 @@ SRT 只有整句的起止,按字数平均分会差 0.5–1.5 秒。
 """
 import difflib
 import json
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from srt_cues import parse_srt
 
 
 def transcribe(src, model, t0=None, t1=None):
@@ -36,21 +37,6 @@ def transcribe(src, model, t0=None, t1=None):
                         "--output_format", "json", "--output_dir", tmp, "--fp16", "False"],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return json.loads((Path(tmp) / "clip.json").read_text(encoding="utf-8"))
-
-
-def parse_srt(path):
-    def ts(s):
-        h, m, rest = s.strip().split(":")
-        sec, ms = rest.split(",")
-        return int(h) * 3600 + int(m) * 60 + int(sec) + int(ms) / 1000
-    cues = []
-    for b in re.split(r"\n\s*\n", Path(path).read_text(encoding="utf-8-sig").strip()):
-        lines = b.strip().split("\n")
-        if len(lines) < 3:
-            continue
-        a, e = lines[1].split(" --> ")
-        cues.append((ts(a), ts(e), " ".join(lines[2:]).strip()))
-    return cues
 
 
 def is_spoken(c):
