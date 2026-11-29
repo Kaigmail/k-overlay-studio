@@ -48,7 +48,7 @@
 
 汇合两线，保存可回退且可比较的提速前版本。
 
-- [ ] T018 按 `specs/004-expand-overlay-library/quickstart.md` 汇总三项证据，用同一样稿补齐横竖屏实帧、原交稿、草稿及成品路径；保存稳定版本的提交点、job、短片、设置和耗时作为 Phase 4 对照。（前置：T010、T013、T017）
+- [X] T018 按 `specs/004-expand-overlay-library/quickstart.md` 汇总三项证据，用同一样稿补齐横竖屏实帧、原交稿、草稿及成品路径；保存稳定版本的提交点、job、短片、设置和耗时作为 Phase 4 对照。（前置：T010、T013、T017）
 
 ## Phase 4 · US4 导出提速与专项收口（P3，最终阶段）
 

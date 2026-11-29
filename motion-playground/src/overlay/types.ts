@@ -68,6 +68,16 @@ export interface OverlayDoc {
   inkColor?: string;
   cards: OverlayCard[];
   refinement?: OverlayRefinement;
+  handoff?: { srt: string; srtSha256: string; missing: string[] };
+}
+
+function parseHandoffMetadata(raw: unknown): OverlayDoc["handoff"] {
+  if (raw === null || typeof raw !== "object") return undefined;
+  const { srt, srtSha256, missing } = raw as Record<string, unknown>;
+  if (typeof srt !== "string" || !srt.trim()) return undefined;
+  if (typeof srtSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(srtSha256)) return undefined;
+  if (!Array.isArray(missing) || !missing.every((item) => typeof item === "string" && item.trim())) return undefined;
+  return { srt, srtSha256, missing };
 }
 
 /** 卡片增删时一起更新精修引用，确保下一次草稿和交付直接写出有效顺序。 */
@@ -155,12 +165,14 @@ export function parseOverlay(raw: unknown): {
     if (refinementWarnings) warnings.push(...refinementWarnings);
     const dropped = [...dropCount].map(([kind, n]) => ({ kind, n }));
     const theme = o.theme === "light" ? "light" : o.theme === "dark" ? "dark" : undefined;
+    const handoff = parseHandoffMetadata(o.handoff);
+    const aspect = o.aspect === "9:16" || (handoff && o.aspect === "16:9") ? o.aspect as Aspect : undefined;
     return {
       dropped: dropped.length ? dropped : undefined,
       ...(warnings.length && { warnings }),
       doc: {
         version: 1,
-        aspect: o.aspect === "9:16" ? "9:16" : undefined,
+        aspect,
         theme,
         glow: o.glow === true,
         breath: o.breath === true ? true : undefined,
@@ -169,6 +181,7 @@ export function parseOverlay(raw: unknown): {
         inkColor: typeof o.inkColor === "string" && /^#[0-9a-fA-F]{3,8}$/.test(o.inkColor) ? o.inkColor : undefined,
         cards,
         ...(refinement && { refinement }),
+        ...(handoff && { handoff }),
       },
     };
   } catch (e) {

@@ -103,3 +103,17 @@ ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height,r_frame_ra
 双素材实片和显式运镜检查报告分别位于验收根 `D:/Codex-acceptance/k-overlay-studio/` 下的 `004/p2b-review-run1/result.json` 和 `004/p2b-review-priority-run1/result.json`。002 的 14 项画幅检查全部通过，横竖屏默认导出图的 SHA-256 与补漏前一致，报告为 `002/004-p2b-review-geometry/geometry/result.json`。
 
 原 4.2 秒佩雷斯样稿从旧命令行作业再次导出，并按预乘 alpha 叠回原片。五个代表帧以及原片音轨数据复验通过，结果见 `004/p2b-review-t017-run1/result.json`。003 的佩雷斯旧稿及编辑器回归通过，报告为 `003/004-p2b-review-us1/result.json`。`npm run build`、`npm run check:cards` 和导出脚本语法检查通过。
+
+## Phase 3 · T018 功能联验与提速基线
+
+2026-11-29，使用本机佩雷斯案例开头的两条字幕和 4.5 秒有声竖屏样片联验。短样、SRT 原始摘要、编辑后的项目出片作业和冷缓存耗时均随基线留存。
+
+- **SC-001 卡库。** 固定来源和运行时注册 501 个唯一 ID，卡库自检验证四入口同步。原 20 张卡默认项与固定基线一致，瀑布图搜索、57 张财经风筛选和清空恢复全量通过。旧横屏稿可编辑并添加新卡。
+- **SC-002 交稿与草稿。** 快排从单 SRT 入口交付 `fin-quote`，精编从制作目录交付 `pro-bars`、`fin-bars` 和字幕轨。两份稿使用相同原始字幕摘要并成功应用。联验修复了应用交稿后丢失字幕路径、摘要和待补项的问题，核对了编辑稿和草稿中的完整交稿信息，以及恢复、重新导入后的人物构图选择、文案、卡点、偏移和缩放。含合法交稿信息的 16:9 稿也保留显式画幅，过期摘要仍由 Agent 交稿入口拒绝。
+- **精编检查。** 本样没有可靠逐词时间，按句级验收。柱图的 1.916 秒和 1.959 秒由两条 SRT 起止相减，源文匹配提醒已按时间码人工复核。样本只有主口播，语义检查按无额外卡内媒体执行。编排检查无错误，精编保留两条短时长提醒及硬字幕重复提醒，字幕轨用于验证既有导出流程。
+- **SC-003 成品。** 在 1.867 秒同帧检查 9:16 与 16:9。竖屏人物框从 1080×1920 缩至 1080×1220、下移 700，横屏未触发人物构图。编辑台真实导出 135 帧、30 fps、1080×1920 的 ProRes 4444 MOV 与带 alpha 标记的 VP9 WebM。制作目录 `Video/B-roll` 的交付副本与发布 MOV 的 SHA-256 一致。FFmpeg 按预乘 alpha 合成复验五个代表帧及全透明末帧，原片音轨数据逐包一致。剪映实测单独留待实际使用时确认。
+- **提速对照。** 基线从空抽帧缓存启动，编辑台从 `POST /api/export` 发出到响应解析耗时 **105.45 秒**，包含成品发布和 B-roll 复制。样片和作业固定为 4.5 秒、1080p、30 fps；合成验证另计。Phase 4 复用同一素材、导出预设和计时口径。本阶段的本地提交为稳定版本。
+
+主报告、短样、`baseline-job.json`、横竖屏实帧、草稿、成品路径及 `replay.md` 位于 `D:/Codex-acceptance/k-overlay-studio/004/phase3-baseline/`。含规则路径及主口播相对路径的两份工作台指令另存在同级 `phase3-handoff-evidence/`，两次验收的原始交稿、字幕与视频 SHA-256 一致。
+
+工程检查覆盖 `npm run build`、`npm run check:cards`、两份 `npm run lint:overlay` 以及精编语义和句级卡点检查。002 几何回归 14 项通过，默认横竖屏参考帧的 SHA-256 与 P2B 一致。003 的文档、草稿和编辑器回归通过，佩雷斯旧稿首次复测续播超时，单独重跑通过。报告位于验收根的 `003/004-p3-handoff-drafts/result.json` 和 `003/004-p3-baseline-us1-retry/result.json`。Vite 仍提示主包超过默认体积阈值。
