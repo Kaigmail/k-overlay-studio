@@ -63,6 +63,11 @@ export function findVideoFrameCache(root, identity, required) {
   return best;
 }
 
+export function invalidateVideoFrameCache(root, key) {
+  // 其他导出可能还在读这些 JPEG。撤下清单后，后续导出会重新抽帧。
+  fs.rmSync(path.join(root, key, "manifest.json"), { force: true });
+}
+
 /** Readers only accept entries with a manifest. Publish it last by renaming a file,
  * which avoids moving an open directory while Windows watches the new JPEGs. */
 export async function writeVideoFrameCache(root, pendingRoot, identity, decode) {

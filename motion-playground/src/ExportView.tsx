@@ -191,7 +191,9 @@ export function ExportView() {
         const source = `${media.dir}/f_${String(frame + 1).padStart(5, "0")}.jpg`;
         if (image.getAttribute("src") !== source) image.src = source;
         await image.decode().catch((error) => {
-          throw new Error(`${label}帧解码失败：${asset}（源帧索引 ${frame}）`, { cause: error });
+          throw Object.assign(new Error(`${label}帧解码失败：${asset}（源帧索引 ${frame}）`, { cause: error }), {
+            mediaDir: media.dir,
+          });
         });
       }));
     };

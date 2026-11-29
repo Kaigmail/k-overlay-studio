@@ -15,7 +15,7 @@ import puppeteer from "puppeteer";
 import { createPngStream } from "./png-stream.mjs";
 import { orderedFrames, planParallelFrames } from "./parallel-frames.mjs";
 import { createBlankFrameCapture } from "./blank-frame-cache.mjs";
-import { findVideoFrameCache, mergeVideoSpans, removeExpiredVideoFrameCaches, videoCacheIdentity, writeVideoFrameCache } from "./video-frame-cache.mjs";
+import { findVideoFrameCache, invalidateVideoFrameCache, mergeVideoSpans, removeExpiredVideoFrameCaches, videoCacheIdentity, writeVideoFrameCache } from "./video-frame-cache.mjs";
 import { tsImport } from "tsx/esm/api";
 
 const { frameTime, resolveExport } = await tsImport("../src/overlay/export-preset.ts", import.meta.url);
@@ -389,16 +389,35 @@ try {
             !layout.childNodes.length && !document.getAnimations().length;
         }, time);
         return await captureFrame(empty, async () => {
-          await worker.evaluate(async sec => {
+          const videoFailure = await worker.evaluate(async sec => {
             const images = Array.from(document.querySelectorAll(".stage img[src]:not([data-fx-vidimg])"));
-            await Promise.all([
-              window.__seekVideos(sec),
+            // Puppeteer 抛出的异常不保留页面 Error 上的自定义字段。
+            const video = window.__seekVideos(sec).catch(error => {
+              if (!error?.mediaDir) throw error;
+              return { message: error.message, mediaDir: error.mediaDir };
+            });
+            const [failure] = await Promise.all([
+              video,
               document.fonts.ready,
               ...images.filter(image => !image.complete).map(image => image.decode().catch(() => {})),
             ]);
+            if (failure) return failure;
             // 给素材及字体触发的重新布局、ResizeObserver 落位留一轮提交。
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           }, time);
+          if (videoFailure) {
+            const media = Object.values(vidFrames).find(entry => entry.dir === videoFailure.mediaDir);
+            let message = videoFailure.message;
+            if (media) {
+              try {
+                invalidateVideoFrameCache(cacheRoot, path.posix.basename(media.dir));
+                message += "。已标记该素材的抽帧缓存，下次导出将重新抽帧。";
+              } catch (error) {
+                console.error(`无法标记抽帧缓存失效：${media.dir} (${error.message})`);
+              }
+            }
+            throw new Error(message);
+          }
           return worker.screenshot({ omitBackground: true, captureBeyondViewport: false });
         });
       } catch (error) {

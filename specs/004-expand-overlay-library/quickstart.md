@@ -136,3 +136,11 @@ ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height,r_frame_ra
 - **取证路径。** 验收根为 `D:/Codex-acceptance/k-overlay-studio/004/`。复跑基线、默认优化、流式实片、开关与录屏对照分别见 `phase4-baseline-replay-20261129-100427/result.json`、`phase4-final-default-20261129-101140/result.json`、`phase4-final-stream-20261129-101648/result.json` 和 `phase4-modes-check-20261129-102200/result.json`。其中默认及流式的合成结果由 `verify-p3-composite.py` 解析，复跑脚本为 `verify-p4.mjs` 和 `verify-p4-modes.mjs`。剪映实测留待实际使用时确认。
 - **Windows 桌面取消。** 用实际 EXE 配合独立验收工作区分别在视频抽帧和流式渲染期间取消。已观察到未完成抽帧缓存的所有权标记及两个运行中的流式编码器。退出后相关进程、未完成缓存和桌面暂存目录均已回收，没有发布成品。专项报告为 `phase4-desktop-cancel-20261129-102600/result.json`，复跑脚本为 `verify-p4-desktop.mjs`。扩展的 002 桌面全套回归仍有旧位置断言与抽帧用例未通过，本阶段的取消结论来自以上独立专项。
 - **工程检查。** `npm run build`、`npm run check:cards`、`npm run build:desktop` 均通过。执行 `npm run verify:002 -- --suite geometry --fixture-run-id phase6-final --run-id 004-p4-geometry-102626`，14 项通过。Vite 继续提示主包较大。
+
+### Phase 4 查漏补缺
+
+2026-11-29 复现两项问题。桌面服务跳过抽帧目录的文件监视后，原有路由无法提供新版本的缓存 JPEG。缓存图片已损坏但文件仍在时，作业重试会继续命中坏图。桌面路由现支持新缓存目录。帧解码失败时，导出器撤下对应清单，保留供其他作业读取的 JPEG，下次导出重新抽帧。
+
+使用与桌面相同的文件监视配置，验证录屏冷缓存导出成功，缓存 JPEG 返回 HTTP 200。故意损坏选中的 JPEG 后，导出报出素材名和重试提示。再次导出重新抽帧并成功生成 1080×1920、24 fps 的 12 帧透明 MOV 和 WebM。录屏请求并行时仍回退单页，流式编码实际生效。复跑脚本为验收根下的 `verify-p4-audit.mjs`，报告为 `phase4-audit-fixed-103222/result.json`。
+
+实际 Windows EXE 通过本地导出接口复跑同一流程，首次与重试的 MOV 解码到 8 位 RGBA 后，12 帧像素逐帧一致。隔离 Vite 服务的一次复跑中，末帧文字边缘有 250 个像素的 RGB 差异，最大 3 个色阶，12 帧的 alpha 均一致。EXE 复跑脚本为验收根下的 `verify-p4-audit-desktop.mjs`，报告为 `phase4-audit-native-103323/result.json`。
