@@ -54,9 +54,9 @@
 
 全部五项优化都属于 FR-008。使用同机、同设置、同短样对照实际启用、命中、耗时和成片一致性。
 
-- [ ] T019 [US4] 在 `scripts/blank-frame-cache.mjs` 与 `scripts/export-frames.mjs` 接入连续空白帧复用，计入人物过渡、字幕、动画和媒体占用，记录复用数。（前置：T018）
-- [ ] T020 [US4] 在 `scripts/collect-video-uses.ts` 和 `scripts/export-frames.mjs` 按实际使用区间抽帧，包含构图过渡与卡内录屏，记录区间。与 T019 串行整合导出入口。（前置：T018）
-- [ ] T021 [US4] 在 `scripts/video-frame-cache.mjs` 接入跨作业缓存，按素材身份、解码设置、帧率和已覆盖区间判定命中，完整写入后再发布。连续两次独立导出核对命中，留常规优化提交点。（前置：T020）
+- [X] T019 [US4] 在 `scripts/blank-frame-cache.mjs` 与 `scripts/export-frames.mjs` 接入连续空白帧复用，计入人物过渡、字幕、动画和媒体占用，记录复用数。（前置：T018）
+- [X] T020 [US4] 在 `scripts/collect-video-uses.ts` 和 `scripts/export-frames.mjs` 按实际使用区间抽帧，包含构图过渡与卡内录屏，记录区间。与 T019 串行整合导出入口。（前置：T018）
+- [X] T021 [US4] 在 `scripts/video-frame-cache.mjs` 接入跨作业缓存，按素材身份、解码设置、帧率和已覆盖区间判定命中，完整写入后再发布。连续两次独立导出核对命中，留常规优化提交点。（前置：T020）
 - [ ] T022 [US4] 在 `scripts/parallel-frames.mjs` 和 `scripts/export-frames.mjs` 接入可选并行渲染，从现有导出设置传入开关，默认关闭，输出按帧序排列。（前置：T019、T021）
 - [ ] T023 [US4] 在 `scripts/png-stream.mjs` 与 `scripts/export-frames.mjs` 接入可选边渲染边编码，默认关闭。支持的组合沿用暂存发布、音效和取消、异常清理；和 T022 串行整合共享入口。（前置：T019、T021）
 - [ ] T024 [US4] 按 `specs/004-expand-overlay-library/quickstart.md` 的 SC-003 对照稳定版与优化版耗时、帧序、透明合成、声音及原有 MOV/WebM 交付。逐项报告五项优化的启用、命中、失败或未验证情况，保留最终提交点。（前置：T022、T023）

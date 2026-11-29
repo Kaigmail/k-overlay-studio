@@ -8,10 +8,12 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer";
+import { createBlankFrameCapture } from "./blank-frame-cache.mjs";
+import { findVideoFrameCache, mergeVideoSpans, removeExpiredVideoFrameCaches, videoCacheIdentity, writeVideoFrameCache } from "./video-frame-cache.mjs";
 import { tsImport } from "tsx/esm/api";
 
 const { frameTime, resolveExport } = await tsImport("../src/overlay/export-preset.ts", import.meta.url);
@@ -88,36 +90,6 @@ function localVideoFile(src) {
   return file;
 }
 
-function collectVideoUses() {
-  const need = new Map();
-  const fullSources = new Set();
-  for (const card of doc?.cards ?? []) {
-    const cam = card.params?.camSrc || (card.kind === "focus-card" ? doc.cam : undefined);
-    if (typeof cam === "string" && VIDEO_RE.test(cam)) {
-      const delay = Number(card.params?.camDelay) || 0;
-      const end = Math.min(card.end ?? duration, duration);
-      need.set(cam, Math.max(need.get(cam) ?? 0, end - delay));
-      if (card.kind !== "focus-card") fullSources.add(cam);
-    }
-
-    // Imported cards accept uploaded clips in single slots and in line/pipe-separated lists.
-    // Until per-slot source-range calculation lands, such clips need their source duration.
-    for (const [key, value] of Object.entries(card.params ?? {})) {
-      if (key === "camSrc" || typeof value !== "string") continue;
-      for (const match of value.matchAll(/\/(?:_media|demo)\/[^|\r\n,;]+?\.(?:mp4|mov|webm|m4v)(?:\?[^|\s,;]*)?/gi)) {
-        fullSources.add(match[0]);
-      }
-    }
-  }
-
-  for (const src of fullSources) {
-    const file = localVideoFile(src);
-    const length = file && fs.existsSync(file) ? probeVideoDuration(file) : 0;
-    need.set(src, Math.max(need.get(src) ?? 0, length || duration));
-  }
-  return need;
-}
-
 function probeVideoDuration(file) {
   const probe = spawnSync("ffprobe", [
     "-v", "error", "-show_entries", "format=duration",
@@ -129,102 +101,92 @@ function probeVideoDuration(file) {
 const cacheRoot = path.join(ROOT, "public", "_fxframes");
 const pendingCaches = desktopWorkDir && path.join(desktopWorkDir, "pending-frame-caches");
 
-function extractVideoFrames(need) {
-  const manifest = {};
-  if (!need.size) return manifest;
-  // 抽帧要 ffmpeg 和 ffprobe 两个命令,**分别探**。
-  // 以前只探 ffmpeg:装法不同的机器(Windows 上分开装、或只装了其中一个)ffprobe 会缺,
-  // 于是每张卡都走到下面「读不到时长」那条 continue,导出照跑,成片里视频窗全是空的
-  // —— 而且没有任何一句是红色的,用户拿到坏成片多半不会来问,只会觉得这软件不行。
-  //
-  // 编排里根本没有视频卡时这段不会执行(上面 need.size 为 0 就返回了),
-  // 所以纯图文的片子不装 ffmpeg 照样导得出来,这里不会误伤。
-  for (const [bin, what] of [["ffmpeg", "抽帧"], ["ffprobe", "读视频时长"]]) {
-    if (spawnSync(bin, ["-version"], { stdio: "ignore" }).status !== 0) {
-      throw new Error(
-        `这条编排里有卡要放视频,需要 ${bin}(用来${what}),但本机没装或不在 PATH 里。\n` +
-          `装好之后重新导出即可:\n` +
-          `  macOS:   brew install ffmpeg\n` +
-          `  Windows: winget install --id Gyan.FFmpeg -e\n` +
-          `(ffmpeg 和 ffprobe 通常一起装上;只装了一个的话把另一个补齐。装完要重开终端。)`,
-      );
-    }
+function planVideoFrames(videoUses) {
+  if (!videoUses.size) return [];
+  const decoder = spawnSync("ffmpeg", ["-version"], { encoding: "utf8" });
+  if (decoder.status !== 0 || spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status !== 0) {
+    throw new Error("卡内视频预抽帧需要 FFmpeg 和 FFprobe。请安装并加入 PATH 后重试。");
   }
-  // 清理 7 天前的旧缓存
-  if (fs.existsSync(cacheRoot)) {
-    for (const d of fs.readdirSync(cacheRoot)) {
-      const p = path.join(cacheRoot, d);
-      if (Date.now() - fs.statSync(p).mtimeMs > 7 * 864e5)
-        fs.rmSync(p, { recursive: true, force: true });
-    }
-  }
-  for (const [src, needSec] of need) {
+  removeExpiredVideoFrameCaches(cacheRoot);
+  return [...videoUses].flatMap(([src, uses]) => {
     const file = localVideoFile(src);
     if (!file || !fs.existsSync(file)) {
-      console.log("vid-frames: 找不到 " + src);
-      continue;
+      console.log(`vid-frames: 找不到 ${src}`);
+      return [];
     }
-    const rel = path.relative(path.join(ROOT, "public"), file).split(path.sep).join("/");
     const dur = probeVideoDuration(file);
-    if (!dur) {
-      console.log(`vid-frames: 读不到时长 ${rel}`);
-      continue;
+    if (!(dur > 0)) return [];
+    const required = uses ? mergeVideoSpans(uses.map(({ start, end, limit = dur }) => ({
+      start: Math.min(start, dur, limit), end: Math.min(end, dur, limit),
+    }))) : [{ start: 0, end: dur }];
+    const ranges = mergeVideoSpans(required.map(({ start, end }) => ({
+      start: Math.max(0, start - 0.5), end: Math.min(dur, end + 0.5),
+    })));
+    const decoderVersion = decoder.stdout.split(/\r?\n/)[0];
+    const identity = videoCacheIdentity(file, FPS_ARG, decoderVersion);
+    return [{ src, file, dur, required, ranges, identity, decoderVersion, cached: findVideoFrameCache(cacheRoot, identity, required) }];
+  });
+}
+
+function decodeVideoFrames(file, dur, required, ranges, dir) {
+  const logFile = path.join(dir, "decode.log");
+  const fd = fs.openSync(logFile, "w");
+  const full = ranges.length === 1 && ranges[0].start === 0 && ranges[0].end === dur;
+  const keep = ranges.map(({ start, end }) => `between(t,${start.toFixed(9)},${end.toFixed(9)})`).join("+");
+  const filter = (full ? "" : `select='${keep}',`) + "showinfo=checksum=0,scale=out_color_matrix=bt601";
+  let result;
+  try {
+    result = spawnSync("ffmpeg", [
+      "-y", "-hide_banner", "-nostats", "-i", file, "-t", String(ranges.at(-1).end), "-map", "0:v:0",
+      "-vf", filter, "-vsync", "0", "-q:v", "4", path.join(dir, "f_%05d.jpg"),
+    ], { stdio: ["ignore", "ignore", fd] });
+  } finally {
+    fs.closeSync(fd);
+  }
+  const log = fs.readFileSync(logFile, "utf8");
+  fs.rmSync(logFile);
+  const base = log.match(/config in time_base: (\d+)\/(\d+)/);
+  const count = fs.readdirSync(dir).filter(name => name.endsWith(".jpg")).length;
+  const timestamps = base ? Array.from(log.matchAll(/ n:\s*\d+\s+pts:\s*(-?\d+)\s+pts_time:/g),
+    ([, pts]) => Number(pts) * Number(base[1]) / Number(base[2])).slice(0, count) : [];
+  if (result.status !== 0 || !count || timestamps.length !== count) return null;
+  // A sparse section must include the predecessor. Never promise reuse inside
+  // the leading padding before the first frame actually retained.
+  const coverage = ranges.flatMap(({ start, end }) => {
+    const first = timestamps.find(t => t >= start - 1e-9 && t <= end + 1e-9);
+    if (first === undefined && !(start === 0 && end === dur)) return [];
+    return [{ start: start === 0 ? 0 : first, end: end === dur ? dur : end - 1e-6 }];
+  });
+  if (!required.every(span => coverage.some(range => range.start <= span.start && range.end >= span.end))) return null;
+  return { ranges, coverage, timestamps };
+}
+
+function extractVideoFrames(plans, stats) {
+  const manifest = {};
+  for (const { src, file, dur, required, ranges, identity, decoderVersion, cached } of plans) {
+    const decode = (spans, dir) => {
+      const frames = decodeVideoFrames(file, dur, required, spans, dir);
+      if (videoCacheIdentity(file, FPS_ARG, decoderVersion) !== identity) {
+        throw new Error(`导出期间视频素材已变更，请重新导出：${src}`);
+      }
+      return frames;
+    };
+    let entry = cached;
+    let fallback = false;
+    if (!entry) {
+      console.log(`extracting video frames: ${src} (${ranges.map(({ start, end }) => `${start.toFixed(3)}–${end.toFixed(3)}s`).join(", ")})`);
+      entry = writeVideoFrameCache(cacheRoot, pendingCaches, identity, dir => decode(ranges, dir));
+      if (!entry && (ranges.length > 1 || ranges[0].start > 0 || ranges[0].end < dur)) {
+        fallback = true;
+        checkDisk([{ ranges: [{ start: 0, end: dur }] }]);
+        console.log(`vid-frames: 使用完整区间重试 ${src}`);
+        entry = writeVideoFrameCache(cacheRoot, pendingCaches, identity, dir =>
+          decode([{ start: 0, end: dur }], dir));
+      }
     }
-    const useSec = Math.min(dur, needSec + 0.5);
-    const { mtimeMs, size } = fs.statSync(file);
-    const fingerprint = createHash("sha256").update(JSON.stringify([rel, mtimeMs, size])).digest("hex").slice(0, 20);
-    const key = `source-pts-v1-${fingerprint}-${Math.ceil(useSec * 1000)}ms`;
-    const dir = path.join(cacheRoot, key);
-    const manifestFile = path.join(dir, "manifest.json");
-    let timestamps;
-    if (fs.existsSync(manifestFile)) {
-      ({ timestamps } = JSON.parse(fs.readFileSync(manifestFile, "utf8")));
-    } else {
-      // Mark ownership before writing any desktop cache files so the host can clean up on cancellation.
-      const pending = pendingCaches && path.join(pendingCaches, key);
-      if (pending) {
-        fs.mkdirSync(pendingCaches, { recursive: true });
-        fs.writeFileSync(pending, "");
-      }
-      fs.rmSync(dir, { recursive: true, force: true });
-      fs.mkdirSync(dir, { recursive: true });
-      console.log(`extracting source video frames: ${rel} (${useSec.toFixed(1)}s)...`);
-      // 保留素材自己的显示时间戳。24、30 及可变帧率素材都按目标素材秒查帧。
-      const logFile = path.join(dir, "decode.log");
-      const fd = fs.openSync(logFile, "w");
-      let extracted;
-      try {
-        extracted = spawnSync("ffmpeg", [
-          "-y", "-hide_banner", "-nostats", "-i", file, "-t", String(useSec), "-map", "0:v:0",
-          "-vf", "showinfo=checksum=0,scale=out_color_matrix=bt601", "-vsync", "0", "-q:v", "4",
-          path.join(dir, "f_%05d.jpg"),
-        ], { stdio: ["ignore", "ignore", fd] });
-      } finally {
-        fs.closeSync(fd);
-      }
-      const log = fs.readFileSync(logFile, "utf8");
-      fs.rmSync(logFile);
-      const timeBase = log.match(/config in time_base: (\d+)\/(\d+)/);
-      const count = fs.readdirSync(dir).filter((name) => name.endsWith(".jpg")).length;
-      timestamps = timeBase ? Array.from(log.matchAll(/ n:\s*\d+\s+pts:\s*(-?\d+)\s+pts_time:/g),
-        ([, pts]) => Number(pts) * Number(timeBase[1]) / Number(timeBase[2])).slice(0, count) : [];
-      if (extracted.status !== 0 || !count || timestamps.length !== count) {
-        console.log(`vid-frames: 抽帧失败 ${rel}`);
-        fs.rmSync(dir, { recursive: true, force: true });
-        if (pending) fs.rmSync(pending, { force: true });
-        continue;
-      }
-      const manifestJson = JSON.stringify({ timestamps });
-      if (pending) {
-        const draft = manifestFile + ".part";
-        fs.writeFileSync(draft, manifestJson);
-        fs.renameSync(draft, manifestFile);
-        fs.rmSync(pending, { force: true });
-      } else {
-        fs.writeFileSync(manifestFile, manifestJson);
-      }
-    }
-    manifest[src] = { dir: `/_fxframes/${key}`, timestamps, dur };
+    stats.push({ source: src, duration: dur, requested: required, ranges: entry?.ranges ?? ranges,
+      cached: !!cached, frames: entry?.timestamps.length ?? 0, fallback });
+    if (entry) manifest[src] = { dir: `/_fxframes/${entry.key}`, timestamps: entry.timestamps, dur };
   }
   return manifest;
 }
@@ -233,8 +195,9 @@ function extractVideoFrames(need) {
 // 以前只算 PNG 序列 + ProRes 成片,**卡内视频抽的 JPEG 不在账里** —— 全局口播是按整条时长抽的,
 // 20 分钟的口播在 30fps 下就是三万多张 JPEG(几个 GB),预检说「够」,抽到一半盘满了。
 // 按每帧 200KB 估(1080p、-q:v 4 的典型量级),宁可高估。
-function checkDisk(videoUses) {
-  const frameBytes = [...videoUses.values()].reduce((a, sec) => a + sec * Math.max(FPS, 60) * 200 * 1024, 0);
+function checkDisk(plans) {
+  const frameBytes = plans.filter(plan => !plan.cached).reduce((bytes, { ranges }) =>
+    bytes + ranges.reduce((seconds, { start, end }) => seconds + end - start, 0) * Math.max(FPS, 60) * 200 * 1024, 0);
   const needTotal = needBytes + frameBytes;
   const freeNow = freeBytes(ROOT);
   if (freeNow >= needTotal) return;
@@ -315,7 +278,7 @@ try {
   // TimelineExport 挂载后才有 __setExportT;
   // 没有 = 编排解析失败(页面上会显示红字原因)或页面 JS 崩溃
   await page
-    .waitForFunction("typeof window.__setExportT === 'function' && typeof window.__seekVideos === 'function' && typeof window.__getCompositionSegments === 'function'", { timeout: 15000 })
+    .waitForFunction("typeof window.__setExportT === 'function' && typeof window.__seekVideos === 'function' && typeof window.__getCompositionSegments === 'function' && typeof window.__collectVideoUses === 'function'", { timeout: 15000 })
     .catch(async () => {
       const hint = await page
         .evaluate(() => (document.body.innerText || "").trim().slice(0, 200))
@@ -327,16 +290,20 @@ try {
 
   const compositionSegments = await page.evaluate((frames, rate) => window.__getCompositionSegments(frames, rate), totalFrames, rate);
   const formatSpan = ({ start, end }) => `${start.toFixed(3)}–${end.toFixed(3)} 秒`;
-  const videoUses = collectVideoUses();
+  const videoUses = new Map(await page.evaluate(seconds => window.__collectVideoUses(seconds), duration));
   const cam = typeof compositionCam === "string" ? compositionCam : "";
   const compositionLabel = `跟随卡片构图口播「${cam || "未设置"}」（${compositionSegments.map(formatSpan).join("、")}）`;
   if (compositionSegments.length) {
     const file = cam && localVideoFile(cam);
     if (!file || !fs.existsSync(file)) throw new Error(`${compositionLabel}找不到素材，请重新导入口播视频后重试。`);
-    videoUses.set(cam, Math.max(videoUses.get(cam) ?? 0, compositionSegments.at(-1).end));
+    if (videoUses.get(cam) !== null) videoUses.set(cam, [...(videoUses.get(cam) ?? []), ...compositionSegments]);
   }
-  checkDisk(videoUses);
-  const vidFrames = extractVideoFrames(videoUses);
+  const videoPlans = planVideoFrames(videoUses);
+  const videoStats = [];
+  checkDisk(videoPlans);
+  const extractedAt = performance.now();
+  const vidFrames = extractVideoFrames(videoPlans, videoStats);
+  const extractionMs = Math.round(performance.now() - extractedAt);
   if (compositionSegments.length && !vidFrames[cam]?.timestamps.length) {
     throw new Error(`${compositionLabel}无法读取或抽帧，请检查素材后重试。`);
   }
@@ -345,27 +312,36 @@ try {
   fs.mkdirSync(outDir, { recursive: true });
   fs.mkdirSync(finalDir, { recursive: true });
 
+  const frameStats = { captured: 0, reused: 0 };
+  const captureFrame = createBlankFrameCapture(frameStats);
   console.log(`rendering frames: ${totalFrames}`);
-
   for (let i = 0; i < totalFrames; i++) {
-    await page.evaluate(async (time) => {
-      window.__setExportT(time);
-      const images = Array.from(document.querySelectorAll(".stage img[src]:not([data-fx-vidimg])"));
-      await Promise.all([
-        window.__seekVideos(time),
-        document.fonts.ready,
-        ...images.filter((image) => !image.complete).map((image) => image.decode().catch(() => {})),
-      ]);
-      // 给素材及字体触发的重新布局、ResizeObserver 落位留一轮提交。
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }, frameTime(i, rate)).catch((error) => {
-      throw new Error(`第 ${i + 1} 帧素材或布局未就绪：${error.message}`, { cause: error });
-    });
-    await page.screenshot({
-      path: path.join(outDir, `frame_${String(i).padStart(6, "0")}.png`),
-      omitBackground: true,
-      captureBeyondViewport: false,
-    });
+    const time = frameTime(i, rate);
+    try {
+      const empty = await page.evaluate((sec) => {
+        window.__setExportT(sec);
+        const stage = document.querySelector(".stage.is-export");
+        const layout = stage?.firstElementChild;
+        return stage?.childNodes.length === 1 && layout?.classList.contains("overlay-layout") &&
+          !layout.childNodes.length && !document.getAnimations().length;
+      }, time);
+      const png = await captureFrame(empty, async () => {
+        await page.evaluate(async (sec) => {
+          const images = Array.from(document.querySelectorAll(".stage img[src]:not([data-fx-vidimg])"));
+          await Promise.all([
+            window.__seekVideos(sec),
+            document.fonts.ready,
+            ...images.filter((image) => !image.complete).map((image) => image.decode().catch(() => {})),
+          ]);
+          // 给素材及字体触发的重新布局、ResizeObserver 落位留一轮提交。
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }, time);
+        return page.screenshot({ omitBackground: true, captureBeyondViewport: false });
+      });
+      fs.writeFileSync(path.join(outDir, `frame_${String(i).padStart(6, "0")}.png`), png);
+    } catch (error) {
+      throw new Error(`第 ${i + 1} 帧渲染失败：${error.message}`, { cause: error });
+    }
     if ((i + 1) % 30 === 0 || i + 1 === totalFrames) {
       console.log(`progress ${i + 1}/${totalFrames}`);
     }
@@ -380,7 +356,7 @@ try {
   // ---- PNG 序列 → 自动合成透明视频(需要本机 ffmpeg;没有则跳过,只留 PNG) ----
   const result = {
     ok: true, dir: outDir, frames: totalFrames, fps: FPS, rate: FPS_ARG, width, height,
-    mov: null, webm: null, ...(stageOnly ? { stageDir: finalDir } : {}),
+    mov: null, webm: null, optimizations: { blankFrames: frameStats, videoFrames: videoStats, extractionMs }, ...(stageOnly ? { stageDir: finalDir } : {}),
   };
   const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
   if (hasFfmpeg) {
@@ -569,22 +545,6 @@ try {
     fs.rmSync(outDir, { recursive: true, force: true });
     result.dir = null;
     console.log("cleaned PNG frames dir");
-  }
-
-  // ---- 抽帧缓存:只留这次用到的 ----
-  // 缓存键带着视频的 mtime,同一段口播换一版原片就再抽一份,旧的没人清(7 天那条只在
-  // 下次导出时才跑)。用户盘满时翻不到这个目录 —— 它在 public/ 下面,名字还带下划线。
-  // 换视频重导要多等一次抽帧(几分钟),换来的是磁盘不会悄悄长几个 G;对用户,盘更稀缺。
-  {
-    const used = new Set(Object.values(vidFrames).map((m) => path.basename(m.dir)));
-    let n = 0;
-    if (fs.existsSync(cacheRoot))
-      for (const d of fs.readdirSync(cacheRoot))
-        if (!used.has(d)) {
-          fs.rmSync(path.join(cacheRoot, d), { recursive: true, force: true });
-          n++;
-        }
-    if (n) console.log(`cleaned ${n} unused video-frame cache dir(s)`);
   }
 
   console.log(JSON.stringify(result));

@@ -536,10 +536,11 @@ sealed class DesktopWindow : Form
         foreach (string marker in Directory.GetFiles(pending))
         {
             string key = Path.GetFileName(marker);
-            if (!System.Text.RegularExpressions.Regex.IsMatch(key, @"^(source-pts-v1-[a-f0-9]{20}-\d+ms|[\w.-]+-\d+_\d+fps-\d+-\d+s)$")) continue;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(key, @"^(pending-source-pts-[a-f0-9-]{36}|source-pts-v1-[a-f0-9]{20}-\d+ms|[\w.-]+-\d+_\d+fps-\d+-\d+s)$")) continue;
             var cache = new DirectoryInfo(Path.Combine(root, "public", "_fxframes", key));
             if (cache.Exists && (cache.Attributes & FileAttributes.ReparsePoint) == 0 &&
-                !File.Exists(Path.Combine(cache.FullName, "manifest.json")))
+                (key.StartsWith("pending-source-pts-", StringComparison.Ordinal) ||
+                 !File.Exists(Path.Combine(cache.FullName, "manifest.json"))))
                 RemoveScratch(cache.FullName);
         }
     }

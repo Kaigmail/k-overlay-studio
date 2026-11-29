@@ -12,6 +12,7 @@ import { frameTime, isVisibleAt } from "./overlay/export-preset";
 import { FxVideo } from "./effects/hud/MediaImg";
 import { STAGE, setStage, aspectOfDoc, VERTICAL_STAGE_VARS, buildCardComposition, cardCompositionAt, cardCameraStyle, usesExplicitCamera } from "./stage";
 import { OverlayLayout } from "./components/OverlayLayout";
+import { collectVideoUses } from "../scripts/collect-video-uses";
 import "./effects/hud/hud.css";
 import "./effects/library.css";
 import "./effects/hud/pro/pro-bars.css";
@@ -102,11 +103,13 @@ function TimelineExport({ doc, scale, speed, videoScale, compositionCam }: {
     const target = window as Window & {
       __setExportT?: (sec: number) => void;
       __startExport?: () => void;
+      __collectVideoUses?: (duration: number) => ReturnType<typeof collectVideoUses>;
       __getCompositionSegments?: (frames: number, rate: Parameters<typeof frameTime>[1]) => { start: number; end: number }[];
     };
     const sample = (time: number) => flushSync(() => setT(time));
     target.__setExportT = sample;
     target.__startExport = () => sample(0);
+    target.__collectVideoUses = (duration) => collectVideoUses(doc, duration);
     target.__getCompositionSegments = (frames, rate) => {
       const segments: { start: number; end: number }[] = [];
       if (!composition.length) return segments;
@@ -125,9 +128,10 @@ function TimelineExport({ doc, scale, speed, videoScale, compositionCam }: {
     return () => {
       delete target.__setExportT;
       delete target.__startExport;
+      delete target.__collectVideoUses;
       delete target.__getCompositionSegments;
     };
-  }, [cameraAt, composition]);
+  }, [cameraAt, composition, doc]);
 
   const camera = t >= 0 && compositionCam ? cameraAt(t) : null;
   return (

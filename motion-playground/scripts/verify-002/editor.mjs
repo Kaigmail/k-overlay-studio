@@ -28,7 +28,7 @@ export async function isolateWorkspace(evidenceDir, { demo = false } = {}) {
   await mkdir(join(root, "public", "_media"), { recursive: true });
   const scripts = join(root, "scripts");
   await mkdir(scripts);
-  for (const file of ["export-frames.mjs", "production-api.ts"]) {
+  for (const file of ["export-frames.mjs", "production-api.ts", "blank-frame-cache.mjs", "collect-video-uses.ts", "video-frame-cache.mjs"]) {
     await cp(join(appRoot, "scripts", file), join(scripts, file));
   }
   return root;
