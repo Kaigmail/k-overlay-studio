@@ -153,7 +153,7 @@ def main():
         (work / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
         report = {"commit": commit, "tag": f"v{version}", "fileVersion": file_version, "archive": archive.name,
                   "sha256": digest, "checks": ["package paths", "EXE version", "build", "card catalog",
-                                               "demo lint", "about version", "transparent MOV and WebM"]}
+                                               "demo lint", "version update dialog", "transparent MOV and WebM"]}
         (work / "release-check.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         for file in (archive, work / "SHA256SUMS.txt", work / "release-check.json"):
             shutil.copyfile(file, output / file.name)
