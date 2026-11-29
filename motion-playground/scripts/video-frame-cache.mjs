@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 const version = "source-pts-v2";
 const retentionMs = 7 * 864e5;
@@ -52,33 +53,49 @@ export function findVideoFrameCache(root, identity, required) {
   if (best) {
     const dir = path.join(root, best.key);
     const now = new Date();
-    fs.utimesSync(dir, now, now);
+    try {
+      fs.utimesSync(dir, now, now);
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      if (!["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+    }
   }
   return best;
 }
 
-/** Publish an immutable directory only after JPEGs and their timestamps are complete. */
-export function writeVideoFrameCache(root, pendingRoot, identity, decode) {
+/** Readers only accept entries with a manifest. Publish it last by renaming a file,
+ * which avoids moving an open directory while Windows watches the new JPEGs. */
+export async function writeVideoFrameCache(root, pendingRoot, identity, decode) {
   fs.mkdirSync(root, { recursive: true });
-  const id = randomUUID();
-  const pendingKey = `pending-source-pts-${id}`;
-  const temp = path.join(root, pendingKey);
-  const marker = pendingRoot && path.join(pendingRoot, pendingKey);
+  const key = `${version}-${identity}-${randomUUID()}`;
+  const dir = path.join(root, key);
+  const marker = pendingRoot && path.join(pendingRoot, key);
   if (marker) {
     fs.mkdirSync(pendingRoot, { recursive: true });
     fs.writeFileSync(marker, "");
   }
+  let published = false;
   try {
-    fs.mkdirSync(temp);
-    const data = decode(temp);
+    fs.mkdirSync(dir);
+    const data = decode(dir);
     if (!data) return null;
     const manifest = { identity, ...data };
-    fs.writeFileSync(path.join(temp, "manifest.json"), JSON.stringify(manifest));
-    const key = `${version}-${identity}-${id}`;
-    fs.renameSync(temp, path.join(root, key));
+    const target = path.join(dir, "manifest.json");
+    const draft = target + ".part";
+    fs.writeFileSync(draft, JSON.stringify(manifest));
+    for (let attempt = 0; ; attempt++) {
+      try {
+        fs.renameSync(draft, target);
+        break;
+      } catch (error) {
+        if (attempt >= 4 || !["EPERM", "EACCES", "EBUSY"].includes(error.code)) throw error;
+        await delay(50 * 2 ** attempt);
+      }
+    }
+    published = true;
     return { ...manifest, key };
   } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
+    if (!published) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 });
     if (marker) fs.rmSync(marker, { force: true });
   }
 }

@@ -117,3 +117,22 @@ ffprobe -v error -show_entries stream=codec_name,pix_fmt,width,height,r_frame_ra
 主报告、短样、`baseline-job.json`、横竖屏实帧、草稿、成品路径及 `replay.md` 位于 `D:/Codex-acceptance/k-overlay-studio/004/phase3-baseline/`。含规则路径及主口播相对路径的两份工作台指令另存在同级 `phase3-handoff-evidence/`，两次验收的原始交稿、字幕与视频 SHA-256 一致。
 
 工程检查覆盖 `npm run build`、`npm run check:cards`、两份 `npm run lint:overlay` 以及精编语义和句级卡点检查。002 几何回归 14 项通过，默认横竖屏参考帧的 SHA-256 与 P2B 一致。003 的文档、草稿和编辑器回归通过，佩雷斯旧稿首次复测续播超时，单独重跑通过。报告位于验收根的 `003/004-p3-handoff-drafts/result.json` 和 `003/004-p3-baseline-us1-retry/result.json`。Vite 仍提示主包超过默认体积阈值。
+
+
+## Phase 4 验收记录
+
+2026-11-29 在 Windows 本机执行。T019–T021 的常规优化提交为 `60894e8`。Phase 3 的 105.45 秒是历史基线。本轮在 Phase 4 开工前从 `be86189` 按相同素材、预设和交付口径复跑，耗时 88.70 秒。以下耗时是单次观测，渲染和编码耗时随机器负载变化。
+
+| 同一佩雷斯短样 | 端到端耗时 | 实际生效 |
+| --- | ---: | --- |
+| 提速前复跑 | 88.70 秒 | 135 次逐帧截图 |
+| 默认优化，冷缓存 | 82.14 秒 | 118 次实际截图，复用 17 帧。构图请求 0.667–3.367 秒，含边界余量抽取 0.167–3.867 秒 |
+| 默认优化，第二次独立导出 | 99.67 秒 | 命中 110 帧缓存。抽帧阶段从 287 毫秒减至计时取整后的 0 毫秒，本次端到端耗时波动 |
+| 边渲染边编码，冷缓存 | 98.01 秒 | 135 帧正常编码，未生成 PNG 序列。本次口播样片没有显示端到端提速 |
+
+- **并行与流式。** 字幕和章节条短样中，单页、双页、流式、双页加流式的耗时依次为 11.68、10.81、7.02、10.23 秒。四个组合的 MOV、WebM 各 30 帧逐帧像素与时间戳一致，MOV 音轨校验一致。PNG 峰值从 437,481 字节降至 0。带卡内录屏的作业请求并行时回到单页，流式仍实际启用。两个设置均默认关闭。
+- **抽帧、命中与重试。** 录屏短样请求 2.000–2.500 秒，区间抽出 36 帧，对照整段 120 帧。第二次独立导出命中，修改起播点后重新抽帧。与整段结果帧序和 alpha 一致，部分复跑的文字边缘每通道最大差 3 个色阶。损坏素材返回卡内视频文件名，清理本次中间文件和暂存成品后，替换素材可重试。编码器输出路径失败与后续重试也通过专项检查。
+- **透明合成。** 默认、流式两次竖屏出片均为 1080×1920、30 fps、135 帧，保留 MOV ProRes 4444、WebM VP9 alpha 以及原有 2 个烘焙音效。复核人物进入、在位、离开、恢复与片尾透明，原口播音轨叠回后逐包一致。默认路径的横竖屏同帧参考图与基线 SHA-256 一致。
+- **取证路径。** 验收根为 `D:/Codex-acceptance/k-overlay-studio/004/`。复跑基线、默认优化、流式实片、开关与录屏对照分别见 `phase4-baseline-replay-20261129-100427/result.json`、`phase4-final-default-20261129-101140/result.json`、`phase4-final-stream-20261129-101648/result.json` 和 `phase4-modes-check-20261129-102200/result.json`。其中默认及流式的合成结果由 `verify-p3-composite.py` 解析，复跑脚本为 `verify-p4.mjs` 和 `verify-p4-modes.mjs`。剪映实测留待实际使用时确认。
+- **Windows 桌面取消。** 用实际 EXE 配合独立验收工作区分别在视频抽帧和流式渲染期间取消。已观察到未完成抽帧缓存的所有权标记及两个运行中的流式编码器。退出后相关进程、未完成缓存和桌面暂存目录均已回收，没有发布成品。专项报告为 `phase4-desktop-cancel-20261129-102600/result.json`，复跑脚本为 `verify-p4-desktop.mjs`。扩展的 002 桌面全套回归仍有旧位置断言与抽帧用例未通过，本阶段的取消结论来自以上独立专项。
+- **工程检查。** `npm run build`、`npm run check:cards`、`npm run build:desktop` 均通过。执行 `npm run verify:002 -- --suite geometry --fixture-run-id phase6-final --run-id 004-p4-geometry-102626`，14 项通过。Vite 继续提示主包较大。

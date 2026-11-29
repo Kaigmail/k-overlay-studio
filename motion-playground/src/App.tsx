@@ -110,6 +110,8 @@ export default function App() {
   // 导出透明动效层
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [streamFrames, setStreamFrames] = useState(false);
+  const [parallelFrames, setParallelFrames] = useState(false);
   const [exportChoice, setExportChoice] = useState<{ aspect: Aspect; preset: ExportPreset }>();
   const [defaultDirectory, setDefaultDirectory] = useState("项目内 exports/output");
   const [exportDirectory, setExportDirectory] = useState<OutputDirectory & { remembered?: boolean }>();
@@ -1322,6 +1324,8 @@ export default function App() {
         scale: fxScale,
         speed: animSpeed,
         videoScale,
+        parallelFrames,
+        streamFrames,
         compositionCam: videoUrl, // 跟随构图移动的是预览主视频，编排的 cam 仍供运镜卡使用。
         preset,
         destinationId: activeExportDirectory?.destinationId,
@@ -1661,6 +1665,10 @@ export default function App() {
           directory: activeExportDirectory?.path ?? defaultDirectory,
           directoryError,
           directoryUnavailable,
+          streamFrames,
+          onStreamFrames: setStreamFrames,
+          parallelFrames,
+          onParallelFrames: setParallelFrames,
           onPreset: (choice) => setExportChoice({ aspect: exportAspect, preset: choice }),
           onDirectory: exportHost && (() => exportHost.postMessage({ type: "select-export-directory" })),
           onDefaultDirectory: exportHost && (activeExportDirectory !== subtitleOutput || directoryError ? () => {
