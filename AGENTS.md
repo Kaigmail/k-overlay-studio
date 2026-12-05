@@ -89,3 +89,11 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
   (根 `.gitignore` 已覆盖大部分,新增大文件前先确认)。
 - 二次开发走分支,不要直接往 main 上堆未验证的改动;基线分支 `baseline-p4` 是
   P1–P4 完成时的已知良好状态,只作回滚参照,不要往上提交。
+
+## 项目看板与认领规矩
+
+- 看板：https://github.com/users/Kaigmail/projects/1 （VibeCoding 项目看板）。一个 spec 一张卡，标题格式 `项目 · 事项`。
+- 开工前：在看板上找到对应 Issue；没有就先请 Kai 建卡。把「执行者」字段填成自己（Vibe工头 / Cloud Agent / Codex / Hermes / Kai），Status 改为「进行中」，并在 Issue 下评论：分支名 + Agent 链接。
+- 交付：PR 描述写 `Closes #<Issue 编号>`，附验证方式与测试结果；PR 开出后 Status 改为「待验收」。
+- 合并：只有 Kai 确认后才合并进 main，禁止强推和跳过 hook；合并后卡片进入「已完成」。
+- 「进行中」同时不超过 3 张。
