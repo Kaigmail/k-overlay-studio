@@ -20,10 +20,12 @@
 ## 阶段四：交付
 
 - [x] T009 运行 motion-playground/package.json 中 build、check:cards 及相关 verify:003 既有测试；执行 Windows smoke，结果及未跑项写 specs/006-fix-layout-update-loop/evidence.md。
-- [ ] T010 复核仅包含本次修复，中文提交，向私有仓库创建草稿 PR（Closes #5），记录 head SHA，将看板改待验收；不合并、不发布。
+- [x] T010 复核仅包含本次修复，中文提交，向私有仓库创建草稿 PR（Closes #5），记录 head SHA，将看板改待验收；不合并、不发布。
 
 依赖：T001–T004 → T005–T007 → T008 → T009–T010。单人顺序执行，无并行 agent。MVP 为 US1，但本次交付须 US1+US2 全部完成。
 
 
 
 Dot 于 2026-12-07 在本 G5 会话审核通过，授权实施 T005–T010。
+
+交付：私有草稿 PR #6 已创建，看板已改待验收。准确最新 head SHA 以 PR 为准；仅 Dot 验收后合并。
