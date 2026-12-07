@@ -20,6 +20,7 @@ import { focusCamGeomAt } from "../effects/hud/camGeom";
 import type { OverlayCard, OverlayDoc } from "../overlay/types";
 import { frameOf, restorePlacementParams, type CardLayout } from "../overlay/placement";
 import { OverlayLayout } from "./OverlayLayout";
+import { sameLayoutSelection, type LayoutSelection } from "./layoutSelection";
 import { editPointer } from "./editPointer";
 import { cardFrame } from "../overlay/card-frame";
 import { useEnter } from "../effects/useAnimation";
@@ -315,12 +316,13 @@ export function Canvas({
   const gestures = useRef<((commit: boolean) => void) | null>(null);
   useEffect(() => () => gestures.current?.(false), []);
   const layouts = useRef(new Map<string, CardLayout>());
-  const [selection, setSelection] = useState<CardLayout | undefined>();
+  const selectionController = useRef<((selection: LayoutSelection) => void) | null>(null);
   const updateLayout = (next: Map<string, CardLayout>) => {
+    // Gestures and the parent always receive the newest, unrounded measurements.
     layouts.current = next;
     if (!playing) {
-      const current = selectedCardId ? next.get(selectedCardId) : undefined;
-      setSelection((previous) => JSON.stringify(previous) === JSON.stringify(current) ? previous : current);
+      const current = { id: selectedCardId ?? null, layout: selectedCardId ? next.get(selectedCardId) : undefined };
+      selectionController.current?.(current);
     }
     onLayout?.(next);
   };
@@ -639,26 +641,57 @@ export function Canvas({
                 )}
               </CardShell>
             </VerticalCardFit>}
-        {overlayMode && !playing && selectedCardId && selection && (() => {
-          const group = moveGroup ? selection.group : undefined;
-          const { x, y, w, h } = group?.box ?? selection.box;
-          return <div className="card-edit-box" data-edit-card={selectedCardId} data-edit-group={group?.name}
-            style={{ left: x, top: y, width: w, height: h }}>
-            <button type="button" className="card-edit-label"
-              onPointerDown={(event) => beginPointer(event, selectedCardId)}
-              onWheel={(event) => flushSync(() => onWheelCard?.(selectedCardId, event.deltaY))}>
-              {group ? `${group.name} · ${group.visibleCount} 张` : `${Number(selection.scale.toFixed(3))}×`}
-            </button>
-            {!group && [{ x: 1, y: 1 }, { x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: 0 }].map((corner) =>
-              <button key={`${corner.x}${corner.y}`} type="button" className="card-edit-handle"
-                aria-label={`${corner.x ? "左" : "右"}${corner.y ? "上" : "下"}角缩放`}
-                style={{ left: `${(1 - corner.x) * 100}%`, top: `${(1 - corner.y) * 100}%`,
-                  cursor: corner.x === corner.y ? "nwse-resize" : "nesw-resize" }}
-                onPointerDown={(event) => beginPointer(event, selectedCardId, corner)} />)}
-          </div>;
-        })()}
+        {overlayMode && <CanvasSelection controller={selectionController} layouts={layouts} selectedCardId={selectedCardId}
+          playing={playing} moveGroup={moveGroup} beginPointer={beginPointer} onWheelCard={onWheelCard} />}
       </div>
     </div>
     </BreathContext.Provider>
   );
+}
+
+
+// Selection updates must not re-render the measured card subtree: transformed
+// cards can report intermediate bounds while resizing, not just rounding noise.
+function CanvasSelection({ controller, layouts, selectedCardId, playing, moveGroup, beginPointer, onWheelCard }: {
+  controller: { current: ((selection: LayoutSelection) => void) | null };
+  layouts: { current: Map<string, CardLayout> };
+  selectedCardId?: string | null;
+  playing?: boolean;
+  moveGroup?: boolean;
+  beginPointer: (event: ReactPointerEvent<HTMLElement>, id: string, corner?: { x: number; y: number }) => void;
+  onWheelCard?: (id: string, delta: number) => void;
+}) {
+  const [selection, setSelection] = useState<LayoutSelection>({ id: null, layout: undefined });
+  const committed = useRef(selection);
+  useLayoutEffect(() => {
+    const update = (next: LayoutSelection) => {
+      // Compare with the last submitted value so real subpixel moves accumulate.
+      if (sameLayoutSelection(committed.current, next)) return;
+      committed.current = next;
+      setSelection(next);
+    };
+    controller.current = update;
+    // The card layer's layout effect runs before this sibling mounts. Read its
+    // latest raw map here, including when returning from the effects library.
+    update({ id: selectedCardId ?? null, layout: selectedCardId ? layouts.current.get(selectedCardId) : undefined });
+    return () => { controller.current = null; };
+  }, [controller, layouts, selectedCardId]);
+  const layout = selection.layout;
+  if (playing || !selectedCardId || selectedCardId !== selection.id || !layout) return null;
+  const group = moveGroup ? layout.group : undefined;
+  const { x, y, w, h } = group?.box ?? layout.box;
+  return <div className="card-edit-box" data-edit-card={selectedCardId} data-edit-group={group?.name}
+    style={{ left: x, top: y, width: w, height: h }}>
+    <button type="button" className="card-edit-label"
+      onPointerDown={(event) => beginPointer(event, selectedCardId)}
+      onWheel={(event) => flushSync(() => onWheelCard?.(selectedCardId, event.deltaY))}>
+      {group ? `${group.name} · ${group.visibleCount} 张` : `${Number(layout.scale.toFixed(3))}×`}
+    </button>
+    {!group && [{ x: 1, y: 1 }, { x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: 0 }].map((corner) =>
+      <button key={`${corner.x}${corner.y}`} type="button" className="card-edit-handle"
+        aria-label={`${corner.x ? "左" : "右"}${corner.y ? "上" : "下"}角缩放`}
+        style={{ left: `${(1 - corner.x) * 100}%`, top: `${(1 - corner.y) * 100}%`,
+          cursor: corner.x === corner.y ? "nwse-resize" : "nesw-resize" }}
+        onPointerDown={(event) => beginPointer(event, selectedCardId, corner)} />)}
+  </div>;
 }
