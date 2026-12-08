@@ -5,4 +5,6 @@
 - [x] T003 适配工具与交稿校验，保留 K 已有修复。
 - [x] T004 同步四入口、卡库构图提示与个人偏好检查。
 - [x] T005 完成代表场景、边界校验、独立试排、build/check:cards。
-- [ ] T006 保存来源与验证记录，提交任务分支及 PR，待 Kai 验收。
+- [x] T006 保存来源与验证记录，提交任务分支及 PR，待 Kai 验收。
+
+交付：[PR #9](https://github.com/Kaigmail/k-overlay-studio/pull/9)，待 Kai 验收，尚未合并。
