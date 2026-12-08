@@ -5,7 +5,7 @@
  *   node scripts/sync-agent-skills.mjs [仓库根目录]
  *   node scripts/sync-agent-skills.mjs [仓库根目录] --check
  *
- * .claude 是唯一真源；另外三套是生成副本。个人偏好文件不复制，避免覆盖用户数据。
+ * .claude 是唯一真源；另外三套是生成副本。Kai 定版偏好一并同步，个人经验不覆盖。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -23,7 +23,7 @@ const TARGETS = [
   ["CodeBuddy / WorkBuddy Enterprise", path.join(ROOT, ".codebuddy", "skills", SKILL_NAME)],
   ["WorkBuddy 桌面版", path.join(ROOT, ".workbuddy", "skills", SKILL_NAME)],
 ];
-const PERSONAL = new Set(["STATUS.md", "我的偏好.md", "经验规则.md", ".DS_Store"]);
+const PERSONAL = new Set(["STATUS.md", "经验规则.md", ".DS_Store"]);
 
 if (!fs.existsSync(path.join(SOURCE, "SKILL.md"))) {
   console.error(`找不到 Skill 真源:${path.join(SOURCE, "SKILL.md")}`);
