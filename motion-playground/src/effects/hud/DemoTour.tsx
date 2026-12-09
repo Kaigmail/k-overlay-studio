@@ -141,9 +141,9 @@ export function RouteEditor({
         const next = [
           ...editStops,
           {
-            x: clamp(((e.clientX - r.left) / r.width) * 100 - 50, -50, 50),
-            y: clamp(((e.clientY - r.top) / r.height) * 100 - 50, -50, 50),
-            z: clamp(Number(markZoom) || 1.6, 1, 3),
+            x: round1(clamp(((e.clientX - r.left) / r.width) * 100 - 50, -50, 50)),
+            y: round1(clamp(((e.clientY - r.top) / r.height) * 100 - 50, -50, 50)),
+            z: round1(clamp(Number(markZoom) || 1.6, 1, 3)),
           },
         ];
         onParamChange("routeSelect", next.length-1);
@@ -179,8 +179,8 @@ export function RouteEditor({
                 i === index
                   ? {
                       ...s,
-                      x: clamp(((ev.clientX - r.left) / r.width) * 100 - 50, -50, 50),
-                      y: clamp(((ev.clientY - r.top) / r.height) * 100 - 50, -50, 50),
+                      x: round1(clamp(((ev.clientX - r.left) / r.width) * 100 - 50, -50, 50)),
+                      y: round1(clamp(((ev.clientY - r.top) / r.height) * 100 - 50, -50, 50)),
                     }
                   : s,
               );
@@ -200,7 +200,7 @@ export function RouteEditor({
             e.preventDefault();
             e.stopPropagation();
             const next = editStops.map((s, i) =>
-              i === index ? { ...s, z: clamp(s.z - Math.sign(e.deltaY) * 0.1, 1, 3) } : s,
+              i === index ? { ...s, z: round1(clamp(s.z - Math.sign(e.deltaY) * 0.1, 1, 3)) } : s,
             );
             onParamChange("stops", formatStops(next));
           }}

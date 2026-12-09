@@ -1,5 +1,6 @@
 import {RouteSelection} from "./components/RouteSelection";
 import {namedTourStops,tourRoutePatch} from "./effects/hud/demoTourRoute";
+import { readRoundSource } from "./overlay/round";
 import { RoundPanel } from "./components/RoundPanel";
 import { swapKind } from "./overlay/swap";
 import { cardGroup, frameOf, moveBox, own, paintCards, placementParams, preserveGroupOrder, resizeBox, writePlacement, SCALE_STEP, type CardLayout } from "./overlay/placement";
@@ -7,6 +8,7 @@ import type { CardPlacement } from "./overlay/refinement";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Preparation } from "./components/Preparation";
+import { SkillSyncSetting, useSkillSyncSettings } from "./components/SkillSyncSetting";
 import { productionRequest, subtitleOutputRequest, type DesktopHost, type OutputDirectory, type ProductionContext } from "./overlay/production";
 import { draftTime, readDraft, useLocalDraft, type DraftProject } from "./overlay/useLocalDraft";
 import { Sidebar } from "./components/Sidebar";
@@ -60,6 +62,7 @@ function sourceChanged(previous: ProductionContext | null, next: ProductionConte
 }
 
 export default function App() {
+  const skillSyncSettings = useSkillSyncSettings();
   const [screen, setScreen] = useState<"prepare" | "edit">("prepare");
   const [example, setExample] = useState(false);
   const [started, setStarted] = useState(false);
@@ -346,7 +349,16 @@ export default function App() {
       const url = typeof saved.videoUrl === "string" && saved.videoUrl.startsWith("/_media/")
         ? saved.videoUrl : undefined;
       resetSource();
-      openDocument(doc, result?.dropped, result?.warnings, saved.project);
+      let project = saved.project;
+      if (!project.roundSource) {
+        // Upgrade pending pre-fix drafts without guessing the source of a different project.
+        try {
+          const pending = JSON.parse(localStorage.getItem("overlayStudioRound:"+project.id) ?? "null");
+          const source = pending?.project === project.id ? readRoundSource(pending) : undefined;
+          if (source) project = {...project, roundSource: source};
+        } catch { /* Keep an older draft editable if there is no usable ticket. */ }
+      }
+      openDocument(doc, result?.dropped, result?.warnings, project);
       originRef.current = saved.origin ?? null;
       setSrt(lines);
       setRestoredVideoUrl(url);
@@ -359,7 +371,7 @@ export default function App() {
           }
         }).catch(() => {});
       }
-      draft.resume({ project: saved.project, overlay: doc, origin: originRef.current, srt: lines, videoUrl: url }, saved, raw);
+      draft.resume({ project: project, overlay: doc, origin: originRef.current, srt: lines, videoUrl: url }, saved, raw);
       setEntryProduction(null);
       setApplied(null);
     } catch (error) { alert(String(error)); }
@@ -614,6 +626,10 @@ export default function App() {
   const newDraftProject = (context: ProductionContext | null, filename?: string): DraftProject => ({
     id: crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join("-"),
     name: context?.subtitle?.name || context?.directory.name || filename || "手动编排",
+    roundSource: context?.subtitle ? {
+      root: context.directory.root, subtitle: context.subtitle.path, sha256: context.subtitle.sha256,
+      srtOnly: context.directory.temporary === true,
+    } : undefined,
   });
 
   const openDocument = (doc: OverlayDoc, dropped?: { kind: string; n: number }[], warnings?: string[],
@@ -1596,7 +1612,7 @@ export default function App() {
   return (
     <>
     <div hidden={screen !== "prepare"}>
-      <Preparation key={preparationKey} desktopHost={exportHost} hasEditor={started} savedDraft={draft.saved} applied={applied}
+      <Preparation key={preparationKey} skillSyncSetting={<SkillSyncSetting {...skillSyncSettings} />} desktopHost={exportHost} hasEditor={started} savedDraft={draft.saved} applied={applied}
         onResume={enterEditor} onManual={startManual} onApply={applyCandidate} onImport={handleImportJson}
         onDemo={handleLoadDemo} onRestore={restoreDraft} />
     </div>
@@ -1643,10 +1659,11 @@ export default function App() {
       )}
       <TopBar
         roundPanel={draftProject && overlay && !example && <RoundPanel key={draftProject.id}
-          project={draftProject.id} context={production} origin={draftProject.verifiedOriginal === true ? originRef.current : null}
+          project={draftProject.id} source={draftProject.roundSource} origin={draftProject.verifiedOriginal === true ? originRef.current : null}
           disabled={!!trialAspect || exporting || saving}
           current={()=>snapRef.current.draftProject?.id===draftProject.id ? snapRef.current.overlay : null}
           apply={next=>{finishEdit(true);setPlaying(false);editOverlay(()=>next)}}/>}
+        skillSyncSetting={<SkillSyncSetting {...skillSyncSettings} />}
         productionName={subtitleOutput ? production?.subtitle?.name : production?.directory.name}
         aspect={trialAspect ?? (overlay ? aspectOfDoc(overlay) : "9:16")}
         trial={!!trialAspect}

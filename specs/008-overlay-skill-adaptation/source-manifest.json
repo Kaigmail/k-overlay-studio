@@ -1,0 +1,31 @@
+{
+  "source": "Overlay-Studio-200/installation/Overlay-Studio-Pro-v1.2.0/.claude/skills/overlay-fx-generator",
+  "date": "2026-12-08",
+  "files": {
+    "agents/openai.yaml": "00731e5648bd9bdab15290c5c7cb8f5a8d9968b86fd67c53cbcc3299d5c119d8",
+    "scripts/check-cues.py": "54f4d6ea62a0cba24f4d51b99038a3c6c93b13407a2aaa8ce9aedc6f00def23f",
+    "scripts/check-semantics.py": "cd4d0df8291d7b3dca7e26856fc975573c92daaf76813b05e0816e23e124a881",
+    "scripts/recent-kinds.py": "27c07b424d58887e5649345c080972aba6f7cb2be08723d44ccc53ee7a806dde",
+    "scripts/recommend-template.py": "87d59a806cf1eee0649606954bfcce5dc1a2c4d0f0f3272e3957ffb730793c85",
+    "scripts/word-times.py": "be61bc2dde1d5feb4200f706599e65c357c9f29dc9960214fca3311f972974af",
+    "scripts/模板台/analyze_episodes.py": "c7e52fbe123dadaeed1c9ad9ae62a8d141a1d67363c6cf914b4ab46fa59b8bef",
+    "SKILL.md": "2fdcfd2a150fe8a03a0292567b0cd161a5acc7327df23e3625e905a7e964bb21",
+    "STATUS.template.md": "b55b5f70b90ee12be75c1c1a86cd784f5053a52fc315bdc2f103346c9a7eedd6",
+    "偏好预设-枝鸥.md": "73ed8a340d8ba26dd3db64949b0fb14a1bc00cf028abd49e5fb1dd9fddbdc40f",
+    "偏好预设-枝鸥2.md": "3bf2766a28ad9b3e75f81154e2133be0cff4f94df6c36dbf6a8cd5f153228817",
+    "卡库优先与扩展.md": "e4893c61dab106ee21ed7ed6ceab3717c40399262724919cbd490a89f9cbf95b",
+    "我的偏好.default.md": "5f5d55b55bff869ffd6bbad377ffcdc743fe59537315f9cff7447f3b87d2d002",
+    "版式预设.md": "f96f0f1e4b3c2545238a3c5e4fae65585a2accb0eecf0ce89fac70713da18c83",
+    "版本-快排版.md": "0b62d1eac66db552d9c4cc8ba804a8005a3f04f01d8a0884269ad5846c9d0c77",
+    "编排模板.md": "89c8ed42282e5d6787cbe14f11c590a4e3c8a4c78ee040f741e158f13b936b05",
+    "连续场景编排.md": "7ebb076bdf61d7290ddf4ec063814996962b8b0ec910f96b98f939cc709aedab"
+  },
+  "preserved_k_tools": [
+    "scripts/check-cues.py",
+    "scripts/check-semantics.py",
+    "scripts/word-times.py",
+    "scripts/recommend-template.py",
+    "scripts/srt_cues.py"
+  ],
+  "personal_preferences": "Kept current .claude file including pre-existing local changes; mirrored to other entries."
+}

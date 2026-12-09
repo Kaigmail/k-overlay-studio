@@ -1,16 +1,16 @@
 import {useEffect,useRef,useState} from "react";
-import {productionRequest,type ProductionContext} from "../overlay/production";
+import {productionRequest} from "../overlay/production";
 import type {OverlayDoc} from "../overlay/types";
-import {fingerprint,review,type ResponseFile,type Ticket} from "../overlay/round";
+import {fingerprint,review,type ResponseFile,type RoundSource,type Ticket} from "../overlay/round";
 
 interface Props {
-  project:string; context:ProductionContext|null; origin:OverlayDoc|null;
+  project:string; source?:RoundSource; origin:OverlayDoc|null;
   current:()=>OverlayDoc|null; apply:(doc:OverlayDoc)=>void; disabled:boolean;
 }
 function restore(key:string):Ticket|undefined{
   try{return JSON.parse(localStorage.getItem(key)??"null")??undefined}catch{return}
 }
-export function RoundPanel({project,context,origin,current,apply,disabled}:Props){
+export function RoundPanel({project,source,origin,current,apply,disabled}:Props){
   const key="overlayStudioRound:"+project;
   const [ticket,setTicket]=useState(()=>restore(key));
   const [scope,setScope]=useState("");
@@ -20,7 +20,7 @@ export function RoundPanel({project,context,origin,current,apply,disabled}:Props
   const [ready,setReady]=useState(false);
   const [candidate,setCandidate]=useState<{digest:string;diff:string[];doc:OverlayDoc}>();
   const dialog=useRef<HTMLDialogElement>(null);
-  const info=context?.subtitle ? {root:context.directory.root,subtitle:context.subtitle.path,sha256:context.subtitle.sha256} : ticket;
+  const info=source ?? ticket;
   const ask=(op:string,data:object)=>productionRequest<ResponseFile & Pick<Ticket,"path"|"identity">>("round",{...data,op});
   const instruction=ticket ? "读取 "+ticket.path+" 和同目录 base.json，按 scope 修改。保留未涉及的字段与卡片 ID。将 {identity,doc} 写入同目录 reply.tmp 后改名为 reply.json，identity 原样复制，doc 为完整编排。仅写本轮回稿。" : "";
   function clear(){
@@ -48,7 +48,7 @@ export function RoundPanel({project,context,origin,current,apply,disabled}:Props
     try{
       if(op==="send"||op==="archive"){
         const round=crypto.randomUUID();
-        const source={project,round,root:info.root,subtitle:info.subtitle,sha256:info.sha256};
+        const source={project,round,root:info.root,subtitle:info.subtitle,sha256:info.sha256,srtOnly:info.srtOnly};
         const {identity,path}=await ask(op,{...source,base,scope,origin:origin?.cards.length?origin:null,
           ...(op==="archive" && archiveDirectory.trim() ? {archiveDirectory:archiveDirectory.trim()} : {})});
         if(op==="archive"){setStatus("已归档，可交给 AI 复盘："+path);return}
@@ -72,9 +72,9 @@ export function RoundPanel({project,context,origin,current,apply,disabled}:Props
     <button disabled={disabled} onClick={()=>dialog.current?.showModal()}>{ready?"取回 AI 改稿":ticket?"AI 改稿中":"AI 改稿"}</button>
     <dialog ref={dialog} className="production-export-dialog" style={{width:"min(580px,90vw)",maxHeight:"80vh",overflow:"auto"}} aria-label="AI 改稿">
       <h2>AI 往返改稿</h2>
-      {!info && <p>请在准备页关联本期目录和 SRT，或手动导入 JSON。</p>}
+      {!info && <p>请在准备页关联本期字幕后再启动改稿。</p>}
       <textarea className="ctrl-input" rows={3} placeholder="只修改第 8 张卡的文案，其他内容保持原样" value={scope} onChange={e=>setScope(e.target.value)}/>
-      {info && (context?.directory.temporary || !context) && <label>归档目录（仅 SRT 导入时必填）
+      {info && info.srtOnly !== false && <label>归档目录（仅 SRT 导入时必填）
         <input className="ctrl-input" value={archiveDirectory} onChange={e=>setArchiveDirectory(e.target.value)}
           placeholder="填入已存在的本机文件夹完整路径" />
       </label>}

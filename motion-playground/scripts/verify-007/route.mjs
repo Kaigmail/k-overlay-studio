@@ -12,4 +12,6 @@ assert.deepEqual(parseStops(""),[{x:0,y:0,z:1}]); // Keep rendering fallback for
 assert.equal(namedTourStops("1,NaN,2","不覆盖原站点"),null);
 assert.equal(namedTourStops("1,2,0",""),null);
 assert.deepEqual(namedTourStops("0,0,2",""),[{x:0,y:0,z:2,name:""}]);
+const precise=namedTourStops("-16.08,-6.05,1.55\n0,8,1","Precise\nSecond");
+assert.deepEqual(namedTourStops(tourRoutePatch(precise.toReversed()).stops,"Second\nPrecise"),precise.toReversed());
 console.log("Tour route keeps names with reordered/deleted stops, preserves legacy defaults, and rejects malformed editing input");

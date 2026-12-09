@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { version } from "../../package.json";
 import { handoffPrompt, parseHandoff, parsePickedOverlay } from "../overlay/handoff";
 import { productionRequest, subtitleOutputRequest, type DesktopHost, type HandoffRead, type Production, type ProductionContext, type SubtitleOutput } from "../overlay/production";
@@ -9,6 +9,7 @@ import type { Aspect } from "../stage";
 
 interface Props {
   desktopHost?: DesktopHost;
+  skillSyncSetting?: ReactNode;
   hasEditor: boolean;
   savedDraft: SavedDraft | null;
   applied: string | null;
@@ -57,6 +58,7 @@ export function Preparation(props: Props) {
   const [relative, setRelative] = useState("");
   const [aspect, setAspect] = useState<Aspect>("9:16");
   const [brief, setBrief] = useState("");
+  const [applyPersonalPreferences, setApplyPersonalPreferences] = useState(true);
   const [media, setMedia] = useState("");
   const [video, setVideo] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,7 @@ export function Preparation(props: Props) {
   const subtitleRoot = (imported ?? directory)?.root;
   const awaitingDirectory = !!input.trim() && !directory;
   const prompt = !awaitingDirectory && handoffDirectory && output?.writable !== false
-    ? handoffPrompt({ directory: handoffDirectory, subtitle }, aspect, brief, [video?.name, media].filter(Boolean).join("；"), !!imported)
+    ? handoffPrompt({ directory: handoffDirectory, subtitle }, aspect, brief, [video?.name, media].filter(Boolean).join("；"), !!imported, applyPersonalPreferences)
     : "";
 
   const clearResult = () => {
@@ -366,6 +368,18 @@ export function Preparation(props: Props) {
         </section>
         <section className="production-panel">
           <h2>交给 Agent 编排</h2>
+          <div className="production-field">
+            <label className="production-preference-toggle"><input type="checkbox" checked={applyPersonalPreferences} onChange={(event) => {
+              setApplyPersonalPreferences(event.currentTarget.checked);
+              setCopied(false);
+              setStatus("");
+            }} />本期应用我的偏好</label>
+            <small>关闭后，本期按 K 中性默认和本期明确要求编排；不改已经生成的稿，重新复制指令后生效。</small>
+          </div>
+          <details className="production-field">
+            <summary>全局设置</summary>
+            {props.skillSyncSetting}
+          </details>
           <ol>
             <li>
               <strong>复制给 Agent</strong>

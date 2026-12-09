@@ -28,8 +28,8 @@
 
 ## D · US1 AI 往返改稿（P1，FR-01 至 FR-04）
 
-- [ ] T014 在 scripts/production-api.ts 绑定项目与临时 SRT 工作区，按轮次隔离请求、基准和回复，限制路径并原子写入，保留原始交稿。
-- [x] T015 在 src/overlay/handoff.ts 和 production.ts 生成范围指令、摘要与轮次。首次应用保存原稿，历史项目标注首次同步稿。
+- [x] T014 在 scripts/production-api.ts 绑定项目与临时 SRT 工作区，按轮次隔离请求、基准和回复，限制路径并原子写入，保留原始交稿。
+- [x] T015 在 src/components/RoundPanel.tsx 和 src/overlay/round.ts 生成范围指令、摘要与轮次。首次应用保存原稿，历史项目标注首次同步稿。
 - [x] T016 在 App.tsx 与 TopBar.tsx 接入同步、复制、等待、可取回、取消及重开恢复。切换项目或轮次时停掉旧检查。
 - [x] T017 严格校验项目、轮次、基准、SRT、卡 ID、参数和时段。按 ID 展示增删、全局和逐卡差异，禁止静默丢卡。
 - [x] T018 确认前复核本地稿及回稿摘要，冲突时保留现场。复用 T010 处理换卡，保留历史，整轮一次撤销，重复取回去重。
