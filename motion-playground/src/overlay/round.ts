@@ -47,6 +47,10 @@ export function review(base:OverlayDoc, ticket:Ticket, data:ResponseFile) {
       throw Error("卡片标识重复、缺失或时段不正确。");
     if(!c.params || typeof c.params!=="object" || Array.isArray(c.params)) throw Error("缺少有效的卡片参数："+c.id);
     if(Object.keys(c).some(key=>!cardFields.has(key))) throw Error("回稿包含无法识别的卡片字段："+c.id);
+    if(c.seg!==undefined && typeof c.seg!=="string") throw Error("卡片 "+c.id+" 的分组（seg）应为字符串。");
+    if(c.lintOff!==undefined && typeof c.lintOff!=="boolean" &&
+      !(Array.isArray(c.lintOff) && c.lintOff.every(rule=>typeof rule==="string")))
+      throw Error("卡片 "+c.id+" 的免检项（lintOff）应为布尔值或字符串列表。");
     const def=EFFECTS.find(effect=>effect.id===c.kind);
     if(!def) throw Error("回稿包含未知卡片："+c.kind);
     const allowed=new Set([...Object.keys(def.defaults),...def.controls.map(control=>control.key),...common]);

@@ -7,6 +7,8 @@ import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 const exec=promisify(execFile);
 const nativeSrt=process.argv.includes("--native-srt");
+const integrated=process.argv.includes("--integrated");
+assert(!(nativeSrt&&integrated),"Run the same-draft flow in production-directory mode");
 import {fixtures} from "./fixtures.mjs";
 import puppeteer from "puppeteer";
 fs.mkdirSync("exports",{recursive:true});
@@ -17,7 +19,18 @@ fs.mkdirSync(path.join(base,"Word"),{recursive:true});fs.mkdirSync(durable,{recu
 const sub=path.join(base,...(nativeSrt?[]:["Word"]),"sample.srt");
 const draft=path.join(base,"legacy.json");
 fs.writeFileSync(sub,"1\r\n00:00:00,000 --> 00:00:02,000\r\n测试用字幕\r\n\r\n2\r\n00:00:02,000 --> 00:00:04,000\r\n第二行\r\n");
-fs.writeFileSync(draft,JSON.stringify(fixtures().edited));
+const fixture=fixtures().edited;
+if(integrated){
+ const label=path.basename(fs.mkdtempSync(path.resolve("public","007-chain-")));
+ const img="tour.svg";
+ fs.writeFileSync(path.resolve("public",label,img),'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240"><rect width="480" height="240" fill="#1499CE"/><rect x="100" y="50" width="175" height="110" fill="#EE9933"/></svg>');
+ fixture.cards[0].seg="图表";
+ fixture.cards.push({id:"tour",kind:"demo-tour",start:0.5,end:4,params:{
+  mode:"classic",imgSrc:"/"+label+"/"+img,stops:"0,0,1\n-16,-6,1.55\n4,8,1.9",stopNames:"First\nSecond\nThird",
+ }});
+ fixture.refinement.paintOrder.push("tour");
+}
+fs.writeFileSync(draft,JSON.stringify(fixture));
 const mark=(line)=>{console.log(line);fs.appendFileSync(path.join(out,"native-checks.log"),line+"\n")};
 const cdp=process.env.OVERLAY_007_WEBVIEW;
 if(nativeSrt)assert(process.platform==="win32"&&cdp&&/^\d+$/.test(process.env.OVERLAY_007_HOST_PID??""),"Native SRT checks need a dedicated Windows test host");
@@ -71,6 +84,23 @@ try{
    await waitText("sample.srt");
    await (await page.$('input[accept=".json,application/json"]')).uploadFile(draft);
  }
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem("overlayStudioAutosave")??"null")?.overlay);
+ const waitCard=async(id,predicate,value)=>page.waitForFunction((id,key,value)=>JSON.parse(localStorage.getItem("overlayStudioAutosave")??"null")?.overlay?.cards?.find(c=>c.id===id)?.[key]===value,{timeout:15000},id,predicate,value);
+ if(integrated){
+   await waitText("本机草稿已保存");
+   await page.waitForSelector('button[data-card-id="card-6"]',{visible:true});
+   await page.click('button[data-card-id="card-6"]');
+   const before=(await saved()).cards.find(c=>c.id==="card-6");
+   assert.deepEqual(await page.select(".kind-select","info-board"),["info-board"]);
+   await waitCard("card-6","kind","info-board");
+   const original=await page.evaluate(()=>[...document.querySelectorAll("button")].find(e=>e.textContent.trim().startsWith("恢复最初 ")&&!e.disabled)?.textContent.trim());
+   assert(original);await click(original);
+   await waitCard("card-6","kind","stat-proof");
+   const restored=(await saved()).cards.find(c=>c.id==="card-6");
+   assert.equal(restored.seg,before.seg);assert.deepEqual(restored.params,before.params);
+   assert.deepEqual((await saved()).refinement.byCard["card-6"],fixture.refinement.byCard["card-6"]);
+   mark("PASS same draft: swap and restore first card while preserving grouping and placement");
+ }
  await click("AI 改稿");
  const dlg='dialog[aria-label="AI 改稿"]';
  await waitText("AI 往返改稿",dlg);
@@ -87,7 +117,7 @@ try{
    assert.deepEqual(req.identity,t.identity);
    const file=path.join(path.dirname(t.path),"base.json");
    const initial=JSON.parse(fs.readFileSync(file,"utf8"));
-   assert(initial.cards.length===3);
+   assert.equal(initial.cards.length,integrated?4:3);
    if(i===2)assert.equal(initial.cards[0].params[field],"G5-round-1");
    const reply=structuredClone(initial);reply.cards[0].params[field]="G5-round-"+i;
    if(i===1){
@@ -100,8 +130,19 @@ try{
      await click("AI 改稿中");
    }
    const tmp=path.join(path.dirname(t.path),"reply.tmp");
-   fs.writeFileSync(tmp,JSON.stringify({identity:req.identity,doc:reply}));
-   fs.renameSync(tmp,path.join(path.dirname(t.path),"reply.json"));
+   const target=path.join(path.dirname(t.path),"reply.json");
+   const writeReply=(doc)=>{
+     fs.writeFileSync(tmp,JSON.stringify({identity:req.identity,doc}));
+     fs.renameSync(tmp,target);
+   };
+   if(integrated&&i===1){
+     const invalid=structuredClone(reply);invalid.cards[0].seg=123;writeReply(invalid);
+     await click("取回并查看差异",dlg);await waitText("分组（seg）应为字符串",dlg);
+     assert.equal(await page.$eval(dlg,e=>[...e.querySelectorAll("button")].some(b=>b.textContent.includes("确认应用改稿")&&!b.disabled)),false);
+     assert.equal((await saved()).cards[0].seg,"图表");
+     mark("PASS same draft: malformed group is rejected in the UI; current group stays intact");
+   }
+   writeReply(reply);
    await click("取回并查看差异",dlg);
    await waitText("1 处变化",dlg);
    await page.screenshot({path:path.join(out,"diff-"+i+".png")});
@@ -124,16 +165,45 @@ try{
  assert.equal(arc.rounds.length,2);
  assert.equal(arc.origin.source,nativeSrt?"原始编排":"首次同步稿");
  assert.equal(arc.final.cards[0].params[field],"G5-round-2");
- assert.equal(arc.final.cards[1].params[field],arc.origin.doc.cards[1].params[field]);
+ if(integrated)assert.deepEqual(arc.final.cards.find(c=>c.id==="card-8"),arc.origin.doc.cards.find(c=>c.id==="card-8"));
+ else assert.equal(arc.final.cards[1].params[field],arc.origin.doc.cards[1].params[field]);
  await page.screenshot({path:path.join(out,"durable.png")});
  mark("PASS project archive written outside temp, with two rounds, legacy source labeled, and unchanged second card");
  await click("关闭",dlg);
+ if(integrated){
+   await page.waitForFunction(s=>!document.querySelector(s)?.open,{timeout:10000},dlg);
+   await page.$eval('button[data-card-id="tour"]',e=>e.click());
+   const route='section[aria-label="巡览路线"]';
+   await page.waitForFunction(sel=>document.querySelector(sel+" img")?.naturalWidth===480,{timeout:15000},route);
+   await click("↑",route);
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem("overlayStudioAutosave")??"null")?.overlay?.cards?.find(c=>c.id==="tour")?.params?.stopNames==="Second\nFirst\nThird",{timeout:15000});
+   assert((await saved()).cards.find(c=>c.id==="tour").params.stops.startsWith("-16,-6,1.55\n0,0,1"));
+   mark("PASS same draft: verified image and reordered named stops with precise zoom");
+ }
  await click("导出透明 MOV");
  await waitText("导出透明动效","dialog[open]");
  const modal=await page.$eval("dialog[open]",e=>e.innerText);
  fs.writeFileSync(path.join(out,"export-dialog.txt"),modal);
  await page.screenshot({path:path.join(out,"export-option.png")});
- mark("PASS native export options open");
+ mark("PASS export options open");
+ if(integrated){
+   assert.equal(await page.$eval('[aria-label="附加 WebM"]',e=>e.checked),false);
+   const response=page.waitForResponse(r=>new URL(r.url()).pathname==="/api/export"&&r.request().method()==="POST",{timeout:240000});
+   await click("开始导出","dialog[open]");
+   const done=await response, sent=JSON.parse(await done.request().fetchPostData()), result=await done.json();
+   assert(result.ok,JSON.stringify(result));
+   assert.equal(sent.doc.cards[0].params[field],"G5-round-2");
+   assert(sent.doc.cards[0].history?.first);assert.equal(sent.doc.cards[0].seg,"图表");
+   assert.equal(sent.doc.cards.find(c=>c.id==="tour").params.stopNames,"Second\nFirst\nThird");
+   assert.equal(sent.includeWebm,false);assert(!result.webm);assert(fs.statSync(result.mov).size>0);
+   const file=path.join(out,"Spec007-same-draft.mov");
+   fs.copyFileSync(result.mov,file);
+   const {stdout}=await exec("ffprobe",["-v","error","-show_streams","-of","json",file]);
+   const streams=JSON.parse(stdout).streams;
+   assert(streams.some(s=>s.codec_name==="prores"&&s.profile==="4444"&&s.height>s.width&&s.pix_fmt.startsWith("yuva")));
+   fs.writeFileSync(path.join(out,"same-draft-result.json"),JSON.stringify({file,streams,updatedTitle:sent.doc.cards[0].params[field],route:sent.doc.cards.find(c=>c.id==="tour").params.stopNames}));
+   mark("PASS same draft: actual MOV saved with swap history, revised card, reordered tour, no WebM; "+file);
+ }
 }catch(e){
  if(page){try{
  fs.writeFileSync(path.join(out,"native-failure-ui.txt"),await page.$eval("body",e=>e.innerText));

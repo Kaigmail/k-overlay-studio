@@ -36,3 +36,21 @@ assert.equal(parseDraft(JSON.stringify({project:{id:"legacy"},overlay:base})).pr
 assert.equal(parseDraft(JSON.stringify({project:{id:"12345678",roundSource:{...source,sha256:"wrong"}},overlay:base})).project.roundSource,undefined);
 assert.deepEqual(readRoundSource({...source,destinationId:"stale-native-token"}),source);
 console.log("Round source and verified origin survive disk reload without restoring stale desktop destination tokens");
+
+// A malformed reply must not silently clear grouping or lint exceptions.
+const grouped={...base,cards:[{...base.cards[0],seg:"图表",lintOff:["example"]},base.cards[1]]};
+const reviewGrouped=doc=>review(grouped,{identity},{reply:{identity,doc}});
+for(const [field,values] of [["seg",[123,null,{}]],["lintOff",["example",[1],null]]]){
+  for(const value of values){
+    const reply=structuredClone(grouped);reply.cards[0][field]=value;
+    assert.throws(()=>reviewGrouped(reply),new RegExp(field));
+  }
+}
+const valid=structuredClone(grouped);valid.cards[0].seg="新分组";valid.cards[0].lintOff=["updated"];
+assert.equal(reviewGrouped(valid).doc.cards[0].seg,"新分组");
+assert.deepEqual(reviewGrouped(valid).doc.cards[0].lintOff,["updated"]);
+const cleared=structuredClone(grouped);delete cleared.cards[0].seg;cleared.cards[0].lintOff=false;
+assert.equal(reviewGrouped(cleared).doc.cards[0].seg,undefined);
+assert.equal(reviewGrouped(cleared).doc.cards[0].lintOff,undefined);
+assert.equal(parseOverlay({...grouped,cards:[{...grouped.cards[0],seg:123},grouped.cards[1]]}).doc.cards[0].seg,undefined);
+console.log("Malformed round grouping and lint exceptions are rejected; valid edits and legacy import still work");
