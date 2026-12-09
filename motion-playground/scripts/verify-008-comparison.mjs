@@ -60,10 +60,16 @@ if(process.argv.includes("--browser")){
       assert(prompt.includes(sha256)&&prompt.includes(subtitleRel));
       const read=async()=>page.locator('button::-p-text(读取编排结果)').click();
       if(i===1){
-        write({...doc,emph:"plate"});
-        await read();
-        await page.waitForFunction(()=>document.body.innerText.includes("不支持的字段：emph"));
-        assert.equal(await page.$(".production-result"),null);
+        for (const [field, invalid] of [
+          ["emph", {...doc,emph:"plate"}],
+          ["description", {...doc,cards:[{...doc.cards[0],description:"unknown"},...doc.cards.slice(1)]}],
+          ["nonexistentAnimation", {...doc,cards:[{...doc.cards[0],params:{...doc.cards[0].params,nonexistentAnimation:true}},...doc.cards.slice(1)]}],
+        ]) {
+          write(invalid);
+          await read();
+          await page.waitForFunction(name=>document.body.innerText.includes("不支持的字段："+name),{},field);
+          assert.equal(await page.$(".production-result"),null);
+        }
       }
       write(doc);
       await read();

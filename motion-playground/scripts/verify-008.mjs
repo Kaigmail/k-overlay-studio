@@ -45,9 +45,9 @@ check("new chart kinds accepted without requiring a style pack", () => {
   assert.deepEqual(validateSkillHandoff(doc, subtitle, "9:16"), doc);
 });
 check("foreign fields and silently discarded draft metadata rejected", () => {
-  for (const key of ["emph", "unknown"]) assert.throws(() => validateSkillHandoff({ ...doc, [key]: "plate" }, subtitle, "9:16"), /不支持字段/);
-  for (const key of ["inSlot", "chainNext", "madeUpAction"]) assert.throws(() => validateSkillHandoff({ ...doc, cards: [card("blur-text", 0, { [key]: "a" })] }, subtitle, "9:16"), /不支持字段/);
-  assert.throws(() => validateSkillHandoff({ ...doc, cards: [{ ...doc.cards[0], rel: "set_partition" }] }, subtitle, "9:16"), /不支持字段/);
+  for (const key of ["emph", "unknown"]) assert.throws(() => validateSkillHandoff({ ...doc, [key]: "plate" }, subtitle, "9:16"), /不支持的字段/);
+  for (const key of ["inSlot", "chainNext", "madeUpAction"]) assert.throws(() => validateSkillHandoff({ ...doc, cards: [card("blur-text", 0, { [key]: "a" })] }, subtitle, "9:16"), /不支持的字段/);
+  assert.throws(() => validateSkillHandoff({ ...doc, cards: [{ ...doc.cards[0], rel: "set_partition" }] }, subtitle, "9:16"), /不支持的字段/);
 });
 check("preparation runtime rejects upstream and draft-only fields rather than silently losing intent", () => {
   const read = (value) => parseHandoff(JSON.stringify(value), subtitle, "9:16");
@@ -115,6 +115,48 @@ check("skill links and provenance are present", () => {
   const main = fs.readFileSync(path.join(skill, "SKILL.md"), "utf8");
   assert.equal([...main.matchAll(/^\| `[a-z0-9-]+` \|/gm)].length, 501);
   assert.doesNotMatch(main, /没有专门的录屏运镜卡|一出现数字就用/);
+});
+
+
+check("CLI and Preparation agree on validated handoffs; old imports stay permissive", () => {
+  const variants = [
+    { ...doc, unrecognizedTop: true },
+    { ...doc, cards: [{ ...doc.cards[0], description: "unrecognized" }] },
+    { ...doc, cards: [{ ...doc.cards[0], params: { ...doc.cards[0].params, nonexistentAnimation: true } }] },
+  ];
+  for (const value of variants) {
+    let cliError;
+    try { validateSkillHandoff(value, subtitle, "9:16"); } catch (error) { cliError = error.message; }
+    assert.match(cliError, /不支持的字段/);
+    assert.throws(() => parseHandoff(JSON.stringify(value), subtitle, "9:16"), { message: cliError });
+    const { handoff, ...legacy } = value;
+    assert.equal(parsePickedOverlay(JSON.stringify(legacy), subtitle, "9:16").verified, false);
+  }
+  assert.deepEqual(validateSkillHandoff(doc, subtitle, "9:16"), doc);
+  assert.equal(parseHandoff(JSON.stringify(doc), subtitle, "9:16").doc.cards.length, doc.cards.length);
+});
+
+check("delivery never replaces an existing file, and both prompts require a new path", () => {
+  const dir = fs.mkdtempSync(path.join(output, "no-clobber-"));
+  try {
+    const draft = path.join(dir, "review.json");
+    const dest = path.join(dir, "overlay.json");
+    fs.writeFileSync(draft, JSON.stringify(doc));
+    const args = ["scripts/check-skill-handoff.mjs", draft, "--srt", srtPath, "--srt-relative", subtitle.relative, "--aspect", "9:16", "--draft", "--out", dest];
+    const first = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(first.status, 0, first.stderr);
+    assert.deepEqual(JSON.parse(fs.readFileSync(dest, "utf8")), doc);
+    const previous = Buffer.from('{"previous":true}\n');
+    fs.writeFileSync(dest, previous);
+    const second = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(second.status, 1, second.stderr);
+    assert.match(second.stderr, /文件已存在，未覆盖/);
+    assert.deepEqual(fs.readFileSync(dest), previous);
+    const context = { directory: { root: dir, agent: dest, rules: [] }, subtitle: { ...subtitle, name: 'sample.srt', relative: 'Word/sample.srt' } };
+    assert.match(handoffPrompt(context, "9:16", "", ""), /已存在，请停止，不要覆盖/);
+    const standalone = { ...context, subtitle: { ...context.subtitle, relative: context.subtitle.name } };
+    assert.match(handoffPrompt(standalone, "9:16", "", "", true), /已存在，请停止，不要覆盖.*新一轮编排/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 // The all-defaults check above exercises the schema only; this fixture supplies its own SRT values.
