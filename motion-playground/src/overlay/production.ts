@@ -12,6 +12,7 @@ export interface Subtitle {
 
 export interface Production {
   root: string;
+  temporary?: boolean;
   name: string;
   agent: string;
   edited: string;

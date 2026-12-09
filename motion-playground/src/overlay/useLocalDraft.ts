@@ -2,11 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { OverlayDoc } from "./types";
 import type { SrtLine } from "./srt";
 
+import { readRoundSource, type RoundSource } from "./round";
+
 const DRAFT_KEY = "overlayStudioAutosave";
 
 export interface DraftProject {
   id: string;
   name: string;
+  roundSource?: RoundSource; // Only the local project paths/hash, not short-lived desktop destination IDs.
+  verifiedOriginal?: true; // Only set for a first-party handoff, never a picked historical JSON.
 }
 
 interface DraftSnapshot {
@@ -23,7 +27,7 @@ export interface SavedDraft extends Omit<DraftSnapshot, "overlay"> {
   savedAt?: string;
 }
 
-function parseDraft(raw: string | null): SavedDraft | null {
+export function parseDraft(raw: string | null): SavedDraft | null {
   let saved;
   try { saved = JSON.parse(raw ?? "null"); } catch { return null; }
   if (!saved || (!Array.isArray(saved.overlay?.cards) && !Array.isArray(saved.srt) &&
@@ -34,6 +38,8 @@ function parseDraft(raw: string | null): SavedDraft | null {
       id: typeof saved.project?.id === "string" ? saved.project.id : "legacy",
       name: (typeof saved.project?.name === "string" && saved.project.name.trim())
         || "本机草稿",
+      roundSource: readRoundSource(saved.project?.roundSource),
+      ...(saved.project?.verifiedOriginal === true ? {verifiedOriginal: true} : {}),
     },
     revision: Number.isSafeInteger(saved.revision) && saved.revision >= 0 ? saved.revision : 0,
     savedAt: typeof saved.savedAt === "string" && Number.isFinite(Date.parse(saved.savedAt))

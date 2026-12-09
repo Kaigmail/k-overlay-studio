@@ -42,6 +42,7 @@ interface CanvasProps {
   overlayCards?: OverlayCard[] | null;
   overlayDoc?: OverlayDoc | null;
   onLayout?: (layouts: Map<string, CardLayout>) => void;
+  onRoute?: (key:string,value:unknown)=>void;
   onBeginEdit?: (key: string) => void;
   onFinishEdit?: (commit: boolean) => void;
   onPlaceCard?: (id: string, layout: CardLayout, change: { dx: number; dy: number } | { scale: number; ax: number; ay: number }, wholeGroup?: boolean) => void;
@@ -286,7 +287,7 @@ export function Canvas({
   overlayCards,
   overlayDoc,
   onLayout,
-  onBeginEdit,
+  onRoute, onBeginEdit,
   onFinishEdit,
   onPlaceCard,
   onWheelCard,
@@ -448,6 +449,7 @@ export function Canvas({
   const pipClass = pipCard ? PIP_KINDS[pipCard.kind](pipParams) : "";
   const aspect = getAspect();
   const allCards = overlayDoc?.cards;
+  const route = !playing && allCards?.find(c=>c.id===selectedCardId && c.kind==="demo-tour" && c.params.routeEdit);
   const composition = useMemo(() => buildCardComposition(aspect, allCards ?? [],
     (kind) => EFFECTS.find((def) => def.id === kind)?.vTier), [aspect, allCards]);
   const explicitCamera = pip || (composition.length > 0 && overlayCards?.some((card) =>
@@ -612,10 +614,10 @@ export function Canvas({
                       chapterDrag={chapterDrag}
                     >
                       {def.selfPosition ? (
-                        <C params={cardParams} playToken={1} />
+                        <C params={cardParams} playToken={1} onParamChange={!measurement && route && route.id===card.id ? onRoute : undefined} />
                       ) : (
                         <div className={`slot slot-${cardSide}`}>
-                          <C params={cardParams} playToken={1} />
+                          <C params={cardParams} playToken={1} onParamChange={!measurement && route && route.id===card.id ? onRoute : undefined} />
                         </div>
                       )}
                     </CardShell>
@@ -641,7 +643,7 @@ export function Canvas({
                 )}
               </CardShell>
             </VerticalCardFit>}
-        {overlayMode && <CanvasSelection controller={selectionController} layouts={layouts} selectedCardId={selectedCardId}
+        {overlayMode && !route && <CanvasSelection controller={selectionController} layouts={layouts} selectedCardId={selectedCardId}
           playing={playing} moveGroup={moveGroup} beginPointer={beginPointer} onWheelCard={onWheelCard} />}
       </div>
     </div>

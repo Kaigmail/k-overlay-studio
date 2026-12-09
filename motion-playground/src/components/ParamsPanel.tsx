@@ -1,3 +1,4 @@
+import {TourPanel,type RouteChange} from "./TourPanel";
 import { FieldEditor, type FieldEdit } from "./FieldEditor";
 import { normalizeCurvePoints, parseNumericText, splitRankRow } from "../overlay/numeric-text";
 import { editPointer } from "./editPointer";
@@ -5,7 +6,7 @@ import { SCALE_MIN, SCALE_MAX, SCALE_STEP } from "../overlay/placement";
 import { useId, useRef, useState } from "react";
 import { uploadErrText } from "../uploadErr";
 import type { Control, EffectDef } from "../effects/types";
-import { EFFECT_GROUPS } from "../effects/registry";
+import { EFFECTS, EFFECT_GROUPS } from "../effects/registry";
 import { kindColor } from "../effects/kindColor";
 import type { OverlayCard } from "../overlay/types";
 import { BREATH_STILL } from "../effects/breath";
@@ -27,7 +28,8 @@ interface ParamsPanelProps {
   onLocateCard: (card: OverlayCard) => void;
   onTimeChange?: (key: "start" | "end", value: number) => void;
   /** 时间轴模式:把选中卡片替换成另一种特效 */
-  onKindChange?: (kind: string) => void;
+  onRoute?: RouteChange;
+  onKindChange?: (kind: string, original?: boolean) => void;
   /** 叠放:把选中卡片在渲染顺序里往上/下挪(只和同时出现的卡换先后) */
   onLayer?: (dir: "up" | "down" | "top" | "bottom") => void;
   /** 选中卡在"同时出现的卡"里排第几层(1 = 最底下) */
@@ -432,7 +434,7 @@ export function ParamsPanel({
   onLayer,
   layer,
   onTimeChange,
-  onKindChange,
+  onRoute, onKindChange,
   onDelete,
   onResetPlacement,
   onDetach,
@@ -593,11 +595,20 @@ export function ParamsPanel({
       </div>
 
       <div className="ctrl-list">
+        {onRoute && card && effect.id==="demo-tour" && <TourPanel key={card.id} params={params} onRoute={onRoute}/>}
         {/* 换卡 + 时间:单卡最常用的两个动作,固定在最上面 */}
         {card && onKindChange && (
           <div className="ctrl">
             <div className="ctrl-head">
-              <span>更换特效(时间/位置保留,文案重置)</span>
+              <span>更换特效 · 保留时段，记住各卡参数</span>
+            </div>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:6}}>
+              <button disabled={!card.history} onClick={() => card.history && onKindChange(card.history.previous)}>
+                换回上一种 {EFFECTS.find(e=>e.id===card.history?.previous)?.name}
+              </button>
+              <button disabled={!card.history} onClick={() => card.history && onKindChange(card.history.first.kind,true)}>
+                恢复最初 {EFFECTS.find(e=>e.id===card.history?.first.kind)?.name}
+              </button>
             </div>
             <input
               className="ctrl-input"

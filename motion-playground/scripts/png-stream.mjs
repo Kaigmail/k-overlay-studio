@@ -26,11 +26,17 @@ export function createPngStream({ fps, formats, frames }) {
     async write(png) {
       if (submitted >= frames) throw new Error("流式编码收到超出计划的帧。");
       await Promise.all(encoders.map(async encoder => {
+        if (encoder.error && encoder.format === "WebM") return;
         if (encoder.error) throw encoder.error;
         await new Promise((resolve, reject) => encoder.child.stdin.write(png, error => {
           if (error) reject(new Error(`${encoder.format} 流式送帧失败：${error.message}`, { cause: error }));
           else resolve();
-        }));
+        })).catch(error => {
+          if (encoder.format !== "WebM") throw error;
+          encoder.error = error;
+          encoder.child.stdin.destroy();
+          encoder.child.kill();
+        });
       }));
       submitted++;
     },
@@ -41,8 +47,9 @@ export function createPngStream({ fps, formats, frames }) {
         encoder.child.stdin.end();
       }
       await Promise.all(encoders.map(encoder => encoder.done));
-      const failed = encoders.find(encoder => encoder.error);
+      const failed = encoders.find(encoder => encoder.error && encoder.format !== "WebM");
       if (failed) throw failed.error;
+      return encoders.find(e => e.format === "WebM")?.error?.message;
     },
     async abort() {
       for (const encoder of encoders) {

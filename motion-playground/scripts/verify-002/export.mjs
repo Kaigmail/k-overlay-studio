@@ -78,6 +78,7 @@ async function runPanel(context, editor, doc, overlayFile, selected, manifest) {
         await context.check(`panel-${label}`, async () => {
           await open();
           await page.waitForSelector(dialog);
+          await page.click('[aria-label="附加 WebM"]');
           await page.select(`${dialog} select`, `${resolution}:${fps}`);
           const short = resolution === "720p" ? 720 : 1080;
           const long = resolution === "720p" ? 1280 : 1920;
@@ -158,7 +159,7 @@ async function legacyAndInvalid(context, url, doc) {
   });
   for (const fps of [undefined, 29.97]) {
     await context.check(fps === undefined ? "legacy-default-and-lock" : "legacy-horizontal-29.97", async () => {
-      const ongoing = jsonRequest(url, "/api/export", { ...job, fps });
+      const ongoing = jsonRequest(url, "/api/export", { ...job, fps, includeWebm: true });
       if (fps === undefined) {
         let running = false;
         for (let i = 0; i < 100 && !running; i++) {

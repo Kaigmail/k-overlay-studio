@@ -69,6 +69,7 @@ interface TopBarProps {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  roundPanel?: React.ReactNode;
   onStartOver: () => void;
   onExportJson: () => void;
   saving: boolean;
@@ -103,6 +104,8 @@ interface TopBarProps {
   exportPanel: {
     open: boolean;
     preset: ExportPreset;
+    includeWebm: boolean;
+    onWebm: (enabled: boolean) => void;
     streamFrames: boolean;
     onStreamFrames: (enabled: boolean) => void;
     parallelFrames: boolean;
@@ -230,7 +233,7 @@ export function TopBar({
   onRedo,
   canUndo,
   canRedo,
-  onStartOver,
+  roundPanel, onStartOver,
   onExportJson,
   saving,
   tab,
@@ -296,6 +299,7 @@ export function TopBar({
       <div className="production-editactions">
         <button onClick={onUndo} disabled={!canUndo || exporting} title="Ctrl / Cmd + Z">撤销</button>
         <button onClick={onRedo} disabled={!canRedo || exporting} title="Ctrl / Cmd + Shift + Z">重做</button>
+        {roundPanel}
         <button onClick={onStartOver} disabled={exporting || saving || videoBusy}>重新开始</button>
         <select aria-label="画幅" value={aspect} disabled={exporting}
           onChange={(event) => onAspect(event.target.value as "9:16" | "16:9")}>
@@ -327,7 +331,8 @@ export function TopBar({
           ))}
         </select>
       </label>
-      <p>{exportPanel.dimensions} · MOV + WebM</p>
+      <p>{exportPanel.dimensions} · MOV{exportPanel.includeWebm && " + WebM"}</p>
+      <label className="export-option"><input type="checkbox" aria-label="附加 WebM" checked={exportPanel.includeWebm} onChange={e => exportPanel.onWebm(e.target.checked)} />附加 WebM（额外编码，耗时更长）</label>
       <label className="export-option">
         <input type="checkbox" checked={exportPanel.parallelFrames}
           onChange={(event) => exportPanel.onParallelFrames(event.target.checked)} />

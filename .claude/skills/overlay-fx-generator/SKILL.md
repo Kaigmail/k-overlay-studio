@@ -713,3 +713,7 @@ description: 根据 SRT、口播和素材为 K-Overlay-Studio 编排或局部修
 以准备页本轮提供的唯一路径为准，通常是 Projects/overlay-studio/agent/overlay.json。交付说明简述选择、素材缺项、检查结果及词级/句级精度，提示回工作台“读取编排结果”。不要求上游的同步给 AI、取回、完成本期按钮，不覆盖用户 edited 终稿。
 
 独立 SRT 请求另按用户指定路径保存，交付时说明导入方法。仅生成编排不会自动导出视频；透明 MOV 仍在用户本机编辑台导出。
+
+## 已有工程的局部改稿（007）
+
+收到本轮 request.json 时，读取同目录 base.json，核对字幕原始字节 SHA-256 和请求中的 srtSha256。以 scope 为本轮修改范围，保留其余卡片、ID、画幅、时间、精修、换卡历史和素材引用。数字和排名仍须有依据。仅在该轮目录先写 reply.tmp，完成后改名为 reply.json，内容为 `{"identity":请求中的完整 identity,"doc":完整 OverlayDoc v1}`，不得改写原稿或 edited。收到 review.json 且用户要求复盘时，只比较 origin.doc 与 final，提出偏好建议，不自行改偏好。

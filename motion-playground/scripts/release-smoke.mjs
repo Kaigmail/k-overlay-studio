@@ -37,7 +37,7 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       duration: 0.5,
-      preset: { resolution: "720p", fps: 24 },
+      includeWebm: true, preset: { resolution: "720p", fps: 24 },
       doc: {
         version: 1, aspect: "9:16",
         cards: [{ id: "release-check", kind: "chapter-bar", start: 0, end: 0.5,

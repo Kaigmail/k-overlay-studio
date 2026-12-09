@@ -44,14 +44,39 @@ async function childDirectory(root: string, relative: string, create = false) {
   return current;
 }
 
+const MAX_LOCAL_JSON = 16 * 1024 * 1024;
+
+async function readBounded(file: string, label: string, cap = MAX_LOCAL_JSON) {
+  const entry = await fs.lstat(file);
+  if (!entry.isFile() || entry.isSymbolicLink()) throw new Error(`无法读取 ${label}`);
+  const handle = await fs.open(file, "r");
+  try {
+    const before = await handle.stat();
+    if (!before.isFile() || before.dev !== entry.dev || before.ino !== entry.ino)
+      throw new Error(`文件已变化，请重试：${label}`);
+    if (before.size > cap) throw new Error(`文件太大：${label}`);
+    const bytes = Buffer.allocUnsafe(before.size + 1);
+    let total = 0;
+    while (total < bytes.length) {
+      const {bytesRead} = await handle.read(bytes, total, bytes.length - total, total);
+      if (!bytesRead) break;
+      total += bytesRead;
+    }
+    const after = await handle.stat();
+    if (total > cap) throw new Error(`文件太大：${label}`);
+    if (total !== before.size || after.size !== before.size || after.mtimeMs !== before.mtimeMs)
+      throw new Error(`文件已变化，请重试：${label}`);
+    return bytes.subarray(0, total);
+  } finally {
+    await handle.close();
+  }
+}
+
 async function readFile(root: string, relative: string) {
   const parts = relative.split("/");
   const name = parts.pop()!;
-  const file = path.join(await childDirectory(root, parts.join("/")), name);
-  const entry = await fs.lstat(file);
-  if (!entry.isFile() || entry.isSymbolicLink()) throw new Error(`无法读取 ${relative}`);
-  if (entry.size > 16 * 1024 * 1024) throw new Error(`文件太大：${relative}`);
-  return fs.readFile(file);
+  const directory = parts.length ? await childDirectory(root, parts.join("/")) : root;
+  return readBounded(path.join(directory, name), relative);
 }
 
 function subtitlePath(relative: unknown): string {
@@ -123,7 +148,7 @@ export async function importSubtitleBytes(name: unknown, bytes: Buffer, repo: st
   const root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), IMPORT_PREFIX));
   const word = await childDirectory(root, WORD, true);
   await fs.writeFile(path.join(word, name), bytes, { flag: "wx" });
-  return inspect(root, repo);
+  return { ...await inspect(root, repo), temporary: true };
 }
 
 async function importedSubtitleRoot(input: unknown) {
@@ -191,6 +216,7 @@ type ExportFile = keyof typeof exportSuffix;
 export type RenderedExport = Partial<Record<ExportFile, string | null>> & {
   ok: boolean;
   error?: string;
+  webmWarning?: string;
   stageDir?: string;
   dir: string | null;
 };
@@ -199,11 +225,13 @@ export async function publishExport(
   files: RenderedExport,
   directory: string,
   verifyDirectory: () => Promise<void>,
+  includeWebm = false,
 ) {
   const results: Partial<Record<ExportFile, { path?: string; error?: string }>> = {};
   const source = files.mov || files.webm;
   let stem = source ? path.parse(source).name : "";
   for (const key of Object.keys(exportSuffix) as ExportFile[]) {
+    if (key === "webm" && !includeWebm) continue;
     const file = files[key];
     if (!file) {
       if (key === "mov" || key === "webm") results[key] = { error: "编码未生成此格式。" };
@@ -302,6 +330,10 @@ export function productionApi(): Plugin {
             return;
           }
           const root = await productionRoot(input.root);
+          if (action === "/round") {
+            res.end(JSON.stringify(await roundTrip(root, input)));
+            return;
+          }
           if (action === "/inspect") {
             res.end(JSON.stringify(await inspect(root, repo)));
           } else if (action === "/read" || action === "/subtitle") {
@@ -340,4 +372,116 @@ export function productionApi(): Plugin {
       });
     },
   };
+}
+
+interface RoundInput {
+  project: string; round: string; op: "send"|"read"|"archive";
+  subtitle: string; sha256: string; base?: object; origin?: object; scope?: string; archiveDirectory?: string; srtOnly?: boolean;
+}
+async function atomicJson(dir: string, name: string, data: unknown) {
+  const temp = path.join(dir, randomUUID()+".tmp");
+  await fs.writeFile(temp, JSON.stringify(data,null,2), {flag:"wx"});
+  await fs.rename(temp,path.join(dir,name));
+}
+
+async function firstOrigin(root: string, parent: string, area: string, input: RoundInput) {
+  const target = path.join(area, "origin.json");
+  const read = () => readFile(root, parent+"/origin.json");
+  let bytes = await read().catch(error => {
+    if (errorCode(error) === "ENOENT") return undefined;
+    throw error;
+  });
+  if (!bytes) {
+    const initial = {source: input.origin ? "原始编排" : "首次同步稿", doc: input.origin ?? input.base};
+    const staged = path.join(area, `.${randomUUID()}.origin.tmp`);
+    try {
+      await fs.writeFile(staged, JSON.stringify(initial), {flag: "wx"});
+      // Publish only complete bytes and never replace the first version.
+      await fs.link(staged, target).catch(error => {
+        const code = errorCode(error);
+        if (code === "EEXIST") return;
+        if (code && ["ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EPERM", "EXDEV"].includes(code))
+          throw new Error("当前文件系统无法安全保存首次同步稿，请在本机 NTFS 等支持硬链接的目录重试。");
+        throw error;
+      });
+    } finally {
+      await fs.rm(staged, {force: true}).catch(() => {});
+    }
+    bytes = await read();
+  }
+  try {
+    const record = JSON.parse(bytes.toString("utf8"));
+    if (!["原始编排", "首次同步稿"].includes(record?.source) ||
+        record?.doc?.version !== 1 || !Array.isArray(record.doc.cards)) throw new Error();
+    return record;
+  } catch {
+    throw new Error("首次同步稿 origin.json 已损坏。请保留原文件并恢复有效备份后重试。");
+  }
+}
+
+export async function roundTrip(root: string, input: RoundInput) {
+  const {project,round,op,subtitle} = input;
+  if (![project,round].every(id=>typeof id==="string" && /^[a-f0-9-]{8,64}$/i.test(id)))
+    throw new Error("无效的项目或轮次。");
+  if (typeof subtitle!=="string" || !path.isAbsolute(subtitle) || !/\.srt$/i.test(subtitle)
+      || sha256(await readBounded(subtitle, "字幕", 10 * 1024 * 1024))!==input.sha256)
+    throw new Error("字幕已变更，请重新选择。");
+  const parent = "Projects/overlay-studio/agent/rounds/"+project;
+  let archiveRoot = root;
+  if (op === "archive") {
+    const temp = await fs.realpath(os.tmpdir());
+    const relative = path.relative(temp, root);
+    const imported = !path.isAbsolute(relative) && !relative.includes(path.sep) && relative.startsWith(IMPORT_PREFIX);
+    const selected = typeof input.archiveDirectory === "string" && input.archiveDirectory.trim();
+    if ((imported || input.srtOnly === true) && !selected)
+      throw new Error("仅 SRT 模式请填写持久归档目录。");
+    if (selected) {
+      archiveRoot = await productionRoot(selected);
+      const destination = path.relative(temp, archiveRoot);
+      if (!path.isAbsolute(destination) && destination !== ".." && !destination.startsWith(".."+path.sep))
+        throw new Error("归档目录不能位于系统临时目录。");
+      await fs.access(archiveRoot, constants.W_OK);
+    }
+  }
+  const area = await childDirectory(root,parent,op!=="read");
+  const token = { project, round, srtSha256:input.sha256 };
+  if (op==="archive" || op==="send") {
+    if (!input.base || typeof input.base!=="object") throw new Error("缺少当前编排");
+    const origin = await firstOrigin(root, parent, area, input);
+    if (op==="archive") {
+      const dirs = (await fs.readdir(area,{withFileTypes:true}))
+        .filter(d=>d.isDirectory() && /^[a-f0-9-]{8,64}$/i.test(d.name));
+      const rounds: string[] = [];
+      for (const dir of dirs) {
+        const request = await fs.lstat(path.join(area,dir.name,"request.json")).catch(error => {
+          if (errorCode(error)==="ENOENT") return null;
+          throw error;
+        });
+        if (request?.isFile()) rounds.push(dir.name);
+      }
+      rounds.sort();
+      const archive = { ...token,origin,final:input.base,rounds };
+      const outputArea = archiveRoot === root ? area : await childDirectory(archiveRoot,parent,true);
+      const dir = path.join(outputArea,round);
+      await fs.mkdir(dir);
+      await atomicJson(dir,"review.json",archive);
+      if(JSON.stringify(JSON.parse((await readFile(archiveRoot,parent+"/"+round+"/review.json")).toString()))!==JSON.stringify(archive))
+        throw new Error("归档校验失败");
+      return {path:path.join(dir,"review.json")};
+    }
+    const dir = path.join(area,round);
+    await fs.mkdir(dir);
+    const identity = {...token,baseSha256:sha256(Buffer.from(JSON.stringify(input.base)))};
+    await atomicJson(dir,"base.json",input.base);
+    await atomicJson(dir,"request.json",{identity,scope:input.scope,subtitle});
+    return {path:path.join(dir,"request.json"),identity};
+  }
+  if(op!=="read") throw new Error("无效的改稿操作");
+  try {
+    const bytes = await readFile(root,parent+"/"+round+"/reply.json");
+    return {reply: JSON.parse(bytes.toString()),digest:sha256(bytes)};
+  } catch(error) {
+    if(errorCode(error)==="ENOENT") return {};
+    throw error;
+  }
 }

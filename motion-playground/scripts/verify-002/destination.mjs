@@ -85,7 +85,7 @@ export async function verifyDestination(context, { url, session, directory, regi
     let checks = 0;
     const published = await publishExport(sample, target, async () => {
       if (++checks === 4) throw new Error("演练 WebM 在发布前目标失效");
-    });
+    }, true);
     assert.equal(await readFile(existing, "utf8"), "已有同名文件");
     assert.ok(published.mov.path && published.mov.path !== existing);
     assert.deepEqual(await readFile(published.mov.path), await readFile(sample.mov));

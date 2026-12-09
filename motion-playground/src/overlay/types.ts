@@ -14,7 +14,19 @@ export function acceptsCardParam(control: Control, value: unknown, defaultValue:
 }
 
 /** 时间轴上的一张动效卡 */
+export interface KindState {
+  kind: string;
+  params: Record<string, unknown>;
+  seg?: string;
+  layout?: NonNullable<OverlayRefinement["byCard"]>[string];
+}
+export interface KindHistory {
+  first: KindState;
+  previous: string;
+  saved: Record<string, KindState>;
+}
 export interface OverlayCard {
+  history?: KindHistory;
   id: string; // 唯一标识,如 "card-1"
   kind: string; // 卡片类型 = 特效 id(registry 里的一种)
   start: number; // 出现时间(秒,来自 SRT)
@@ -97,7 +109,7 @@ export function withOverlayCards(doc: OverlayDoc, cards: OverlayCard[]): Overlay
  *
  * 只有「连 cards 数组都没有」这类根本不是编排的输入才整份拒绝。
  */
-export function parseOverlay(raw: unknown): {
+export function parseOverlay(raw: unknown, { preserveCardOrder = false } = {}): {
   doc?: OverlayDoc;
   error?: string;
   warnings?: string[];
@@ -149,9 +161,30 @@ export function parseOverlay(raw: unknown): {
           : Array.isArray(c.lintOff) && c.lintOff.every((r: unknown) => typeof r === "string")
             ? (c.lintOff as string[])
             : undefined;
-      cards.push({ id, kind: c.kind, start: c.start, end: c.end, seg, lintOff, params });
+      const card: OverlayCard = { id, kind: c.kind, start: c.start, end: c.end, seg, lintOff, params };
+      if (c.history) {
+        const restore = (state: KindState | undefined) => {
+          if (!state || !state.params || typeof state.params !== "object" || Array.isArray(state.params)) return;
+          const target = EFFECTS.find(e => e.id === state.kind);
+          if (!target || target.controls.some(ctrl => Object.hasOwn(state.params,ctrl.key) &&
+            !acceptsCardParam(ctrl,state.params[ctrl.key],target.defaults[ctrl.key]))) return;
+          const item = { ...card, kind: target.id, params: state.params, seg: typeof state.seg === "string" ? state.seg : undefined };
+          const layout = state.layout && parseRefinement({schema:1,groups:o.refinement?.groups,byCard:{[id]:state.layout}}, [item], [id]).refinement?.byCard?.[id];
+          return {kind:item.kind,params:item.params,seg:item.seg,layout};
+        };
+        const first = restore(c.history.first);
+        const saved: Record<string, KindState> = Object.create(null);
+        for (const key of Object.keys(c.history.saved ?? {})) {
+          const state = restore(c.history.saved[key]);
+          if (state?.kind === key) saved[key] = state;
+        }
+        if (first && typeof c.history.previous === "string" && saved[c.history.previous])
+          card.history = { first, previous:c.history.previous, saved };
+        else warnings.push("换卡历史损坏，已保留当前卡片。");
+      }
+      cards.push(card);
     }
-    cards.sort((a, b) => a.start - b.start);
+    if (!preserveCardOrder) cards.sort((a, b) => a.start - b.start);
     // 一张都不认识:多半不是「少几张卡」,而是拿错了文件或者版本对不上。
     // 这种情况给整份错误比给一份空编排有用 —— 空编排会让人以为文件是空的。
     if (!cards.length && dropCount.size)

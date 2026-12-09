@@ -15,7 +15,7 @@ interface Props {
   applied: string | null;
   onResume: () => void;
   onManual: (context: ProductionContext | null, aspect: Aspect, video: File | null, lines: SrtLine[] | null) => void;
-  onApply: (context: ProductionContext | null, draft: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[]) => boolean;
+  onApply: (context: ProductionContext | null, draft: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[], verifiedOriginal?: boolean) => boolean;
   onImport: (file: File, context: ProductionContext | null, video: File | null, lines: SrtLine[] | null) => Promise<void>;
   onDemo: () => void;
   onRestore: () => void;
@@ -239,7 +239,7 @@ export function Preparation(props: Props) {
         setStatus("这份编排已应用，当前编辑内容已保留。");
       } else if (apply && candidate?.identity !== draft.identity) {
         setStatus("交稿文件已更新，请核对这份候选后再确认。");
-      } else if (apply && props.onApply(context, draft.doc, draft.lines, draft.identity, video, draft.warnings)) {
+      } else if (apply && props.onApply(context, draft.doc, draft.lines, draft.identity, video, draft.warnings, !draft.file)) {
         setStatus("已应用到时间轴。");
       }
     } catch (cause) {
