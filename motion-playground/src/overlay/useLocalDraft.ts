@@ -7,6 +7,7 @@ const DRAFT_KEY = "overlayStudioAutosave";
 export interface DraftProject {
   id: string;
   name: string;
+  verifiedOriginal?: true; // Only set for a first-party handoff, never a picked historical JSON.
 }
 
 interface DraftSnapshot {

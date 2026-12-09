@@ -382,7 +382,17 @@ export async function roundTrip(root: string, input: RoundInput) {
     } catch(error) { if(errorCode(error)!=="EEXIST") throw error; }
     if (op==="archive") {
       const origin = JSON.parse((await readFile(root,parent+"/origin.json")).toString());
-      const rounds = (await fs.readdir(area,{withFileTypes:true})).filter(d=>d.isDirectory() && d.name!==round).map(d=>d.name);
+      const dirs = (await fs.readdir(area,{withFileTypes:true}))
+        .filter(d=>d.isDirectory() && /^[a-f0-9-]{8,64}$/i.test(d.name));
+      const rounds: string[] = [];
+      for (const dir of dirs) {
+        const request = await fs.lstat(path.join(area,dir.name,"request.json")).catch(error => {
+          if (errorCode(error)==="ENOENT") return null;
+          throw error;
+        });
+        if (request?.isFile()) rounds.push(dir.name);
+      }
+      rounds.sort();
       const archive = { ...token,origin,final:input.base,rounds };
       const outputArea = archiveRoot === root ? area : await childDirectory(archiveRoot,parent,true);
       const dir = path.join(outputArea,round);

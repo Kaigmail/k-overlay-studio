@@ -1,5 +1,5 @@
 import {RouteSelection} from "./components/RouteSelection";
-import {formatStops,parseStopInput} from "./effects/hud/demoTourRoute";
+import {namedTourStops,tourRoutePatch} from "./effects/hud/demoTourRoute";
 import { RoundPanel } from "./components/RoundPanel";
 import { swapKind } from "./overlay/swap";
 import { cardGroup, frameOf, moveBox, own, paintCards, placementParams, preserveGroupOrder, resizeBox, writePlacement, SCALE_STEP, type CardLayout } from "./overlay/placement";
@@ -898,17 +898,17 @@ export default function App() {
     if(key==="routeBegin") return beginEdit("route:"+selCard.id);
     if(key==="routeEnd") return finishEdit(value===true);
     if(key==="routeDelete"){
-      const stops=parseStopInput(String(selCard.params.stops??""));
-      const names=String(selCard.params.stopNames??"").split("\n");
-      setSelectedStop(i=>Math.max(0,i>=Number(value)?i-1:i));
-      stops.splice(Number(value),1); names.splice(Number(value),1);
-      return updateCardParams(selCard.id,{stops:formatStops(stops),stopNames:names.join("\n")});
+      const stops=namedTourStops(String(selCard.params.stops??""),String(selCard.params.stopNames??""));
+      const index=Number(value);
+      if(!stops || !Number.isInteger(index) || index<0 || index>=stops.length)return;
+      stops.splice(index,1);
+      setSelectedStop(i=>Math.max(0,i>index?i-1:Math.min(i,stops.length-1)));
+      return updateCardParams(selCard.id,tourRoutePatch(stops));
     }
     if(key==="routePatch") return updateCardParams(selCard.id,value as Record<string,unknown>);
     if(key==="stops"){
-      const stops=parseStopInput(String(value));
-      const names=String(selCard.params.stopNames??"").split("\n");
-      updateCardParams(selCard.id,{stops:value,stopNames:stops.map((_,i)=>names[i]??"").join("\n")});
+      const stops=namedTourStops(String(value),String(selCard.params.stopNames??""));
+      if(stops)updateCardParams(selCard.id,tourRoutePatch(stops));
     }
   };
   const handleCardKindChange = (kind: string, original = false) => {
@@ -1515,11 +1515,13 @@ export default function App() {
     if (video) void handleVideo(video, false);
   };
 
-  const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[]) => {
+  const applyCandidate = (context: ProductionContext | null, doc: OverlayDoc, lines: SrtLine[] | null, identity: string, video: File | null, warnings?: string[], verifiedOriginal = false) => {
     if (hasCurrentDraft && !confirm("用这份候选替换当前编排？当前手调内容会被替换。")) return false;
     if (sourceChanged(production, context)) resetSource();
     setEntryProduction(context);
-    openDocument(doc, undefined, warnings, newDraftProject(context));
+    const project = newDraftProject(context);
+    if (verifiedOriginal) project.verifiedOriginal = true;
+    openDocument(doc, undefined, warnings, project);
     setSrt(lines);
     setApplied(identity);
     if (video) void handleVideo(video, false);
@@ -1641,7 +1643,7 @@ export default function App() {
       )}
       <TopBar
         roundPanel={draftProject && overlay && !example && <RoundPanel key={draftProject.id}
-          project={draftProject.id} context={production} origin={originRef.current}
+          project={draftProject.id} context={production} origin={draftProject.verifiedOriginal === true ? originRef.current : null}
           disabled={!!trialAspect || exporting || saving}
           current={()=>snapRef.current.draftProject?.id===draftProject.id ? snapRef.current.overlay : null}
           apply={next=>{finishEdit(true);setPlaying(false);editOverlay(()=>next)}}/>}

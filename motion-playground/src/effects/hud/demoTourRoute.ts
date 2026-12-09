@@ -12,6 +12,19 @@ export function parseStops(raw: string): TourStop[] {
   const stops = parseStopInput(raw);
   return stops.length ? stops : [{ x: 0, y: 0, z: 1 }];
 }
+export type NamedTourStop = TourStop & { name: string };
+export function namedTourStops(raw: string, names: string): NamedTourStop[] | null {
+  const lines = raw.split(/\n/).filter(line => line.trim());
+  if (lines.some(line => {
+    const fields = line.trim().split(/[,，\s]+/);
+    return fields.length !== 3 || fields.some(value => !value || !Number.isFinite(Number(value))) || Number(fields[2]) <= 0;
+  })) return null;
+  const labels = names.split("\n");
+  return parseStopInput(raw).map((stop, index) => ({...stop, name: labels[index] ?? ""}));
+}
+export function tourRoutePatch(stops: NamedTourStop[]) {
+  return {stops: formatStops(stops), stopNames: stops.map(stop => stop.name).join("\n")};
+}
 export const formatStops = (stops: TourStop[]) => stops.map(stop => `${round1(stop.x)},${round1(stop.y)},${round1(stop.z)}`).join("\n");
 export function routePoint(x: number, y: number, zoom: number): TourStop {
   return { x: round1(clamp(x, 0, 1) * 100 - 50), y: round1(clamp(y, 0, 1) * 100 - 50), z: round1(clamp(zoom, 1, 3)) };

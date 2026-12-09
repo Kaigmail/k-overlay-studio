@@ -24,7 +24,19 @@ for(let i=0;i<2;i++){
   await assert.rejects(roundTrip(root,{...input,round,op:"read",sha256:"stale"}));
 }
 const archive=await roundTrip(root,{...input,op:"archive",round:randomUUID()});
-assert.equal(JSON.parse(readFileSync(archive.path)).rounds.length,2);
+const historical = JSON.parse(readFileSync(archive.path));
+assert.equal(historical.rounds.length,2);
+assert.deepEqual(historical.origin,{source:"首次同步稿",doc:base});
+const nextArchive=await roundTrip(root,{...input,op:"archive",round:randomUUID()});
+assert.deepEqual(JSON.parse(readFileSync(nextArchive.path)).rounds,historical.rounds,
+  "Archiving twice must not count the first archive as another AI request.");
+const initial = {...base,cards:[{id:"original",kind:"stat-proof",start:0,end:2,params:{}}]};
+const fresh = {...input,project:randomUUID(),origin:initial};
+await roundTrip(root,{...fresh,round:randomUUID(),op:"send"});
+const subsequent = await roundTrip(root,{...fresh,origin:{...initial,cards:[]},op:"archive",round:randomUUID()});
+const retained = JSON.parse(readFileSync(subsequent.path));
+assert.deepEqual(retained.origin,{source:"原始编排",doc:initial});
+assert.deepEqual(retained.final,base);
 await assert.rejects(roundTrip(root,{...input,op:"send",round:"../escape"}));
 console.log("rounds, malformed reply, stale SRT, traversal, archive OK");
 // Use a scoped temp root plus a separate location selected by the user.

@@ -14,3 +14,13 @@
 浏览器抽查了换卡恢复及横竖屏示例。Puppeteer 启动 Chrome 时被 Windows 拒绝，无法完成基准帧对照。可在允许启动浏览器的环境以端口 5197 启动开发服务，先在基线版运行 node scripts/verify-007/baseline.mjs 保留截图，再切换候选版加 --compare 复测。基线版需带上同一份验证脚本和夹具。
 
 待验收项见 tasks.md，重点包括仅 SRT 在 Windows 的归档操作、旧项目首次同步标识、重开及冲突场景、视频非零起播点、完整八组导出和剪映实收。未合并前请使用测试工程副本。
+
+## 2026-12-09 云端复验
+
+平台为 Linux、Node 24、Headless Chromium 150、FFmpeg 7.1；素材均为内置示例或临时生成，不使用生产工程。
+
+- `npm run build`、`npm run check:cards` 通过（501 种卡、四个 Agent 入口一致）。
+- 从 `motion-playground` 使用 `TSX_TSCONFIG_PATH=tsconfig.app.json node --import tsx scripts/verify-007/<脚本>.mjs` 运行 `contracts`、`draft-order`、`route`、`swap-history`。覆盖两轮回稿、无效/过期输入、旧稿首次同步与已验证 AI 原稿、连续归档不重复计轮、仅 SRT 持久归档、重开草稿的卡顺序、巡览站名和坐标配对、A→B→A 后恢复精修及跳过历史素材。四类合成编码合同测试（包括失败注入）通过。
+- 本地 Vite 端口 5197 就绪后，`node scripts/verify-007/export-matrix.mjs` 通过全部 8 组：横/竖、普通/流式、MOV/双格式。逐文件用 FFprobe 检查规格、帧率、帧数和音轨，再解码检查透明与可见像素。MOV 均为 ProRes 4444 带合成音效，附加 WebM 均为 VP9 带透明通道、无 MOV 音效轨。每组均为 1080p、30 fps、12 帧；此次导出每组约 6.3–8.2 秒。
+- `baseline.mjs` 使用当前同一版本脚本在主分支基线 `90ac7b0` 与候选分别采样，9:16 和 16:9 各三帧 PNG 完全一致。夹具中包括同卡种的两个独立 ID、精修和旧横屏示例；不将截图和媒体提交到仓库。
+- 仍待实机：Windows 桌面启动与真实路径操作、AI 两轮完整交互、换卡失效素材提示和撤销、巡览图片及非零起播视频、同一工程全链路、剪映实收。不以云端通过替代这些验收；草稿 PR 不合并。
