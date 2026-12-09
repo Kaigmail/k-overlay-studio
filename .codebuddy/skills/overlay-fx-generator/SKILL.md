@@ -74,7 +74,7 @@ description: 根据 SRT、口播和素材为 K-Overlay-Studio 编排或局部修
 
 最终卡片只写 id/kind/start/end/seg/lintOff/params。关系 rel/relWhy 和 cue/itemCues/cueLand/atCues 属于检查稿注解，不是 K 可保存字段。先对检查稿运行语义/卡点工具，再按 K版兼容约定规范化最终 JSON；不要把检查稿直接交回。
 
-卡片参数以本页摘要及当前组件 controls/defaults 为准，通用设置包括 scale/speed、位置、breath、音效等。只使用该卡实际支持的字段；不得输出上游独有的 emph、inSlot、chainNext 或想象中的动作参数。
+卡片参数以本页摘要及当前组件 controls/defaults 为准，通用设置包括 scale/speed、位置、breath、音效等。只使用该卡实际支持的字段；不得输出顶层 emph、卡片 inSlot 或想象中的动作参数。只有 layout-shot 的 params.chainNext 是 K 已注册的版式衔接开关；仅用户要求两张相邻版式连续变化、且已核实布局和素材时启用，不将它当成通用参数。
 
 ## 卡片库(501 种,只能用这些 kind)
 

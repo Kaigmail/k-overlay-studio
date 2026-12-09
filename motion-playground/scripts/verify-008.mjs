@@ -12,8 +12,9 @@ const repo = path.dirname(root), skill = path.join(repo, ".claude/skills/overlay
 const output = path.join(root, "exports/verify-008");
 fs.mkdirSync(output, { recursive: true });
 const { EFFECTS } = await import(pathToFileURL(path.join(root, "src/effects/registry.ts")));
-const { parseHandoff, handoffPrompt } = await import(pathToFileURL(path.join(root, "src/overlay/handoff.ts")));
+const { parseHandoff, parsePickedOverlay, handoffPrompt } = await import(pathToFileURL(path.join(root, "src/overlay/handoff.ts")));
 const { buildCardComposition } = await import(pathToFileURL(path.join(root, "src/stage.ts")));
+const layoutGeom = await import(pathToFileURL(path.join(root, "src/effects/hud/layoutGeom.ts")));
 const results = [];
 const check = (name, test) => { test(); results.push({ name, passed: true }); };
 const srt = "1\r\n00:00:00,000 --> 00:00:10,000\r\n收入100元，其中产品60元，服务40元。\r\n\r\n2\r\n00:00:10,000 --> 00:00:20,000\r\n甲公司30元，乙公司20元，丙公司10元。\r\n\r\n3\r\n00:00:20,000 --> 00:00:30,000\r\n从100元增加20元，再减少10元，最后110元。\r\n\r\n4\r\n00:00:30,000 --> 00:00:40,000\r\n第一年10元，第二年15元，第三年12元。\r\n\r\n5\r\n00:00:40,000 --> 00:00:50,000\r\n之前是10元，现在是20元。\r\n\r\n6\r\n00:00:50,000 --> 00:01:00,000\r\n所以要区分结构、排名和变化。\r\n";
@@ -47,6 +48,28 @@ check("foreign fields and silently discarded draft metadata rejected", () => {
   for (const key of ["emph", "unknown"]) assert.throws(() => validateSkillHandoff({ ...doc, [key]: "plate" }, subtitle, "9:16"), /不支持字段/);
   for (const key of ["inSlot", "chainNext", "madeUpAction"]) assert.throws(() => validateSkillHandoff({ ...doc, cards: [card("blur-text", 0, { [key]: "a" })] }, subtitle, "9:16"), /不支持字段/);
   assert.throws(() => validateSkillHandoff({ ...doc, cards: [{ ...doc.cards[0], rel: "set_partition" }] }, subtitle, "9:16"), /不支持字段/);
+});
+check("preparation runtime rejects upstream and draft-only fields rather than silently losing intent", () => {
+  const read = (value) => parseHandoff(JSON.stringify(value), subtitle, "9:16");
+  assert.throws(() => read({ ...doc, emph: "plate" }), /不支持的字段：emph/);
+  for (const key of ["inSlot", "chainNext", "rel", "relWhy", "cue", "itemCues", "cueLand", "atCues"]) {
+    const head = doc.cards[0];
+    assert.throws(() => read({ ...doc, cards: [{ ...head, [key]: true }] }), /不支持的字段/);
+    if (key !== "inSlot") assert.throws(() => read({ ...doc, cards: [{ ...head, params: { ...head.params, [key]: true } }] }), /不支持的字段/);
+  }
+  assert.equal(read(doc).doc.cards.length, doc.cards.length);
+  const chained = { ...doc, cards: [card("layout-shot", 0, { chainNext: true }), card("layout-shot", 9, { layout: "board-circle" })] };
+  assert.equal(validateSkillHandoff(chained, subtitle, "9:16").cards[0].params.chainNext, true);
+  const imported = read(chained).doc;
+  assert.equal(imported.cards[0].params.chainNext, true);
+  const { withLayoutChain } = layoutGeom;
+  const adjacent = withLayoutChain(imported.cards, 8.9);
+  assert.equal(adjacent[0].params.__chainOut, true);
+  assert.ok(adjacent[1].params.__fromLayout);
+  const { handoff: _handoff, ...legacy } = doc;
+  const old = parsePickedOverlay(JSON.stringify({ ...legacy, emph: "plate" }), null, "9:16");
+  assert.equal(old.verified, false);
+  assert.equal(old.doc.cards.length, doc.cards.length);
 });
 check("draft normalization keeps manual edits and user lintOff", () => {
   const original = { ...card("blur-text", 0, { manualX: 12, manualY: 7, scale: 0.8, breath: false }), seg: "s1", lintOff: ["quiet-gap"] };

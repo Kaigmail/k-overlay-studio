@@ -40,10 +40,19 @@ function parseJson(text: string) {
   return raw;
 }
 
+// Only the verified handoff path rejects fields K cannot preserve. Plain legacy imports
+// stay permissive; the skill's CLI still checks every field and per-card control.
+const FOREIGN_OR_DRAFT_CARD_FIELDS = ["inSlot", "chainNext", "rel", "relWhy", "cue", "itemCues", "cueLand", "atCues"];
+function rejectUnsupported(source: object, fields: readonly string[], label: string) {
+  const key = fields.find((field) => Object.hasOwn(source, field));
+  if (key) throw new Error(`${label}包含当前交稿不支持的字段：${key}。请先规范化检查稿再交付。`);
+}
+
 function readCards(raw: ReturnType<typeof parseJson>) {
   if (Array.isArray(raw.cards)) {
     for (const [i, card] of raw.cards.entries()) {
       if (!card || typeof card.kind !== "string") throw new Error(`第 ${i + 1} 张卡片缺少类型。`);
+      rejectUnsupported(card, FOREIGN_OR_DRAFT_CARD_FIELDS, `第 ${i + 1} 张卡片`);
       const effect = EFFECTS.find((item) => item.id === card.kind);
       if (!effect) throw new Error(`交稿包含未知卡片：${card.kind}`);
       if (!Number.isFinite(card.start) || !Number.isFinite(card.end) || card.start < 0) {
@@ -53,6 +62,9 @@ function readCards(raw: ReturnType<typeof parseJson>) {
       if (!card.params || typeof card.params !== "object" || Array.isArray(card.params)) {
         throw new Error(`第 ${i + 1} 张卡片的 params 应为对象。`);
       }
+      const invalidParams = FOREIGN_OR_DRAFT_CARD_FIELDS.filter((key) => key !== "inSlot" &&
+        !Object.hasOwn(effect.defaults, key) && !effect.controls.some(control => control.key === key));
+      rejectUnsupported(card.params, invalidParams, `第 ${i + 1} 张卡片的参数`);
       for (const control of effect.controls) {
         const { key } = control;
         if (!Object.hasOwn(card.params, key)) continue;
@@ -85,6 +97,7 @@ function validateHandoff(raw: ReturnType<typeof parseJson>, subtitle: NonNullabl
   if (typeof raw.handoff.srtSha256 !== "string" || raw.handoff.srtSha256.toLowerCase() !== subtitle.sha256) {
     throw new Error("交稿的字幕内容已过时，请重新生成。");
   }
+  rejectUnsupported(raw, ["emph"], "编排");
   const { doc, warnings } = readCards(raw);
   return { doc: { ...doc, aspect }, warnings, missing: readMissing(raw.handoff.missing) };
 }
