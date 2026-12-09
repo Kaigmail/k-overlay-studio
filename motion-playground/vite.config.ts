@@ -473,20 +473,20 @@ function overlayExport(): Plugin {
                 const rendered: RenderedExport = JSON.parse(lines[lines.length - 1])
                 delete rendered.stageDir
                 prog.stage = 'publish'
-                const files = await publishExport(rendered, directory, verifyDirectory)
+                const files = await publishExport(rendered, directory, verifyDirectory, job.includeWebm === true)
                 const mov = files.mov?.path ?? null
                 const webm = files.webm?.path ?? null
                 const pngOnly = job.preset === undefined && !destination && rendered.ok && !rendered.mov && !rendered.webm
                 const errors = Object.entries(files).flatMap(([key, item]) =>
-                  item.error ? [`${key}: ${item.error}`] : [])
-                const ok = pngOnly || (rendered.ok && !!mov && !!webm && errors.length === 0)
+                  key !== "webm" && item.error ? [`${key}: ${item.error}`] : [])
+                const ok = pngOnly || (rendered.ok && !!mov && errors.length === 0)
                 finalResult = {
-                  ...rendered, ok, jobId, mov, webm, files, outputDirectory: directory,
+                  ...rendered, webmWarning: rendered.webmWarning || (files.webm?.error && "附加 WebM 失败：" + files.webm.error), ok, jobId, mov, webm, files, outputDirectory: directory,
                   sfxSheet: files.sfxSheet?.path, camNote: files.camNote?.path,
                   error: ok ? undefined : [rendered.error, ...errors].filter(Boolean).join(' '),
                 }
                 if (mov && target) Object.assign(finalResult, await deliverMov(mov, target))
-                if (mov && webm && !subtitleDestinations.has(destinationId ?? '') && ((destinationId && destination) || desktopWork)) {
+                if (mov && ok && !subtitleDestinations.has(destinationId ?? '') && ((destinationId && destination) || desktopWork)) {
                   lastDestination = { destinationId: destinationId ?? null, path: directory }
                   finalResult.lastDestination = lastDestination
                 }

@@ -190,6 +190,7 @@ type ExportFile = keyof typeof exportSuffix;
 export type RenderedExport = Partial<Record<ExportFile, string | null>> & {
   ok: boolean;
   error?: string;
+  webmWarning?: string;
   stageDir?: string;
   dir: string | null;
 };
@@ -198,11 +199,13 @@ export async function publishExport(
   files: RenderedExport,
   directory: string,
   verifyDirectory: () => Promise<void>,
+  includeWebm = false,
 ) {
   const results: Partial<Record<ExportFile, { path?: string; error?: string }>> = {};
   const source = files.mov || files.webm;
   let stem = source ? path.parse(source).name : "";
   for (const key of Object.keys(exportSuffix) as ExportFile[]) {
+    if (key === "webm" && !includeWebm) continue;
     const file = files[key];
     if (!file) {
       if (key === "mov" || key === "webm") results[key] = { error: "编码未生成此格式。" };
@@ -293,6 +296,10 @@ export function productionApi(): Plugin {
             return;
           }
           const root = await productionRoot(input.root);
+          if (action === "/round") {
+            res.end(JSON.stringify(await roundTrip(root, input)));
+            return;
+          }
           if (action === "/inspect") {
             res.end(JSON.stringify(await inspect(root, repo)));
           } else if (action === "/read" || action === "/subtitle") {
@@ -331,4 +338,57 @@ export function productionApi(): Plugin {
       });
     },
   };
+}
+
+interface RoundInput {
+  project: string; round: string; op: "send"|"read"|"archive";
+  subtitle: string; sha256: string; base?: object; origin?: object; scope?: string;
+}
+async function atomicJson(dir: string, name: string, data: unknown) {
+  const temp = path.join(dir, randomUUID()+".tmp");
+  await fs.writeFile(temp, JSON.stringify(data,null,2), {flag:"wx"});
+  await fs.rename(temp,path.join(dir,name));
+}
+
+export async function roundTrip(root: string, input: RoundInput) {
+  const {project,round,op,subtitle} = input;
+  if (![project,round].every(id=>typeof id==="string" && /^[a-f0-9-]{8,64}$/i.test(id)))
+    throw new Error("无效的项目或轮次。");
+  if (typeof subtitle!=="string" || !path.isAbsolute(subtitle) || !/\.srt$/i.test(subtitle)
+      || !(await fs.lstat(subtitle)).isFile() || sha256(await fs.readFile(subtitle))!==input.sha256)
+    throw new Error("字幕已变更，请重新选择。");
+  const parent = "Projects/overlay-studio/agent/rounds/"+project;
+  const area = await childDirectory(root,parent,op!=="read");
+  const token = { project, round, srtSha256:input.sha256 };
+  if (op==="archive" || op==="send") {
+    if (!input.base || typeof input.base!=="object") throw new Error("缺少当前编排");
+    const dir = path.join(area,round);
+    await fs.mkdir(dir);
+    const originFile = path.join(area,"origin.json");
+    try {
+      await fs.writeFile(originFile,JSON.stringify({source:input.origin?"原始编排":"首次同步稿",doc:input.origin??input.base}),{flag:"wx"});
+    } catch(error) { if(errorCode(error)!=="EEXIST") throw error; }
+    if (op==="archive") {
+      const origin = JSON.parse((await readFile(root,parent+"/origin.json")).toString());
+      const rounds = (await fs.readdir(area,{withFileTypes:true})).filter(d=>d.isDirectory() && d.name!==round).map(d=>d.name);
+      const archive = { ...token,origin,final:input.base,rounds };
+      await atomicJson(dir,"review.json",archive);
+      if(JSON.stringify(JSON.parse((await readFile(root,parent+"/"+round+"/review.json")).toString()))!==JSON.stringify(archive))
+        throw new Error("归档校验失败");
+      return {path:path.join(dir,"review.json")};
+    }
+    const identity = {...token,baseSha256:sha256(Buffer.from(JSON.stringify(input.base)))};
+    await atomicJson(dir,"base.json",input.base);
+    await atomicJson(dir,"request.json",{identity,scope:input.scope,subtitle});
+    return {path:path.join(dir,"request.json"),identity};
+  }
+  if(op!=="read") throw new Error("无效的改稿操作");
+  try {
+    const bytes = await readFile(root,parent+"/"+round+"/reply.json");
+    if(bytes.length>16*1024*1024) throw new Error("回稿过大");
+    return {reply: JSON.parse(bytes.toString()),digest:sha256(bytes)};
+  } catch(error) {
+    if(errorCode(error)==="ENOENT") return {};
+    throw error;
+  }
 }

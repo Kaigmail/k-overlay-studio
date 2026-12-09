@@ -874,3 +874,7 @@ description: 特效生成——当用户提供 SRT 字幕文件(或带时间戳�
 ## 交付方式
 
 生成后把 JSON 存为 `<视频名>-overlay.json` 交给用户，提示在 K-Overlay-Studio 准备页点「导入已有编排」。点卡片可微调参数，改完点「导出编排 JSON」。
+
+## 已有工程的局部改稿（007）
+
+收到本轮 request.json 时，读取同目录 base.json，核对字幕原始字节 SHA-256 和请求中的 srtSha256。以 scope 为本轮修改范围，保留其余卡片、ID、画幅、时间、精修、换卡历史和素材引用。数字和排名仍须有依据。仅在该轮目录先写 reply.tmp，完成后改名为 reply.json，内容为 `{"identity":请求中的完整 identity,"doc":完整 OverlayDoc v1}`，不得改写原稿或 edited。收到 review.json 且用户要求复盘时，只比较 origin.doc 与 final，提出偏好建议，不自行改偏好。

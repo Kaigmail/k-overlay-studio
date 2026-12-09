@@ -1,3 +1,7 @@
+import {RouteSelection} from "./components/RouteSelection";
+import {formatStops,parseStopInput} from "./effects/hud/demoTourRoute";
+import { RoundPanel } from "./components/RoundPanel";
+import { swapKind } from "./overlay/swap";
 import { cardGroup, frameOf, moveBox, own, paintCards, placementParams, preserveGroupOrder, resizeBox, writePlacement, SCALE_STEP, type CardLayout } from "./overlay/placement";
 import type { CardPlacement } from "./overlay/refinement";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -110,6 +114,7 @@ export default function App() {
   // 导出透明动效层
   const [exporting, setExporting] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [includeWebm, setIncludeWebm] = useState(false);
   const [streamFrames, setStreamFrames] = useState(false);
   const [parallelFrames, setParallelFrames] = useState(false);
   const [exportChoice, setExportChoice] = useState<{ aspect: Aspect; preset: ExportPreset }>();
@@ -885,15 +890,31 @@ export default function App() {
     }
   };
 
-  // 更换选中卡片的特效类型(时间/落位保留,参数回到新卡默认值)
-  const handleCardKindChange = (kind: string) => {
-    if (!selCard || selCard.kind === kind) return;
-    const effect = EFFECTS.find((item) => item.id === kind);
-    if (!effect) return;
+  const [selectedStop,setSelectedStop] = useState(0);
+  useEffect(()=>setSelectedStop(0),[selCardId]);
+  const changeRoute = (key:string,value:unknown) => {
+    if(!selCard || selCard.kind!=="demo-tour") return;
+    if(key==="routeSelect" || key==="routeBegin") setSelectedStop(Number(value));
+    if(key==="routeBegin") return beginEdit("route:"+selCard.id);
+    if(key==="routeEnd") return finishEdit(value===true);
+    if(key==="routeDelete"){
+      const stops=parseStopInput(String(selCard.params.stops??""));
+      const names=String(selCard.params.stopNames??"").split("\n");
+      setSelectedStop(i=>Math.max(0,i>=Number(value)?i-1:i));
+      stops.splice(Number(value),1); names.splice(Number(value),1);
+      return updateCardParams(selCard.id,{stops:formatStops(stops),stopNames:names.join("\n")});
+    }
+    if(key==="routePatch") return updateCardParams(selCard.id,value as Record<string,unknown>);
+    if(key==="stops"){
+      const stops=parseStopInput(String(value));
+      const names=String(selCard.params.stopNames??"").split("\n");
+      updateCardParams(selCard.id,{stops:value,stopNames:stops.map((_,i)=>names[i]??"").join("\n")});
+    }
+  };
+  const handleCardKindChange = (kind: string, original = false) => {
+    if (!selCard) return;
     finishEdit(true);
-    editOverlay((doc) => withOverlayCards(doc, doc.cards.map((card) => card.id === selCard.id ? {
-      ...card, kind, params: { ...effect.defaults, ...placementParams(kind, card.params) },
-    } : card)));
+    editOverlay(doc => swapKind(doc, selCard.id, kind, original));
   };
 
   const getLayout = (id: string) => layoutRef.current.get(id);
@@ -1283,6 +1304,7 @@ export default function App() {
       alert("时间轴上还没有卡片:先 📥 导入 JSON,或去 ✨ 效果库 ➕ 加入卡片。");
       return;
     }
+    setIncludeWebm(false);
     setExportOpen(true);
   };
 
@@ -1325,7 +1347,7 @@ export default function App() {
         speed: animSpeed,
         videoScale,
         parallelFrames,
-        streamFrames,
+        streamFrames, includeWebm,
         compositionCam: videoUrl, // 跟随构图移动的是预览主视频，编排的 cam 仍供运镜卡使用。
         preset,
         destinationId: activeExportDirectory?.destinationId,
@@ -1358,7 +1380,7 @@ export default function App() {
       if (data.ok) {
         if ("Notification" in window && Notification.permission === "granted")
           new Notification("✅ 动效层导出完成", {
-            body: "透明 MOV 和 WebM 已就绪",
+            body: data.webm ? "透明 MOV 与 WebM 已就绪" : "透明 MOV 已就绪",
           });
       } else if (activeExportDirectory && /目录.*(失效|不可写)/.test(String(data.error))) {
         setDirectoryError("所选目录已失效或不可写，请重新选择或使用默认目录。");
@@ -1369,7 +1391,7 @@ export default function App() {
       setDelivery({
         path: data.mov, webm: data.webm, broll: data.delivered, brollError: data.deliveryError,
         retry: data.retry, camNote: data.camNote, sfxSheet: data.sfxSheet,
-        error: data.ok ? undefined : raw.slice(Math.max(0, reason)),
+        error: data.ok ? data.webmWarning : raw.slice(Math.max(0, reason)),
       });
     } catch (e) {
       alert(`❌ 导出失败:${e}`);
@@ -1618,6 +1640,11 @@ export default function App() {
         </div>
       )}
       <TopBar
+        roundPanel={draftProject && overlay && !example && <RoundPanel key={draftProject.id}
+          project={draftProject.id} context={production} origin={originRef.current}
+          disabled={!!trialAspect || exporting || saving}
+          current={()=>snapRef.current.draftProject?.id===draftProject.id ? snapRef.current.overlay : null}
+          apply={next=>{finishEdit(true);setPlaying(false);editOverlay(()=>next)}}/>}
         productionName={subtitleOutput ? production?.subtitle?.name : production?.directory.name}
         aspect={trialAspect ?? (overlay ? aspectOfDoc(overlay) : "9:16")}
         trial={!!trialAspect}
@@ -1665,7 +1692,7 @@ export default function App() {
           directory: activeExportDirectory?.path ?? defaultDirectory,
           directoryError,
           directoryUnavailable,
-          streamFrames,
+          streamFrames, includeWebm, onWebm: setIncludeWebm,
           onStreamFrames: setStreamFrames,
           parallelFrames,
           onParallelFrames: setParallelFrames,
@@ -1761,6 +1788,7 @@ export default function App() {
         onExport={openExport}
       />
 
+      <RouteSelection.Provider value={selectedStop}>
       <main className="stage-col">
         <Canvas
           effect={effect}
@@ -1801,6 +1829,7 @@ export default function App() {
           }}
           onNudge={handleNudge}
           onPickCard={selectCard}
+          onRoute={changeRoute}
           selectedCardId={selCardId}
         />
       </main>
@@ -1818,6 +1847,7 @@ export default function App() {
         onLayer={handleCardLayer}
         layer={layerInfo}
         onTimeChange={handleCardTimeChange}
+        onRoute={inEdit ? changeRoute : undefined}
         onKindChange={handleCardKindChange}
         onDelete={handleDeleteCard}
         onResetPlacement={inEdit && selCard ? () => resetCardPlacement(selCard.id) : undefined}
@@ -1836,6 +1866,7 @@ export default function App() {
         addAt={curT}
         addSec={addSecFor(selectedId)}
       />
+      </RouteSelection.Provider>
       </div>
 
         <TimelineBar

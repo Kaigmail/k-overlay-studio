@@ -2324,3 +2324,8 @@ input[type="range"]::-moz-range-thumb {
   transform: translateX(-50%);
   cursor: grab;
 }
+
+.tour-preview .dtr-route-stop {width:24px;height:24px;border-width:2px;font-size:12px}
+.tour-preview .dtr-route-stop small,.tour-preview .dtr-route-help {display:none}
+
+.dtr-route-stop[aria-pressed="true"], .ctrl[aria-label="巡览路线"] button[aria-pressed="true"] { outline: 2px solid #ffbd58; outline-offset: 2px; }

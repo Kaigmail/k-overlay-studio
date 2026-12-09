@@ -39,13 +39,14 @@ const {
   keepFrames = false, // true = 保留 PNG 中间目录
   stageOnly = false,
   parallelFrames = false,
-  streamFrames = false,
+  streamFrames = false, includeWebm = false,
 } = job;
 
 // 画布跟随编排(Kai fork · P1 双画布):doc.aspect = "9:16" → 1080×1920 竖屏,
 // 缺省/其余 → 1920×1080 横屏(原版行为)。必须与页面侧一致(ExportView 里
 // setStage(aspectOfDoc(doc))),否则 viewport 和页面画布尺寸对不上、成片拉伸。
 if (typeof parallelFrames !== "boolean") throw new Error("并行渲染设置必须为布尔值。");
+if (typeof includeWebm !== "boolean") throw new Error("附加 WebM 设置必须为布尔值。");
 if (typeof streamFrames !== "boolean") throw new Error("边渲染边编码设置必须为布尔值。");
 const parallel = planParallelFrames(doc, parallelFrames);
 const ffmpeg = spawnSync("ffmpeg", ["-version"], { encoding: "utf8" });
@@ -105,7 +106,7 @@ function freeBytes(dir) {
     return Infinity;
   }
 }
-const needBytes = duration * ((streaming.enabled ? 0 : 14) + 29) * 1024 * 1024 + 2 * 1024 ** 3;
+const needBytes = duration * ((streaming.enabled ? 0 : 14) + 29 + (includeWebm ? 2 : 0)) * 1024 * 1024 + 2 * 1024 ** 3;
 const gb = (n) => (n / 1024 ** 3).toFixed(1);
 
 // 工作目录 exports/<名称>-<时间戳>/(PNG 序列等中间产物)
@@ -426,15 +427,15 @@ try {
     };
   });
   if (parallel.requested) console.log(`parallel render: ${parallel.workers} page(s)${parallel.reason ? `，${parallel.reason}` : ""}`);
-  if (streaming.requested) console.log(streaming.enabled ? "stream encoding: MOV + WebM" : `stream encoding: ${streaming.reason}`);
+  if (streaming.requested) console.log(streaming.enabled ? (includeWebm ? "stream encoding: MOV + WebM" : "stream encoding: MOV") : `stream encoding: ${streaming.reason}`);
   const streamFiles = streaming.enabled ? {
     mov: path.join(outDir, `${name}-${stamp}.mov`),
-    webm: path.join(outDir, `${name}-${stamp}.webm`),
+    webm: includeWebm && path.join(outDir, `${name}-${stamp}.webm`),
   } : null;
   if (streamFiles) {
     pngStream = createPngStream({ fps: FPS_ARG, frames: totalFrames, formats: {
       MOV: [...encoderArgs.MOV, streamFiles.mov],
-      WebM: [...encoderArgs.WebM, streamFiles.webm],
+      ...(includeWebm ? { WebM: [...encoderArgs.WebM, streamFiles.webm] } : {}),
     } });
   }
   console.log(`rendering frames: ${totalFrames}`);
@@ -461,10 +462,11 @@ try {
   };
   const encodeStartedAt = performance.now();
   if (pngStream) {
-    console.log("composing MOV and WebM: draining PNG stream...");
-    await pngStream.finish();
+    console.log("composing MOV: draining PNG stream...");
+    result.webmWarning = await pngStream.finish();
     result.mov = streamFiles.mov;
-    result.webm = streamFiles.webm;
+    if (includeWebm && !result.webmWarning) result.webm = streamFiles.webm;
+    else if (streamFiles.webm) fs.rmSync(streamFiles.webm, { force: true });
   } else if (hasFfmpeg) {
     const seq = path.join(outDir, "frame_%06d.png");
     const seqArgs = ["-y", "-framerate", FPS_ARG, "-start_number", "0", "-i", seq];
@@ -480,14 +482,15 @@ try {
       result.error = `MOV 合成失败(磁盘还剩 ${gb(freeBytes(ROOT))}GB),半截文件已删除`;
       console.error(`\n【导出失败原因】${result.error}`);
     }
-    console.log("composing WebM (VP9 alpha)...");
-    const webm = path.join(finalDir, `${name}-${stamp}.webm`);
-    const r2 = spawnSync("ffmpeg", [...seqArgs, ...encoderArgs.WebM, webm], { stdio: "ignore" });
-    if (r2.status === 0 && fs.existsSync(webm)) result.webm = webm;
-    else {
-      fs.rmSync(webm, { force: true });
-      result.ok = false;
-      result.error = [result.error, "WebM 合成失败，半截文件已删除。"].filter(Boolean).join(" ");
+    if (includeWebm && result.mov) {
+      console.log("composing WebM (VP9 alpha)...");
+      const webm = path.join(finalDir, `${name}-${stamp}.webm`);
+      const r2 = spawnSync("ffmpeg", [...seqArgs, ...encoderArgs.WebM, webm], { stdio: "ignore" });
+      if (r2.status === 0 && fs.existsSync(webm)) result.webm = webm;
+      else {
+        fs.rmSync(webm, { force: true });
+        result.webmWarning = "WebM 合成失败，MOV 已保留。";
+      }
     }
   } else {
     console.log("ffmpeg not found — skip video composing, PNG sequence only");

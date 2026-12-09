@@ -1,3 +1,5 @@
+import {RouteSelection} from "../../components/RouteSelection";
+import {useContext} from "react";
 import { parseStopInput, parseStops, formatStops, round1, clamp, type TourStop } from "./demoTourRoute";
 import type { CSSProperties } from "react";
 import type { EffectDef, EffectProps } from "../types";
@@ -113,7 +115,7 @@ function tourTransform(stops: TourStop[], tourSec: number, elapsed: number, tilt
 }
 
 /** 路线编辑层:点击加站、拖动挪站、滚轮缩放、双击删除(原版和精修版共用,DOM 不变) */
-function RouteEditor({
+export function RouteEditor({
   editStops,
   markZoom,
   onParamChange,
@@ -122,6 +124,7 @@ function RouteEditor({
   markZoom?: number;
   onParamChange: (key: string, value: unknown) => void;
 }) {
+  const selected=useContext(RouteSelection);
   return (
     <div
       className="dtr-route-editor"
@@ -143,6 +146,7 @@ function RouteEditor({
             z: clamp(Number(markZoom) || 1.6, 1, 3),
           },
         ];
+        onParamChange("routeSelect", next.length-1);
         onParamChange("stops", formatStops(next));
       }}
     >
@@ -157,6 +161,7 @@ function RouteEditor({
         <button
           type="button"
           key={index}
+          aria-pressed={selected===index}
           className="dtr-route-stop"
           style={{ left: `${clamp(50 + stop.x, 0, 100)}%`, top: `${clamp(50 + stop.y, 0, 100)}%` }}
           title={`第 ${index + 1} 站 · ${stop.z}× · 拖动调整，滚轮缩放，双击删除`}
@@ -166,6 +171,7 @@ function RouteEditor({
             e.stopPropagation();
             const marker = e.currentTarget;
             const editor = marker.parentElement as HTMLDivElement;
+            onParamChange("routeBegin", index);
             marker.setPointerCapture(e.pointerId);
             const move = (ev: PointerEvent) => {
               const r = editor.getBoundingClientRect();
@@ -180,7 +186,8 @@ function RouteEditor({
               );
               onParamChange("stops", formatStops(next));
             };
-            const up = () => {
+            const up = (event: PointerEvent) => {
+              onParamChange("routeEnd", event.type === "pointerup");
               marker.removeEventListener("pointermove", move);
               marker.removeEventListener("pointerup", up);
               marker.removeEventListener("pointercancel", up);
@@ -200,7 +207,7 @@ function RouteEditor({
           onDoubleClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            onParamChange("stops", formatStops(editStops.filter((_, i) => i !== index)));
+            onParamChange("routeDelete", index);
           }}
         >
           <span>{index + 1}</span>
@@ -216,7 +223,7 @@ function RouteEditor({
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            onParamChange("stops", "");
+            onParamChange("routePatch", {stops:"",stopNames:""});
           }}
         >
           清空路线
