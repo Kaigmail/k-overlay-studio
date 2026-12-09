@@ -70,6 +70,13 @@
 .production-panel li textarea { margin-top: 8px; }
 .production-path { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; }
 .production-field { padding-top: 10px; border-top: 1px solid var(--production-line); }
+.production-panel .production-preference-toggle, .production-preference-toggle {
+  display: flex; align-items: center; gap: 7px; cursor: pointer;
+}
+.production-prep .production-preference-toggle input { width: auto; padding: 0; }
+.production-field summary { cursor: pointer; }
+.tb-prefs-pop .production-field { padding: 7px 0; }
+.tb-prefs-pop .production-field small { display: block; margin-top: 3px; white-space: normal; }
 .production-result ul { padding-left: 20px; color: #f2c48d; }
 .production-panel .production-status { color: var(--production-mint); }
 .production-panel .production-error { color: #ffac9d; }

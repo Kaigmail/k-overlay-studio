@@ -3,6 +3,7 @@ import type { CardPlacement } from "./overlay/refinement";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Preparation } from "./components/Preparation";
+import { SkillSyncSetting, useSkillSyncSettings } from "./components/SkillSyncSetting";
 import { productionRequest, subtitleOutputRequest, type DesktopHost, type OutputDirectory, type ProductionContext } from "./overlay/production";
 import { draftTime, readDraft, useLocalDraft, type DraftProject } from "./overlay/useLocalDraft";
 import { Sidebar } from "./components/Sidebar";
@@ -56,6 +57,7 @@ function sourceChanged(previous: ProductionContext | null, next: ProductionConte
 }
 
 export default function App() {
+  const skillSyncSettings = useSkillSyncSettings();
   const [screen, setScreen] = useState<"prepare" | "edit">("prepare");
   const [example, setExample] = useState(false);
   const [started, setStarted] = useState(false);
@@ -1572,7 +1574,7 @@ export default function App() {
   return (
     <>
     <div hidden={screen !== "prepare"}>
-      <Preparation key={preparationKey} desktopHost={exportHost} hasEditor={started} savedDraft={draft.saved} applied={applied}
+      <Preparation key={preparationKey} skillSyncSetting={<SkillSyncSetting {...skillSyncSettings} />} desktopHost={exportHost} hasEditor={started} savedDraft={draft.saved} applied={applied}
         onResume={enterEditor} onManual={startManual} onApply={applyCandidate} onImport={handleImportJson}
         onDemo={handleLoadDemo} onRestore={restoreDraft} />
     </div>
@@ -1618,6 +1620,7 @@ export default function App() {
         </div>
       )}
       <TopBar
+        skillSyncSetting={<SkillSyncSetting {...skillSyncSettings} />}
         productionName={subtitleOutput ? production?.subtitle?.name : production?.directory.name}
         aspect={trialAspect ?? (overlay ? aspectOfDoc(overlay) : "9:16")}
         trial={!!trialAspect}

@@ -37,7 +37,7 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
 | `motion-playground/src/overlay/` | 编排 JSON 的类型、解析(`parseOverlay` 会把卡定义默认值合并进 params)、lint |
 | `motion-playground/src/ExportView.tsx` | 导出视图(无头 Chrome 逐帧渲染的入口) |
 | `motion-playground/scripts/export-frames.mjs` | 导出脚本:读 job JSON `{doc, fps, duration, base}`,画布跟随 doc.aspect |
-| `.claude/.agents/.codebuddy/.workbuddy/skills/overlay-fx-generator/` | AI 编排 skill 四入口,内容必须保持一致;`我的偏好.md` 是仓库主人的定版规则 |
+| `.claude/.agents/.codebuddy/.workbuddy/skills/overlay-fx-generator/` | AI 编排 skill 四入口，公共内容必须保持一致；`我的偏好.md` 是仓库主人的定版规则 |
 
 20 张卡全部是 `selfPosition`:落位 = hud.css 共享锚点 + 卡内几何常量,**没有槽位系统**。
 
@@ -54,8 +54,7 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
    新卡同样处理。竖屏预览和导出都用同一套落位约束，居中卡进脸下带。
 5. **改卡必同步**:改卡表、默认文案、卡参数后跑 `npm run sync:cards`,
    并保证 `check:cards` 通过(它会校验四个 skill 入口一致)。
-6. **《我的偏好.md》四份保持一致且必须入库**:根 `.gitignore` 已加 fork 例外放行;
-   不要恢复原版「偏好只留本机」的忽略规则。
+6. **公共 Skill 四入口一致；个人偏好按本机全局同步开关处理**：开启时从 Claude 入口同步，关闭时同步和检查都跳过《我的偏好.md》。保留现有 Git 跟踪规则，不因开关自动移除、提交或推送个人文件。
 7. **字体定版**:默认 `--hud-font` 栈思源优先(Noto Sans SC / Source Han Sans SC / 思源黑体 / 苹方 / 雅黑);
    字体文件本身不入库(授权原因),靠使用者放进 `src/assets/fonts/` 或系统安装。
 8. **编排内容可信**:skill 生成编排 JSON 时,卡面数字/涨跌幅/排名必须来自字幕稿或可核查来源,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ACCENT_OPTIONS } from "../effects/hud/accent";
 import { CUSTOM_FONTS } from "../fonts";
@@ -64,6 +64,7 @@ interface TopBarProps {
   onConfirmAspect: () => void;
   onCancelAspect: () => void;
   onPreparation: () => void;
+  skillSyncSetting?: ReactNode;
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
@@ -224,6 +225,7 @@ export function TopBar({
   onConfirmAspect,
   onCancelAspect,
   onPreparation,
+  skillSyncSetting,
   onUndo,
   onRedo,
   canUndo,
@@ -512,6 +514,7 @@ export function TopBar({
               </div>
 
               <div className="tb-prefs-kicker">仅编辑时可见 · 不影响导出</div>
+              {skillSyncSetting}
 
               {/* 风格/配色本来摆在顶栏里,两个下拉占掉近 300px —— 控件大一档的
                   Material/终端/粗野一上身,读数区就被挤没了。外观是设一次就不动的

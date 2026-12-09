@@ -53,7 +53,7 @@ const escape = (value) => String(value ?? "").replaceAll("|", "/").replace(/\r?\
 
 /** 每组的编排提示:影响 AI 选卡优先级,人工维护 */
 const GROUP_NOTES = {
-  "常驻层": "每期必配,画面没有一帧「没人管」",
+  "常驻层": "按本期与个人偏好选配,不机械填满画面",
   "证据实证": "语义可视化核心,优先选用",
   "数据指标": "有具体数字时用,别拿它讲概念",
   "对比取舍": "两个东西对撞/否定一个立一个",
@@ -62,7 +62,7 @@ const GROUP_NOTES = {
   "教程标注": "讲界面、解释术语、给提示",
   "文字进场": "纯文字的进场方式,内容轻时用",
   "人物锚定": "效果直接「碰」人物,会盖住脸,交付时提醒抠像",
-  "场景 · 运镜": "独占全屏,勿与其他卡同屏,时长跟整段走",
+  "场景 · 运镜": "核对素材和实际构图,仅按该卡支持的方式叠加",
   "场景 · B-roll": "全屏背景板,只配 B-roll 段落",
 };
 
@@ -119,7 +119,9 @@ function buildSection(groups, old) {
       const use = prev?.use || c.desc;
       const when = prev?.when || c.desc || c.name;
       const params = prev?.params || (c.params.length ? c.params.join("、") : "—");
-      out.push(`| \`${c.id}\` | ${escape(use)} | ${escape(when)} | ${escape(params)} | 分类：${escape(c.pack?.name ?? "通用")} / ${escape(c.usage ?? g.title)} |`);
+      const composition = c.vTier === "half" || c.vTier === "full"
+        ? `${c.vTier}（仅 followCardComposition:true 启用）` : "默认 K 构图";
+      out.push(`| \`${c.id}\` | ${escape(use)} | ${escape(when)} | ${escape(params)} | 分类：${escape(c.pack?.name ?? "通用")} / ${escape(c.usage ?? g.title)} · 构图建议：${composition} |`);
     }
     out.push("");
   }
@@ -132,6 +134,7 @@ const groups = EFFECT_GROUPS.map(({ title, effects }) => ({
     id: effect.id,
     name: effect.name,
     desc: effect.description,
+    vTier: effect.vTier,
     params: effect.controls.filter((control) => !effect.hideControls?.includes(control.key))
       .map(({ key, label }) => "`" + key + "`(" + label + ")"),
     ...indexOf(effect),
