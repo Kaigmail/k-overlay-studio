@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { readSkillSettings, setSkillPreferenceSync } from "./skill-settings.mjs";
 import fs from "node:fs/promises";
 import { constants } from "node:fs";
 import type { IncomingMessage } from "node:http";
@@ -274,6 +275,14 @@ export function productionApi(): Plugin {
           }
           const input = JSON.parse(body);
           const action = req.url;
+          if (action === "/skill-settings") {
+            if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("编排设置请求无效。");
+            const settings = Object.hasOwn(input, "syncPersonalPreferences")
+              ? setSkillPreferenceSync(input.syncPersonalPreferences)
+              : readSkillSettings();
+            res.end(JSON.stringify(settings));
+            return;
+          }
           if (action === "/retry-mov") {
             const item = pending.get(input.retry);
             if (!item) throw new Error("找不到待交付成片，请查看原 MOV 路径。");

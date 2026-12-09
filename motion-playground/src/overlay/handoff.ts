@@ -3,9 +3,11 @@ import { EFFECTS } from "../effects/registry";
 import type { ProductionContext } from "./production";
 import { acceptsCardParam, parseOverlay } from "./types";
 
-export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect: Aspect, brief: string, media: string, externalSubtitle = false) {
+export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect: Aspect, brief: string, media: string, externalSubtitle = false, applyPersonalPreferences = true) {
   if (!subtitle) return "";
   const originalSubtitle = subtitle.relative === subtitle.name;
+  const rules = applyPersonalPreferences ? directory.rules : directory.rules.filter((file) =>
+    !/[\\/](?:我的偏好|经验规则)\.md$|^(?:我的偏好|经验规则)\.md$/.test(file));
   return [
     "请为这期视频编排 K-Overlay-Studio 动效。先读下列规则及所选 SRT，先分段，再使用现有卡选配，事实和数字须来自字幕或可核查素材。",
     `${originalSubtitle ? "本期输出目录" : "本期目录"}：${directory.root}`,
@@ -19,7 +21,10 @@ export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect
     `本期要求：${brief.trim() || "按规则及偏好编排"}`,
     "默认按精编流程先分节拍、盘点素材，再按语义与真实能力检索卡库；明确要求快排时才简化时间精修，选卡范围不缩小。交付时说明素材待补项、检查结果，以及关键动作使用词级或句级对齐。仅有 SRT 时如实使用句级精度。",
     "规则及偏好文件：",
-    ...directory.rules,
+    applyPersonalPreferences
+      ? "本期应用我的偏好：开启。读取已确认的个人偏好。"
+      : "本期应用我的偏好：关闭。只用 K 的中性默认与本期明确要求，不读取、不引用、不更新《我的偏好.md》或《经验规则.md》，不使用其中保存的风格预设、模板和历史取舍。这条本期设置优先于下列文档内要求读取个人偏好的通用规则；K 安全区、可信内容和交稿协议照常生效。",
+    ...rules,
     "",
     "写稿前重新计算 SRT 原始字节 SHA-256。如已变化，停下并请我重新复制指令。",
     `只交付这一份文件：${directory.agent}`,
