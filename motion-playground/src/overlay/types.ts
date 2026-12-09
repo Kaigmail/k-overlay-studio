@@ -109,7 +109,7 @@ export function withOverlayCards(doc: OverlayDoc, cards: OverlayCard[]): Overlay
  *
  * 只有「连 cards 数组都没有」这类根本不是编排的输入才整份拒绝。
  */
-export function parseOverlay(raw: unknown): {
+export function parseOverlay(raw: unknown, { preserveCardOrder = false } = {}): {
   doc?: OverlayDoc;
   error?: string;
   warnings?: string[];
@@ -184,7 +184,7 @@ export function parseOverlay(raw: unknown): {
       }
       cards.push(card);
     }
-    cards.sort((a, b) => a.start - b.start);
+    if (!preserveCardOrder) cards.sort((a, b) => a.start - b.start);
     // 一张都不认识:多半不是「少几张卡」,而是拿错了文件或者版本对不上。
     // 这种情况给整份错误比给一份空编排有用 —— 空编排会让人以为文件是空的。
     if (!cards.length && dropCount.size)

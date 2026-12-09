@@ -14,6 +14,7 @@ export function RoundPanel({project,context,origin,current,apply,disabled}:Props
   const key="overlayStudioRound:"+project;
   const [ticket,setTicket]=useState(()=>restore(key));
   const [scope,setScope]=useState("");
+  const [archiveDirectory,setArchiveDirectory]=useState("");
   const [status,setStatus]=useState("");
   const [busy,setBusy]=useState(false);
   const [ready,setReady]=useState(false);
@@ -48,7 +49,8 @@ export function RoundPanel({project,context,origin,current,apply,disabled}:Props
       if(op==="send"||op==="archive"){
         const round=crypto.randomUUID();
         const source={project,round,root:info.root,subtitle:info.subtitle,sha256:info.sha256};
-        const {identity,path}=await ask(op,{...source,base,scope,origin:origin?.cards.length?origin:null});
+        const {identity,path}=await ask(op,{...source,base,scope,origin:origin?.cards.length?origin:null,
+          ...(op==="archive" && archiveDirectory.trim() ? {archiveDirectory:archiveDirectory.trim()} : {})});
         if(op==="archive"){setStatus("已归档，可交给 AI 复盘："+path);return}
         const next={...source,identity,path,fingerprint:await fingerprint(base)};
         localStorage.setItem(key,JSON.stringify(next));
@@ -72,6 +74,10 @@ export function RoundPanel({project,context,origin,current,apply,disabled}:Props
       <h2>AI 往返改稿</h2>
       {!info && <p>请在准备页关联本期目录和 SRT，或手动导入 JSON。</p>}
       <textarea className="ctrl-input" rows={3} placeholder="只修改第 8 张卡的文案，其他内容保持原样" value={scope} onChange={e=>setScope(e.target.value)}/>
+      {info && (context?.directory.temporary || !context) && <label>归档目录（仅 SRT 导入时必填）
+        <input className="ctrl-input" value={archiveDirectory} onChange={e=>setArchiveDirectory(e.target.value)}
+          placeholder="填入已存在的本机文件夹完整路径" />
+      </label>}
       <div className="production-actions">
         <button disabled={!info||busy||!scope.trim()} onClick={()=>void run("send")}>{ticket?"用当前稿重新同步":"同步给 AI"}</button>
         <button disabled={!info||busy} onClick={()=>void run("archive")}>归档本期</button>

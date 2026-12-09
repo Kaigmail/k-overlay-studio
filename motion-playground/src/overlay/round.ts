@@ -27,7 +27,7 @@ export function review(base:OverlayDoc, ticket:Ticket, data:ResponseFile) {
     if(!c.params || typeof c.params!=="object" || Array.isArray(c.params)) throw Error("缺少有效的卡片参数："+c.id);
     ids.add(c.id);
   }
-  const result=parseOverlay({...raw,cards:raw.cards.map(c=>({...c,history:undefined}))});
+  const result=parseOverlay({...raw,cards:raw.cards.map(c=>({...c,history:undefined}))}, { preserveCardOrder: true });
   if(!result.doc || result.dropped?.length || result.warnings?.length)
     throw Error(result.error || result.warnings?.join("，") || "回稿包含未知卡片。");
   const doc=result.doc;

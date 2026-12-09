@@ -122,7 +122,7 @@ export async function importSubtitleBytes(name: unknown, bytes: Buffer, repo: st
   const root = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), IMPORT_PREFIX));
   const word = await childDirectory(root, WORD, true);
   await fs.writeFile(path.join(word, name), bytes, { flag: "wx" });
-  return inspect(root, repo);
+  return { ...await inspect(root, repo), temporary: true };
 }
 
 async function importedSubtitleRoot(input: unknown) {
@@ -342,7 +342,7 @@ export function productionApi(): Plugin {
 
 interface RoundInput {
   project: string; round: string; op: "send"|"read"|"archive";
-  subtitle: string; sha256: string; base?: object; origin?: object; scope?: string;
+  subtitle: string; sha256: string; base?: object; origin?: object; scope?: string; archiveDirectory?: string;
 }
 async function atomicJson(dir: string, name: string, data: unknown) {
   const temp = path.join(dir, randomUUID()+".tmp");
@@ -358,12 +358,24 @@ export async function roundTrip(root: string, input: RoundInput) {
       || !(await fs.lstat(subtitle)).isFile() || sha256(await fs.readFile(subtitle))!==input.sha256)
     throw new Error("字幕已变更，请重新选择。");
   const parent = "Projects/overlay-studio/agent/rounds/"+project;
+  let archiveRoot = root;
+  if (op === "archive") {
+    const temp = await fs.realpath(os.tmpdir());
+    const relative = path.relative(temp, root);
+    const imported = !path.isAbsolute(relative) && !relative.includes(path.sep) && relative.startsWith(IMPORT_PREFIX);
+    if (imported) {
+      if (typeof input.archiveDirectory !== "string" || !input.archiveDirectory.trim()) throw new Error("仅 SRT 模式请填写持久归档目录。");
+      archiveRoot = await productionRoot(input.archiveDirectory);
+      const destination = path.relative(temp, archiveRoot);
+      if (!path.isAbsolute(destination) && destination !== ".." && !destination.startsWith(".."+path.sep))
+        throw new Error("归档目录不能位于系统临时目录。");
+      await fs.access(archiveRoot, constants.W_OK);
+    }
+  }
   const area = await childDirectory(root,parent,op!=="read");
   const token = { project, round, srtSha256:input.sha256 };
   if (op==="archive" || op==="send") {
     if (!input.base || typeof input.base!=="object") throw new Error("缺少当前编排");
-    const dir = path.join(area,round);
-    await fs.mkdir(dir);
     const originFile = path.join(area,"origin.json");
     try {
       await fs.writeFile(originFile,JSON.stringify({source:input.origin?"原始编排":"首次同步稿",doc:input.origin??input.base}),{flag:"wx"});
@@ -372,11 +384,16 @@ export async function roundTrip(root: string, input: RoundInput) {
       const origin = JSON.parse((await readFile(root,parent+"/origin.json")).toString());
       const rounds = (await fs.readdir(area,{withFileTypes:true})).filter(d=>d.isDirectory() && d.name!==round).map(d=>d.name);
       const archive = { ...token,origin,final:input.base,rounds };
+      const outputArea = archiveRoot === root ? area : await childDirectory(archiveRoot,parent,true);
+      const dir = path.join(outputArea,round);
+      await fs.mkdir(dir);
       await atomicJson(dir,"review.json",archive);
-      if(JSON.stringify(JSON.parse((await readFile(root,parent+"/"+round+"/review.json")).toString()))!==JSON.stringify(archive))
+      if(JSON.stringify(JSON.parse((await readFile(archiveRoot,parent+"/"+round+"/review.json")).toString()))!==JSON.stringify(archive))
         throw new Error("归档校验失败");
       return {path:path.join(dir,"review.json")};
     }
+    const dir = path.join(area,round);
+    await fs.mkdir(dir);
     const identity = {...token,baseSha256:sha256(Buffer.from(JSON.stringify(input.base)))};
     await atomicJson(dir,"base.json",input.base);
     await atomicJson(dir,"request.json",{identity,scope:input.scope,subtitle});

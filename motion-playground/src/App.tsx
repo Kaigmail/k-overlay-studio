@@ -339,7 +339,7 @@ export default function App() {
     try {
       const { raw, saved } = readDraft();
       if (!saved) throw new Error("没有可恢复的草稿。");
-      const result = saved.overlay ? parseOverlay(saved.overlay) : null;
+      const result = saved.overlay ? parseOverlay(saved.overlay, { preserveCardOrder: true }) : null;
       if (result?.error) throw new Error(result.error);
       const doc = result?.doc ?? { version: 1 as const, aspect: "9:16" as const, cards: [] };
       const lines = Array.isArray(saved.srt) && saved.srt.length ? saved.srt : null;

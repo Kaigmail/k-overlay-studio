@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {randomUUID,createHash} from "node:crypto";
-import {mkdtempSync,writeFileSync,readFileSync,existsSync,mkdirSync} from "node:fs";
+import {mkdtempSync,writeFileSync,readFileSync,existsSync,mkdirSync,rmSync,realpathSync} from "node:fs";
 import {resolve,dirname,join} from "node:path";
 import {createPngStream} from "../png-stream.mjs";
-import {roundTrip,publishExport} from "../production-api.ts";
+import {importSubtitleBytes,roundTrip,publishExport} from "../production-api.ts";
 mkdirSync("exports",{recursive:true});
 const root=mkdtempSync(resolve("exports","007-tests-"));
 const subtitle=join(root,"test.srt");
@@ -27,6 +27,35 @@ const archive=await roundTrip(root,{...input,op:"archive",round:randomUUID()});
 assert.equal(JSON.parse(readFileSync(archive.path)).rounds.length,2);
 await assert.rejects(roundTrip(root,{...input,op:"send",round:"../escape"}));
 console.log("rounds, malformed reply, stale SRT, traversal, archive OK");
+// Use a scoped temp root plus a separate location selected by the user.
+const isolatedTemp=join(root,"system-temp");
+const durable=join(root,"selected-archive");
+mkdirSync(isolatedTemp); mkdirSync(durable);
+const envKeys=["TMPDIR","TMP","TEMP"];
+const priorEnv=Object.fromEntries(envKeys.map(key=>[key,process.env[key]]));
+try {
+  for(const key of envKeys)process.env[key]=isolatedTemp;
+  const imported=await importSubtitleBytes("archive.srt",readFileSync(subtitle),root);
+  const selected=imported.subtitles[0];
+  const importedInput={...input,subtitle:selected.path,sha256:selected.sha256};
+  const sent=await roundTrip(imported.root,{...importedInput,round:randomUUID(),op:"send"});
+  const arch={...importedInput,round:randomUUID(),op:"archive"};
+  await assert.rejects(roundTrip(imported.root,arch),/持久归档目录/);
+  await assert.rejects(roundTrip(imported.root,{...arch,archiveDirectory:isolatedTemp}),/系统临时目录/);
+  await assert.rejects(roundTrip(imported.root,{...arch,archiveDirectory:join(durable,"missing")}));
+  const saved=await roundTrip(imported.root,{...arch,archiveDirectory:durable});
+  const expected=join(realpathSync(durable),"Projects","overlay-studio","agent","rounds",input.project,arch.round,"review.json");
+  assert.equal(saved.path,expected);
+  assert(existsSync(sent.path));
+  rmSync(imported.root,{recursive:true});
+  const verified=JSON.parse(readFileSync(saved.path,"utf8"));
+  assert.deepEqual(verified.final,base);
+  assert.deepEqual(verified.origin.doc,base);
+  assert.equal(verified.rounds.length,1);
+} finally {
+  for(const key of envKeys)if(priorEnv[key]===undefined)delete process.env[key];else process.env[key]=priorEnv[key];
+}
+console.log("SRT-only archive requires a durable directory and survives temp workspace removal");
 const png=execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","color=black@0:s=128x96,format=rgba","-frames:v","1","-f","image2pipe","-c:v","png","-"]);
 for(const mode of ["single","both","badWebM","badMOV"]){
   const mov=join(root,mode+".mov"),webm=join(root,mode+".webm");
