@@ -17,7 +17,7 @@ jobs:
       - name: Install the cross compiler
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-mingw-w64-x86-64-win32 nasm pkg-config
+          sudo apt-get install -y gcc-mingw-w64-x86-64-win32 g++-mingw-w64-x86-64-win32 nasm pkg-config
       - name: Build pinned Windows x64 FFmpeg and libvpx
         run: bash release/build-ffmpeg-win64.sh "$RUNNER_TEMP/ffmpeg-win64"
       - uses: actions/upload-artifact@v4
