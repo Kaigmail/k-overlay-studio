@@ -26,4 +26,4 @@
 
 ## 署名与授权
 
-K-Overlay-Studio 基于一页枝鸥（Jessie Zhou）的 [Overlay Studio](https://github.com/jeszhou/overlay-studio) 获授权二次开发。上游项目最初的思路受茂茂AI 的公开分享启发。署名和使用范围见[发布与署名](DISTRIBUTION.md)、[中文许可](LICENSE)和[英文许可](LICENSE-EN)。
+K-Overlay-Studio 基于一页枝鸥（Jessie Zhou）的 [Overlay Studio](https://github.com/jeszhou/overlay-studio) 获授权二次开发。上游项目最初的思路受茂茂AI 的公开分享启发。项目包含不同许可，**不是整仓 MIT**。Kai 自有文件的 MIT 范围、上游署名及发布限制统一见[发布与许可](DISTRIBUTION.md)。

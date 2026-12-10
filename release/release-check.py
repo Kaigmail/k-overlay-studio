@@ -27,7 +27,7 @@ DESKTOP_FILES = (
 PRIVATE_NAMES = {"我的偏好.md", "经验规则.md", "STATUS.md", "lint-rules.local.json", "renderer-path.txt"}
 LOCAL_DIRS = {"node_modules", "dist", "exports", "_media", "_fxframes", "bin", "obj"}
 SOURCE_PATHS = (
-    "motion-playground", "extra", "release-demo", ".nvmrc", "LICENSE", "LICENSE-EN",
+    "motion-playground", "extra", "release-demo", ".nvmrc", "LICENSE", "LICENSE-EN", "LICENSE-KAI",
     *SKILLS, BASELINE, *(f"release/{doc}" for doc in DOCS),
 )
 
@@ -84,7 +84,7 @@ def unpack_checked(archive, install, label, source_files):
     with zipfile.ZipFile(archive) as package:
         require(package.testzip() is None, "ZIP failed CRC check")
         names = {name.removeprefix(f"{label}/") for name in package.namelist()}
-        required = {*DOCS, "LICENSE", "LICENSE-EN", "release-demo/demo.srt", "release-demo/demo-candidate.json",
+        required = {*DOCS, "LICENSE", "LICENSE-EN", "LICENSE-KAI", "release-demo/demo.srt", "release-demo/demo-candidate.json",
                     "motion-playground/public/sfx-default/来源与授权.txt", *(f"{BIN}/{name}" for name in DESKTOP_FILES)}
         skill_files = ("SKILL.md", "我的偏好.default.md", "版本-快排版.md", "精编检查.md",
                        "版式预设.md", "编排模板.md", "连续场景编排.md")
