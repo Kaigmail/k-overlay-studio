@@ -34,22 +34,33 @@ export CROSS=x86_64-w64-mingw32-
     --arch=x86_64 --target-os=mingw32 --cross-prefix="$CROSS" \
     --pkg-config=pkg-config --pkg-config-flags=--static \
     --disable-autodetect --disable-gpl --disable-nonfree --disable-version3 \
-    --extra-ldflags="-static-libgcc -static-libstdc++" --extra-libs="-l:libwinpthread.a" \
+    --extra-ldflags="-static-libgcc -static-libstdc++" \
     --enable-shared --disable-static --enable-libvpx --disable-ffplay --disable-doc --disable-debug
   make -j "$jobs"
   make install
   mkdir -p "$out/bin" "$out/licenses" "$out/source"
   cp "$scratch/ffmpeg-prefix/bin/"{ffmpeg.exe,ffprobe.exe,*.dll} "$out/bin/"
-  # Fail here if a DLL is still being picked up from the MinGW installation on the Windows runner.
+  # Carry the exact toolchain's threading DLL if FFmpeg imports it.
   LC_ALL=C "${CROSS}objdump" -p "$out/bin/"*.{exe,dll} > "$scratch/pe-imports.txt"
-  if grep -Ei 'DLL Name: (libgcc_s[^ ]*|libstdc\+\+-6|libwinpthread-1|libssp-0)\.dll' "$scratch/pe-imports.txt"; then
-    echo 'FFmpeg unexpectedly depends on a shared MinGW runtime.' >&2
+  if grep -Eqi 'DLL Name: libwinpthread-1\.dll' "$scratch/pe-imports.txt"; then
+    thread_dll="$("${CROSS}gcc" -print-file-name=libwinpthread-1.dll)"
+    test -f "$thread_dll"
+    thread_dll="$(realpath "$thread_dll")"
+    owner="$(dpkg-query -S "$thread_dll" | sed 's/: .*//' | head -1)"
+    test -n "$owner"
+    cp "$thread_dll" "$out/bin/libwinpthread-1.dll"
+    cp "/usr/share/doc/${owner%%:*}/copyright" "$out/licenses/mingw-w64-copyright.txt"
+    dpkg-query -W "$owner" >> "$out/source/toolchain.txt"
+    LC_ALL=C "${CROSS}objdump" -p "$out/bin/libwinpthread-1.dll" >> "$scratch/pe-imports.txt"
+  fi
+  if grep -Ei 'DLL Name: (libgcc_s[^ ]*|libstdc\+\+-6|libssp-0)\.dll' "$scratch/pe-imports.txt"; then
+    echo 'Unexpected shared GCC runtime in the portable package.' >&2
     exit 1
   fi
   cp COPYING.LGPLv2.1 LICENSE.md "$out/licenses/"
   cp "$scratch/libvpx-1.15.2/LICENSE" "$out/licenses/libvpx-LICENSE"
   cp "$scratch/libvpx-1.15.2/PATENTS" "$out/licenses/libvpx-PATENTS"
   cp "$scratch/$ff" "$scratch/$vpx" "$recipe" "$out/source/"
-  printf 'Toolchain: %s\n' "$("${CROSS}gcc" --version | head -1)" > "$out/source/toolchain.txt"
+  printf 'Toolchain: %s\n' "$("${CROSS}gcc" --version | head -1)" >> "$out/source/toolchain.txt"
   nasm -v >> "$out/source/toolchain.txt"
 )
