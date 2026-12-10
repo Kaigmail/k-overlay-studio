@@ -15,6 +15,22 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+NODE_VERSION = "22.22.3"
+NODE_ZIP_SHA256 = "6c8d54f635feff4df76c2ca80f45332eb2ff57d25226edce36592e51a177ee33"
+APP = "motion-playground"
+NODE = f"{APP}/runtime/node/node.exe"
+FFMPEG = f"{APP}/runtime/ffmpeg/bin"
+PORTABLE_FILES = {
+    NODE, f"{APP}/runtime/node/LICENSE",
+    f"{FFMPEG}/ffmpeg.exe", f"{FFMPEG}/ffprobe.exe",
+    f"{APP}/runtime/ffmpeg/licenses/COPYING.LGPLv2.1",
+    f"{APP}/runtime/ffmpeg/licenses/libvpx-LICENSE",
+    f"{APP}/runtime/ffmpeg/source/ffmpeg-8.0.1.tar.xz",
+    f"{APP}/runtime/ffmpeg/source/libvpx-1.15.2.tar.gz",
+    f"{APP}/runtime/ffmpeg/source/build-ffmpeg-win64.sh",
+    f"{APP}/node_modules/vite/package.json",
+    f"{APP}/node_modules/puppeteer/package.json",
+}
 SKILLS = tuple(f".{agent}/skills/overlay-fx-generator" for agent in ("agents", "claude", "codebuddy", "workbuddy"))
 BASELINE = "specs/004-expand-overlay-library/card-baseline.json"
 DOCS = ("README.md", "WINDOWS.md", "DISTRIBUTION.md")
@@ -69,11 +85,44 @@ def export_source(commit, stage):
             dest.write_bytes(data)
 
 
+def stage_portable(work, stage, ffmpeg):
+    name = f"node-v{NODE_VERSION}-win-x64"
+    archive = work / f"{name}.zip"
+    run("curl.exe", "--fail", "--silent", "--show-error", "--location", "--retry", "2",
+        "--max-time", "120", "--output", str(archive), f"https://nodejs.org/dist/v{NODE_VERSION}/{name}.zip")
+    require(hashlib.sha256(archive.read_bytes()).hexdigest() == NODE_ZIP_SHA256, "Node.js ZIP SHA-256 mismatch")
+    runtime = stage / APP / "runtime"
+    node = runtime / "node"
+    node.mkdir(parents=True)
+    with zipfile.ZipFile(archive) as package:
+        for file in ("node.exe", "LICENSE"):
+            (node / file).write_bytes(package.read(f"{name}/{file}"))
+    shutil.copytree(ffmpeg, runtime / "ffmpeg")
+    require(all((stage / f).is_file() for f in PORTABLE_FILES), "Portable runtime is incomplete")
+    require(any((runtime / "ffmpeg/bin").glob("avcodec-*.dll")), "Missing shared FFmpeg libraries")
+    for name in ("ffmpeg.exe", "ffprobe.exe"):
+        version = run(str(runtime / "ffmpeg/bin" / name), "-version", capture=True, timeout=15).decode()
+        require("8.0.1" in version and "--enable-libvpx" in version and "--enable-gpl" not in version,
+                f"Unexpected FFmpeg build: {name}")
+
+
+def installed_edge():
+    for key in ("ProgramFiles(x86)", "ProgramW6432", "ProgramFiles", "LOCALAPPDATA"):
+        if os.environ.get(key):
+            edge = Path(os.environ[key]) / "Microsoft/Edge/Application/msedge.exe"
+            if edge.is_file():
+                return str(edge)
+    raise RuntimeError("Microsoft Edge is required for offline runtime acceptance")
+
+
 def write_zip(stage, archive, label, source_files):
     app = stage / "motion-playground"
     audio = sorted(file.relative_to(stage).as_posix() for file in (app / "public/sfx-default").glob("*.mp3"))
     require(audio, "Default sounds were not restored")
-    paths = sorted(source_files | {f"{BIN}/{name}" for name in DESKTOP_FILES} | set(audio))
+    bundled = {p.relative_to(stage).as_posix() for folder in ("node_modules", "runtime")
+               for p in (app / folder).rglob("*") if p.is_file()}
+    require(PORTABLE_FILES <= bundled, "Missing portable runtime files")
+    paths = sorted(source_files | {f"{BIN}/{name}" for name in DESKTOP_FILES} | set(audio) | bundled)
     require(len(set(path.casefold() for path in paths)) == len(paths), "ZIP paths collide on Windows")
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
         for path in paths:
@@ -89,7 +138,7 @@ def unpack_checked(archive, install, label, source_files):
         skill_files = ("SKILL.md", "我的偏好.default.md", "版本-快排版.md", "精编检查.md",
                        "版式预设.md", "编排模板.md", "连续场景编排.md")
         required.update(f"{skill}/{file}" for skill in SKILLS for file in skill_files)
-        missing = (source_files | required) - names
+        missing = (source_files | required | PORTABLE_FILES) - names
         require(not missing, f"Missing ZIP paths: {sorted(missing)}")
         package.extractall(install)
     installation = install / label
@@ -109,6 +158,7 @@ def unpack_checked(archive, install, label, source_files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", default="HEAD", help="Git commit to build (default: HEAD)")
+    parser.add_argument("--ffmpeg", type=Path, required=True, help="Pinned LGPL FFmpeg build directory")
     parser.add_argument("--output", type=Path, required=True, help="Directory for the checked ZIP and report")
     args = parser.parse_args()
     require(os.name == "nt", "The Windows release check needs Windows.")
@@ -116,8 +166,6 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "PUPPETEER_SKIP_DOWNLOAD": "true"}
-    for name in ("ffmpeg", "ffprobe"):
-        run(name, "-version", capture=True, timeout=15)
 
     with tempfile.TemporaryDirectory(prefix="release-check-", dir=output, ignore_cleanup_errors=True) as scratch:
         work = Path(scratch)
@@ -136,6 +184,8 @@ def main():
         run("node", "extra/restore-assets.mjs", cwd=stage)
         run("npm.cmd", "ci", cwd=app, env=env)
         run("npm.cmd", "run", "build:desktop", cwd=app, env=env)
+        run("npm.cmd", "run", "build", cwd=app, env=env)
+        stage_portable(work, stage, args.ffmpeg.resolve())
         write_zip(stage, archive, label, source_files)
         installation = unpack_checked(archive, work / "install", label, source_files)
         app = installation / "motion-playground"
@@ -144,19 +194,33 @@ def main():
                        "Select-Object FileVersion,ProductVersion | ConvertTo-Json -Compress", cwd=app, capture=True)
         require(json.loads(versions) == {"FileVersion": file_version, "ProductVersion": version},
                 f"Unexpected EXE version: {versions.decode().strip()}")
-        run("npm.cmd", "ci", cwd=app, env=env)
-        run("npm.cmd", "run", "build", cwd=app, env=env)
-        run("npm.cmd", "run", "check:cards", cwd=app, env=env)
-        run("npm.cmd", "run", "-s", "lint:overlay", "--", "../release-demo/demo-candidate.json", cwd=app, env=env)
-        if not env.get("PUPPETEER_EXECUTABLE_PATH"):
-            run("npx.cmd", "--no-install", "puppeteer", "browsers", "install", "chrome", cwd=app, env=env)
-        run("node", "scripts/release-smoke.mjs", cwd=app, env=env)
+        # The unpacked program is never reinstalled. Prove exports use only its own runtime.
+        node = str(installation / NODE)
+        win = Path(os.environ["SystemRoot"])
+        clean = {k: v for k, v in os.environ.items() if k.upper() not in {
+            "PATH", "NODE_PATH", "NODE_OPTIONS", "PUPPETEER_EXECUTABLE_PATH", "PUPPETEER_CACHE_DIR"}}
+        clean.update({
+            "PATH": os.pathsep.join(str(p) for p in (installation / FFMPEG, win / "System32", win)),
+            "PUPPETEER_EXECUTABLE_PATH": installed_edge(),
+            "PUPPETEER_CACHE_DIR": str(work / "empty-browser-cache"),
+            "PUPPETEER_SKIP_DOWNLOAD": "true",
+        })
+        require(run(node, "--version", capture=True, timeout=15).decode().strip() == f"v{NODE_VERSION}",
+                "Unexpected bundled Node.js")
+        run(node, "scripts/check-card-defaults.mjs", cwd=app, env=clean)
+        run(node, "scripts/check-motion.mjs", cwd=app, env=clean)
+        run(node, "scripts/sync-skill-cards.mjs", "--check", cwd=app, env=clean)
+        run(node, "scripts/sync-agent-skills.mjs", "--check", cwd=app, env=clean)
+        run(node, "node_modules/tsx/dist/cli.mjs", "--tsconfig", "tsconfig.app.json",
+            "scripts/lint-overlay.ts", "../release-demo/demo-candidate.json", cwd=app, env=clean)
+        run(node, "scripts/release-smoke.mjs", cwd=app, env=clean)
 
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
         (work / "SHA256SUMS.txt").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
         report = {"commit": commit, "tag": f"v{version}", "fileVersion": file_version, "archive": archive.name,
                   "sha256": digest, "checks": ["package paths", "EXE version", "build", "card catalog",
-                                               "demo lint", "version update dialog", "transparent MOV and WebM"]}
+                                               "demo lint", "bundled runtime with no global Node or FFmpeg",
+                                               "version update dialog", "transparent MOV and WebM"]}
         (work / "release-check.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         for file in (archive, work / "SHA256SUMS.txt", work / "release-check.json"):
             shutil.copyfile(file, output / file.name)

@@ -1,37 +1,25 @@
-# Windows 预览版快速开始
+# Windows 快速开始
 
-## 1. 解压和安装依赖
+## 1. 下载、核对、解压
 
-完整解压 Windows x64 ZIP 到有写权限的英文路径，例如 `D:\KOverlayDemo`。保留目录结构。Windows 预览包提供编译好的桌面启动器。
-
-本机需要 64 位 Windows、.NET Framework 4.6.2 或更新版本、[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)、[Node.js](https://nodejs.org/)（22.12 或以上）以及带有 `ffmpeg` 和 `ffprobe` 的 [FFmpeg](https://ffmpeg.org/download.html)。
-
-在解压出来的项目根目录打开 PowerShell，依次执行。首次安装依赖和下载渲染浏览器需要联网。
+从[项目发布页](https://github.com/Kaigmail/k-overlay-studio/releases)选择同一版本的 Windows x64 ZIP 和 `SHA256SUMS.txt`。不要选 GitHub 自动生成的「Source code (zip)」。可以用 PowerShell 核对下载：
 
 ```powershell
-node --version
-ffmpeg -version
-ffprobe -version
-node extra/restore-assets.mjs
-cd motion-playground
-npm.cmd ci
-npx.cmd puppeteer browsers install chrome
+Get-FileHash .\K-Overlay-Studio-v0.2.4-windows-x64.zip -Algorithm SHA256
 ```
 
-双击 `motion-playground\desktop\bin\K-Overlay-Studio.exe` 启动编辑台。导出需要可写的成品目录和充足的磁盘空间。中文字体由本机提供，推荐安装思源黑体。
+把结果与清单里同名 ZIP 的哈希比较。完整解压到有写权限的目录，例如 `D:\KOverlayStudio`，保留目录结构。升级时解压到新目录，先别覆盖旧版或项目。
 
-## 2. 从字幕试一遍
+## 2. 双击启动
 
-1. 在准备页点「选择 SRT 文件」，打开 `release-demo\demo.srt`，保持竖屏 9:16。
-2. 点「复制给 Agent」，把指令交给能读取本机文件的 Codex、Claude Code 等 Agent。等它按指令写出候选 JSON，点「读取编排结果」，再点「应用到时间轴」。也可以点「选择 JSON 文件」，打开随包提供的 `release-demo\demo-candidate.json` 直接试用。
-3. 在时间轴选择一张卡，拖动画布里的卡片。点「导出编排 JSON」可以保存手调后的编排。
-4. 点「导出透明动效」，选 `720p · 24 fps` 后点「开始导出」。默认成品目录是字幕所在目录。默认只导出透明 MOV；需要透明 WebM 时，在开始导出前勾选 WebM。完成后按界面显示的路径取用成品。
+双击 `motion-playground\desktop\bin\K-Overlay-Studio.exe`。安装包自带 Node.js、项目依赖、FFmpeg 和 ffprobe，不需要运行 npm 或更改 PATH。
 
-桌面版在本机渲染。接受 Agent 指令的服务如何处理字幕，取决于你选择的 Agent。字幕演示不需要源视频。
+本机仍需 64 位 Windows、.NET Framework 4.6.2 或更新版本、[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和 [Microsoft Edge](https://www.microsoft.com/edge)。Edge 仅在本机用于渲染。启动器未做代码签名。
 
-如果下载 Chrome 遇到网络问题且本机有可用的 Edge，可以在同一个 PowerShell 窗口临时指定 Edge。若 `npm.cmd ci` 因下载浏览器失败，先执行 `$env:PUPPETEER_SKIP_DOWNLOAD = 'true'`，重新运行 `npm.cmd ci`，再从项目根目录执行下面两行。请换成自己的实际 Edge 安装路径。
+## 3. 用内置示例试导出
 
-```powershell
-$env:PUPPETEER_EXECUTABLE_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-Start-Process .\motion-playground\desktop\bin\K-Overlay-Studio.exe
-```
+1. 准备页点「打开示例」，选一张卡改文案或挪位置。
+2. 点「导出透明动效」，先选 `720p · 24 fps` 和一个可写成品目录。默认只出透明 MOV；需要 WebM 时在导出前勾选。
+3. 把透明 MOV 放到剪映的原片上方，确认没被动效覆盖的地方还能看到原片。首次试用不需要自己的视频或 Agent。
+
+要从字幕练起，可以配对导入包内的 `release-demo/demo.srt` 和 `release-demo/demo-candidate.json`。想修改代码，请看[源码安装指南](安装指南.md)。

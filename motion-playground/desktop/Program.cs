@@ -219,16 +219,32 @@ sealed class DesktopWindow : Form
 
     void StartService()
     {
-        string node = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Where(directory => !String.IsNullOrWhiteSpace(directory))
-            .Select(directory => Path.Combine(directory.Trim('"'), "node.exe"))
-            .FirstOrDefault(File.Exists);
+        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        string runtime = Path.Combine(root, "runtime");
+        string node;
+        if (Directory.Exists(runtime))
+        {
+            node = Path.Combine(runtime, "node", "node.exe");
+            string ffmpeg = Path.Combine(runtime, "ffmpeg", "bin");
+            if (!File.Exists(node) || !File.Exists(Path.Combine(ffmpeg, "ffmpeg.exe")) ||
+                !File.Exists(Path.Combine(ffmpeg, "ffprobe.exe")))
+                throw new InvalidOperationException("随包运行环境不完整。请重新完整解压 Windows ZIP，不要单独移动 EXE。");
+            path = Path.Combine(runtime, "node") + Path.PathSeparator + ffmpeg + Path.PathSeparator + path;
+        }
+        else
+        {
+            node = path.Split(Path.PathSeparator)
+                .Where(directory => !String.IsNullOrWhiteSpace(directory))
+                .Select(directory => Path.Combine(directory.Trim('"'), "node.exe"))
+                .FirstOrDefault(File.Exists);
+        }
         if (node == null) throw new InvalidOperationException("找不到 Node.js。请安装 Node 22.12 或更高版本，并重新打开编辑台。");
         var info = new ProcessStartInfo(node, "desktop/server.mjs") {
             WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
         };
+        info.EnvironmentVariables["PATH"] = path;
         info.EnvironmentVariables["OVERLAY_DESKTOP_SESSION"] = session;
         info.EnvironmentVariables["OVERLAY_DESKTOP_WORK"] = work;
         server = new Process { StartInfo = info, EnableRaisingEvents = true };
