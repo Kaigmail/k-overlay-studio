@@ -98,7 +98,7 @@ npm run dev                       # ③ 启动编辑台
 1. **准备字幕。** 在剪映识别字幕后导出 SRT，或用 Whisper 转写。在准备页输入本期制作根目录，点「读取目录」扫描 `Word` 下的字幕。也可以点「选择 SRT 文件」打开任意位置的字幕，根目录可留空。
 2. **交给 Agent。** 准备页会显示交稿路径，点「复制给 Agent」发给 Codex 或 Claude Code。Windows 桌面端直接选择 SRT 时，Agent 读原始字幕，交稿默认存到 SRT 同级，例如 `口播字幕-动效-Agent-01.json`；需要另存一版时先点「新一轮编排」再复制指令。可在准备页改变本期输出目录。已读取制作根目录时，Agent 稿仍交到本期的 `Projects/overlay-studio/agent/overlay.json`。
 3. **确认并微调。** 点「读取编排结果」拿到 Agent 的交稿，也可以点「选择 JSON 文件」打开另存的编排。核对画幅、卡数和待补项后，点「应用到时间轴」。准备页也有「手动编排」和「导入已有编排」入口。
-4. **调整与导出。** 预览旁的「安全区遮罩」可随时开关，横竖屏各有一张参考图。拖动卡片可在画布内调整位置，遮罩只显示在预览里。章节条可以先在时间轴选中，再到预览画面拖动；需要归位时，点「落位与大小」里的「恢复编排位置与大小」。导出面板可选清晰度和帧率，核对尺寸与成品路径后点「开始导出」。Windows 桌面端直接选择 SRT 时，手调 JSON、MOV 和 WebM 默认存到原始 SRT 同级目录。可通过「选择文件夹」单独指定 MOV 和 WebM 的成品目录。已读取制作根目录时，MOV 另交付到该期的 `Video/B-roll`，手调 JSON 交付到 `Projects/overlay-studio/edited`。普通浏览器直接选择 SRT 时，手调 JSON 由浏览器下载，成品默认存到 `motion-playground/exports/output/`。
+4. **调整与导出。** 预览旁的「安全区遮罩」可随时开关，横竖屏各有一张参考图。拖动卡片可在画布内调整位置，遮罩只显示在预览里。章节条可以先在时间轴选中，再到预览画面拖动；需要归位时，点「落位与大小」里的「恢复编排位置与大小」。导出面板可选清晰度和帧率，核对尺寸与成品路径后点「开始导出」。默认只导出透明 MOV；勾选 WebM 才附加 WebM。Windows 桌面端直接选择 SRT 时，手调 JSON 和成品默认存到原始 SRT 同级目录。可通过「选择文件夹」单独指定成品目录。已读取制作根目录时，MOV 另交付到该期的 `Video/B-roll`，手调 JSON 交付到 `Projects/overlay-studio/edited`。普通浏览器直接选择 SRT 时，手调 JSON 由浏览器下载，成品默认存到 `motion-playground/exports/output/`。
 5. **合成。** 把透明 MOV 拖进剪映，放在原片上方的轨道。
 
 也可以直接在仓库根目录请 Agent「根据 SRT 生成动效」。仓库内置 `overlay-fx-generator`，各工具入口如下。
@@ -176,8 +176,7 @@ k-overlay-studio/
   Kai 版《我的偏好.md》写入 skill 四入口。
 
 这是 fork,不跟上游同步(上游更新无法直接合并,换取竖屏改造的完整性)。
-`scripts/export-frames-nosandbox.mjs` 是云电脑 root 环境用的导出副本,本机用原版
-`export-frames.mjs` 即可,不用管它。
+`scripts/export-frames-nosandbox.mjs` 是供特定容器环境使用的转发入口，不是第二套导出实现。常规本机运行使用 `scripts/export-frames.mjs`。
 
 ## 音效为什么要还原
 
