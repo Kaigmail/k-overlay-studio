@@ -25,6 +25,8 @@ PORTABLE_FILES = {
     f"{FFMPEG}/ffmpeg.exe", f"{FFMPEG}/ffprobe.exe",
     f"{APP}/runtime/ffmpeg/licenses/COPYING.LGPLv2.1",
     f"{APP}/runtime/ffmpeg/licenses/libvpx-LICENSE",
+    f"{APP}/runtime/ffmpeg/licenses/zlib-LICENSE",
+    f"{APP}/runtime/ffmpeg/source/zlib-1.4.tar.gz",
     f"{APP}/runtime/ffmpeg/source/ffmpeg-8.0.1.tar.xz",
     f"{APP}/runtime/ffmpeg/source/libvpx-1.15.2.tar.gz",
     f"{APP}/runtime/ffmpeg/source/build-ffmpeg-win64.sh",

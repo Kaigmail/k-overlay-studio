@@ -473,7 +473,7 @@ try {
     const seqArgs = ["-y", "-framerate", FPS_ARG, "-start_number", "0", "-i", seq];
     console.log("composing MOV (ProRes 4444 alpha)...");
     const mov = path.join(finalDir, `${name}-${stamp}.mov`);
-    const r1 = spawnSync(FFMPEG, [...seqArgs, ...encoderArgs.MOV, mov], { stdio: "ignore" });
+    const r1 = spawnSync(FFMPEG, ["-hide_banner", "-loglevel", "error", ...seqArgs, ...encoderArgs.MOV, mov], { encoding: "utf8", maxBuffer: 1024 * 1024 });
     if (r1.status === 0 && fs.existsSync(mov)) {
       result.mov = mov;
     } else {
@@ -481,16 +481,17 @@ try {
       fs.rmSync(mov, { force: true });
       result.ok = false;
       result.error = `MOV 合成失败(磁盘还剩 ${gb(freeBytes(ROOT))}GB),半截文件已删除`;
-      console.error(`\n【导出失败原因】${result.error}`);
+      console.error(`\n【导出失败原因】${result.error}`, (r1.stderr || r1.error?.message || "").trim().slice(-1200));
     }
     if (includeWebm && result.mov) {
       console.log("composing WebM (VP9 alpha)...");
       const webm = path.join(finalDir, `${name}-${stamp}.webm`);
-      const r2 = spawnSync(FFMPEG, [...seqArgs, ...encoderArgs.WebM, webm], { stdio: "ignore" });
+      const r2 = spawnSync(FFMPEG, ["-hide_banner", "-loglevel", "error", ...seqArgs, ...encoderArgs.WebM, webm], { encoding: "utf8", maxBuffer: 1024 * 1024 });
       if (r2.status === 0 && fs.existsSync(webm)) result.webm = webm;
       else {
         fs.rmSync(webm, { force: true });
         result.webmWarning = "WebM 合成失败，MOV 已保留。";
+        console.error(result.webmWarning, (r2.stderr || r2.error?.message || "").trim().slice(-1200));
       }
     }
   } else {
