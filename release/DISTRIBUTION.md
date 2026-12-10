@@ -1,5 +1,5 @@
-# K-Overlay-Studio 发布与署名
+# K-Overlay-Studio 发布与许可
 
-K-Overlay-Studio 由 Kai 制作和发布。发布版限非商业用途。
+K-Overlay-Studio 的项目源码按标准 [MIT 许可证](LICENSE) 发布，允许商用、修改和再分发。分发软件副本或实质部分时，请保留 MIT 版权与许可声明。
 
-保留 Jessie Zhou（一页枝鸥）的原作者署名、版权声明和许可。相关文件包括 [中文许可](LICENSE)、[英文许可](LICENSE-EN)、[默认音效授权](motion-playground/public/sfx-default/来源与授权.txt) 及随 Windows 启动器附带的 Microsoft WebView2 许可和声明。
+K-Overlay-Studio 源自一页枝鸥（Jessie Zhou）的 [Overlay Studio](https://github.com/jeszhou/overlay-studio)。上游署名与第三方组件和素材的许可见 [NOTICE.md](NOTICE.md)。第三方原许可不被项目 MIT 替换。
