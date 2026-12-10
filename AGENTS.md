@@ -69,7 +69,7 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
 3. 动了导出链:用 job JSON 跑一小段(12 帧即可)`scripts/export-frames.mjs`,
    确认 MOV 为对应画幅(9:16 → ProRes 1080×1920、30fps)。
    本机非 root 用原版脚本;root/容器环境才用 `scripts/export-frames-nosandbox.mjs`。
-4. 主分支已有手动触发的 Windows Release Check（`.github/workflows/release-check.yml`）。不要假定每次 push 或 PR 都有自动检查；交付时区分本地测试结果与 GitHub Actions 实际运行结果。
+4. 指向 `main` 的 PR 会自动运行轻量 Linux 检查（`PR Check`，`.github/workflows/pr-check.yml`），普通 `push` 不会单独触发。Windows Release Check（`.github/workflows/release-check.yml`）仍需手动触发。交付时区分本地测试与 GitHub Actions 实际运行结果，并注明验证的提交 SHA。
 
 ## 已知边界(是取舍,不是 bug)
 

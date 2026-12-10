@@ -1,0 +1,41 @@
+name: PR Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  linux-basic:
+    name: Linux basic checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: motion-playground
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      TSX_TSCONFIG_PATH: tsconfig.app.json
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: motion-playground/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run check:cards
+      - name: Lightweight Spec 007 regressions
+        run: |
+          node --import tsx scripts/verify-007/draft-order.mjs
+          node --import tsx scripts/verify-007/route.mjs
+          node --import tsx scripts/verify-007/swap-history.mjs
