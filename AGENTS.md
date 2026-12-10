@@ -6,8 +6,7 @@
 的私人 fork,已完成 P1–P4 改造:以 **9:16 竖屏(抖音/视频号)** 为主、16:9 兼容。
 方法：编辑台内置 501 种动效卡，以 `motion-playground/src/effects/registry.ts` 为准。Agent 根据字幕及可核查素材交付可编辑 JSON；在编辑台微调后，默认导出透明 MOV，可选附加 WebM。
 
-- **本仓库必须保持 private**:原项目是 source-available 授权(可自用修改、成片可商用;
-  不得转售软件、不得搭同类对外服务、不得公开转发源码)。
+- 项目源码采用 MIT（`LICENSE`），第三方许可和署名见 `NOTICE.md`。许可证不改变仓库可见性；不要把本机偏好和私有工作记录打包发布。
 - 面向使用者的说明在 `README-KAI.md`;改造历史与每期验证记录在 `修订计划-9x16竖屏融合.md`。
 - 已与上游分叉,**不做上游合并**。确需挑拣上游更新时手工 cherry-pick 并全量回归(见验证协议)。
 
@@ -23,7 +22,7 @@ npm run sync:cards   # 改了卡表或默认文案后同步 skill 四入口
 
 环境:Node ≥ 22.12(仓库根有 .nvmrc)、ffmpeg(导出用)。项目路径须纯英文无空格。
 
-Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-overlay-studio.bat` 停止。macOS 从 `motion-playground/start-k-overlay-studio.command` 启动，终端按 Ctrl+C 停止。旧脚本转到新入口。上游署名、许可原文、本机存储键和 `Projects/overlay-studio` 交稿路径保留原值。
+Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-overlay-studio.bat` 停止。macOS 从 `motion-playground/start-k-overlay-studio.command` 启动，终端按 Ctrl+C 停止。旧脚本转到新入口。版权署名、第三方许可、本机存储键和 `Projects/overlay-studio` 交稿路径保留原值。
 
 ## 架构地图(改之前先看这里)
 

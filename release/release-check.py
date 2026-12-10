@@ -27,7 +27,7 @@ DESKTOP_FILES = (
 PRIVATE_NAMES = {"我的偏好.md", "经验规则.md", "STATUS.md", "lint-rules.local.json", "renderer-path.txt"}
 LOCAL_DIRS = {"node_modules", "dist", "exports", "_media", "_fxframes", "bin", "obj"}
 SOURCE_PATHS = (
-    "motion-playground", "extra", "release-demo", ".nvmrc", "LICENSE", "LICENSE-EN", "LICENSE-KAI",
+    "motion-playground", "extra", "release-demo", ".nvmrc", "LICENSE", "NOTICE.md",
     *SKILLS, BASELINE, *(f"release/{doc}" for doc in DOCS),
 )
 
@@ -84,7 +84,7 @@ def unpack_checked(archive, install, label, source_files):
     with zipfile.ZipFile(archive) as package:
         require(package.testzip() is None, "ZIP failed CRC check")
         names = {name.removeprefix(f"{label}/") for name in package.namelist()}
-        required = {*DOCS, "LICENSE", "LICENSE-EN", "LICENSE-KAI", "release-demo/demo.srt", "release-demo/demo-candidate.json",
+        required = {*DOCS, "LICENSE", "NOTICE.md", "motion-playground/public/LICENSE.txt", "release-demo/demo.srt", "release-demo/demo-candidate.json",
                     "motion-playground/public/sfx-default/来源与授权.txt", *(f"{BIN}/{name}" for name in DESKTOP_FILES)}
         skill_files = ("SKILL.md", "我的偏好.default.md", "版本-快排版.md", "精编检查.md",
                        "版式预设.md", "编排模板.md", "连续场景编排.md")
@@ -93,6 +93,9 @@ def unpack_checked(archive, install, label, source_files):
         require(not missing, f"Missing ZIP paths: {sorted(missing)}")
         package.extractall(install)
     installation = install / label
+    require((installation / "LICENSE").read_bytes() ==
+            (installation / "motion-playground/public/LICENSE.txt").read_bytes(),
+            "Application license does not match the repository MIT license")
     for doc in DOCS:
         for target in re.findall(r"\]\(([^:#)]+)\)", (installation / doc).read_text(encoding="utf-8")):
             require((installation / target).is_file(), f"Broken link in {doc}: {target}")
