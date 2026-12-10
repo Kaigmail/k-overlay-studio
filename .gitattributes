@@ -4,3 +4,4 @@
 /.claude/skills/speckit-*/SKILL.md text eol=lf
 /motion-playground/*.command text eol=lf
 /release-demo/demo.srt text eol=lf
+/release/*.sh text eol=lf
