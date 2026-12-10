@@ -34,11 +34,18 @@ export CROSS=x86_64-w64-mingw32-
     --arch=x86_64 --target-os=mingw32 --cross-prefix="$CROSS" \
     --pkg-config=pkg-config --pkg-config-flags=--static \
     --disable-autodetect --disable-gpl --disable-nonfree --disable-version3 \
+    --extra-ldflags="-static-libgcc -static-libstdc++" --extra-libs="-l:libwinpthread.a" \
     --enable-shared --disable-static --enable-libvpx --disable-ffplay --disable-doc --disable-debug
   make -j "$jobs"
   make install
   mkdir -p "$out/bin" "$out/licenses" "$out/source"
   cp "$scratch/ffmpeg-prefix/bin/"{ffmpeg.exe,ffprobe.exe,*.dll} "$out/bin/"
+  # Fail here if a DLL is still being picked up from the MinGW installation on the Windows runner.
+  LC_ALL=C "${CROSS}objdump" -p "$out/bin/"*.{exe,dll} > "$scratch/pe-imports.txt"
+  if grep -Ei 'DLL Name: (libgcc_s[^ ]*|libstdc\+\+-6|libwinpthread-1|libssp-0)\.dll' "$scratch/pe-imports.txt"; then
+    echo 'FFmpeg unexpectedly depends on a shared MinGW runtime.' >&2
+    exit 1
+  fi
   cp COPYING.LGPLv2.1 LICENSE.md "$out/licenses/"
   cp "$scratch/libvpx-1.15.2/LICENSE" "$out/licenses/libvpx-LICENSE"
   cp "$scratch/libvpx-1.15.2/PATENTS" "$out/licenses/libvpx-PATENTS"

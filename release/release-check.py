@@ -207,6 +207,10 @@ def main():
         })
         require(run(node, "--version", capture=True, timeout=15).decode().strip() == f"v{NODE_VERSION}",
                 "Unexpected bundled Node.js")
+        for name in ("ffmpeg.exe", "ffprobe.exe"):
+            version_output = run(str(installation / FFMPEG / name), "-version", cwd=app, env=clean,
+                                 capture=True, timeout=15).decode()
+            require("8.0.1" in version_output, f"Unpacked {name} could not start without global dependencies")
         run(node, "scripts/check-card-defaults.mjs", cwd=app, env=clean)
         run(node, "scripts/check-motion.mjs", cwd=app, env=clean)
         run(node, "scripts/sync-skill-cards.mjs", "--check", cwd=app, env=clean)
