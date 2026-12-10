@@ -4,7 +4,7 @@
 
 口播动效编辑台 [jeszhou/overlay-studio](https://github.com/jeszhou/overlay-studio)(作者:一页枝鸥)
 的私人 fork,已完成 P1–P4 改造:以 **9:16 竖屏(抖音/视频号)** 为主、16:9 兼容。
-方法:20 张动效卡预先做好,AI 只读 SRT 挑卡编排成 JSON,编辑台里人工微调,导出透明 MOV 进剪映。
+方法：编辑台内置 501 种动效卡，以 `motion-playground/src/effects/registry.ts` 为准。Agent 根据字幕及可核查素材交付可编辑 JSON；在编辑台微调后，默认导出透明 MOV，可选附加 WebM。
 
 - **本仓库必须保持 private**:原项目是 source-available 授权(可自用修改、成片可商用;
   不得转售软件、不得搭同类对外服务、不得公开转发源码)。
@@ -39,7 +39,7 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
 | `motion-playground/scripts/export-frames.mjs` | 导出脚本:读 job JSON `{doc, fps, duration, base}`,画布跟随 doc.aspect |
 | `.claude/.agents/.codebuddy/.workbuddy/skills/overlay-fx-generator/` | AI 编排 skill 四入口，公共内容必须保持一致；`我的偏好.md` 是仓库主人的定版规则 |
 
-20 张卡全部是 `selfPosition`:落位 = hud.css 共享锚点 + 卡内几何常量,**没有槽位系统**。
+早期 20 张 HUD 卡采用 `selfPosition`：落位由共享锚点和卡内几何决定。现有卡库已扩充；修改布局前以注册表、当前卡实现和 `stage.ts` 为准，不要把早期描述套用到所有卡。
 
 ## 不变量(硬规则,不要「优化」掉)
 
@@ -69,9 +69,7 @@ Windows 从 `motion-playground/start-k-overlay-studio.bat` 启动、`stop-k-over
 3. 动了导出链:用 job JSON 跑一小段(12 帧即可)`scripts/export-frames.mjs`,
    确认 MOV 为对应画幅(9:16 → ProRes 1080×1920、30fps)。
    本机非 root 用原版脚本;root/容器环境才用 `scripts/export-frames-nosandbox.mjs`。
-4. CI(GitHub Actions,`.github/workflows/ci.yml`)会在 push 后自动跑 build + check:cards,
-   红了先看 CI 再继续。注意:该 workflow 文件须由仓库主人本人添加——GitHub 应用没有
-   workflows 权限,Agent 无法代推 workflow 文件(会被 403 拒绝)。
+4. 主分支已有手动触发的 Windows Release Check（`.github/workflows/release-check.yml`）。不要假定每次 push 或 PR 都有自动检查；交付时区分本地测试结果与 GitHub Actions 实际运行结果。
 
 ## 已知边界(是取舍,不是 bug)
 
