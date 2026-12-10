@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { FFMPEG, FFPROBE } from "../scripts/media-binaries.mjs";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
@@ -15,8 +16,8 @@ try {
   const [major, minor] = process.versions.node.split(".").map(Number);
   if (major < 22 || (major === 22 && minor < 12)) throw new Error("请安装 Node 22.12 或更高版本。");
   if (!existsSync("node_modules/vite/package.json")) throw new Error("缺少编辑台依赖，请先在项目目录运行 npm install。");
-  for (const tool of ["ffmpeg", "ffprobe"]) {
-    const probe = spawnSync(tool, ["-version"], { stdio: "ignore", windowsHide: true, timeout: 5_000 });
+  for (const [tool, command] of [["ffmpeg", FFMPEG], ["ffprobe", FFPROBE]]) {
+    const probe = spawnSync(command, ["-version"], { stdio: "ignore", windowsHide: true, timeout: 5_000 });
     if (probe.status !== 0) throw new Error("找不到可用的 " + tool + "，请检查 FFmpeg 安装及 PATH。");
   }
   const { default: puppeteer } = await import("puppeteer");

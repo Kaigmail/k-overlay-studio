@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer";
+import { FFMPEG, FFPROBE } from "./media-binaries.mjs";
 import { createPngStream } from "./png-stream.mjs";
 import { orderedFrames, planParallelFrames } from "./parallel-frames.mjs";
 import { createBlankFrameCapture } from "./blank-frame-cache.mjs";
@@ -49,7 +50,7 @@ if (typeof parallelFrames !== "boolean") throw new Error("并行渲染设置必�
 if (typeof includeWebm !== "boolean") throw new Error("附加 WebM 设置必须为布尔值。");
 if (typeof streamFrames !== "boolean") throw new Error("边渲染边编码设置必须为布尔值。");
 const parallel = planParallelFrames(doc, parallelFrames);
-const ffmpeg = spawnSync("ffmpeg", ["-version"], { encoding: "utf8" });
+const ffmpeg = spawnSync(FFMPEG, ["-version"], { encoding: "utf8" });
 const hasFfmpeg = ffmpeg.status === 0;
 const decoderVersion = ffmpeg.stdout?.split(/\r?\n/)[0];
 const streaming = {
@@ -139,7 +140,7 @@ function localVideoFile(src) {
 }
 
 function probeVideoDuration(file) {
-  const probe = spawnSync("ffprobe", [
+  const probe = spawnSync(FFPROBE, [
     "-v", "error", "-show_entries", "format=duration",
     "-of", "default=noprint_wrappers=1:nokey=1", file,
   ], { encoding: "utf8" });
@@ -151,7 +152,7 @@ const pendingCaches = desktopWorkDir && path.join(desktopWorkDir, "pending-frame
 
 function planVideoFrames(videoUses) {
   if (!videoUses.size) return [];
-  if (!hasFfmpeg || spawnSync("ffprobe", ["-version"], { stdio: "ignore" }).status !== 0) {
+  if (!hasFfmpeg || spawnSync(FFPROBE, ["-version"], { stdio: "ignore" }).status !== 0) {
     throw new Error("卡内视频预抽帧需要 FFmpeg 和 FFprobe。请安装并加入 PATH 后重试。");
   }
   removeExpiredVideoFrameCaches(cacheRoot);
@@ -182,7 +183,7 @@ function decodeVideoFrames(file, dur, required, ranges, dir) {
   const filter = (full ? "" : `select='${keep}',`) + "showinfo=checksum=0,scale=out_color_matrix=bt601";
   let result;
   try {
-    result = spawnSync("ffmpeg", [
+    result = spawnSync(FFMPEG, [
       "-y", "-hide_banner", "-nostats",
       ...(ranges.at(-1).end + 2 < dur ? ["-t", String(ranges.at(-1).end + 2)] : []),
       "-i", file, "-t", String(ranges.at(-1).end), "-map", "0:v:0",
@@ -472,7 +473,7 @@ try {
     const seqArgs = ["-y", "-framerate", FPS_ARG, "-start_number", "0", "-i", seq];
     console.log("composing MOV (ProRes 4444 alpha)...");
     const mov = path.join(finalDir, `${name}-${stamp}.mov`);
-    const r1 = spawnSync("ffmpeg", [...seqArgs, ...encoderArgs.MOV, mov], { stdio: "ignore" });
+    const r1 = spawnSync(FFMPEG, [...seqArgs, ...encoderArgs.MOV, mov], { stdio: "ignore" });
     if (r1.status === 0 && fs.existsSync(mov)) {
       result.mov = mov;
     } else {
@@ -485,7 +486,7 @@ try {
     if (includeWebm && result.mov) {
       console.log("composing WebM (VP9 alpha)...");
       const webm = path.join(finalDir, `${name}-${stamp}.webm`);
-      const r2 = spawnSync("ffmpeg", [...seqArgs, ...encoderArgs.WebM, webm], { stdio: "ignore" });
+      const r2 = spawnSync(FFMPEG, [...seqArgs, ...encoderArgs.WebM, webm], { stdio: "ignore" });
       if (r2.status === 0 && fs.existsSync(webm)) result.webm = webm;
       else {
         fs.rmSync(webm, { force: true });
@@ -496,7 +497,7 @@ try {
     console.log("ffmpeg not found — skip video composing, PNG sequence only");
     if (job.preset !== undefined || job.destinationId) {
       result.ok = false;
-      result.error = "缺少 FFmpeg，当前仅生成 PNG 帧。";
+      result.error = `FFmpeg 无法启动（${ffmpeg.error?.code ?? ffmpeg.status ?? ffmpeg.signal ?? "未知错误"}），当前仅生成 PNG 帧。`;
     }
   }
 
@@ -556,12 +557,12 @@ try {
         `${chains.join(";")};[0]${mixIn}amix=inputs=${points.length + 1}:duration=first:normalize=0[out]`,
         "-map", "[out]", "-c:a", "aac", "-b:a", "192k", mixFile,
       );
-      const rMix = spawnSync("ffmpeg", args, { stdio: "ignore" });
+      const rMix = spawnSync(FFMPEG, args, { stdio: "ignore" });
       // 2) 音轨封进 MOV(视频流原样拷贝,不重编码)
       if (rMix.status === 0 && fs.existsSync(mixFile)) {
         const tmp = result.mov.replace(/\.mov$/, "-audio.mov");
         const rMux = spawnSync(
-          "ffmpeg",
+          FFMPEG,
           ["-y", "-i", result.mov, "-i", mixFile,
             // 音轨转 PCM 再封进 MOV。剪映读 .mov 里的 AAC 不稳:有一次导出
             // 音轨齐全(40 个点、max 0dB)但剪映里就是没声音,转成 pcm_s16le 后立刻正常。
