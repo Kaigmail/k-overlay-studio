@@ -13,14 +13,3 @@ export function localTextColor(
   const localRevision = Number(params.__textColorRev) || 0;
   return globalColor && globalRevision > localRevision ? undefined : color;
 }
-
-/** A logical clock keeps rapid successive color edits in their actual order. */
-export function nextTextColorRevision(
-  doc?: { srt?: {style?: {__textColorRev?:number}}[]; inkColorRev?: number; cards?: { params: Record<string, unknown> }[] } | null,
-  extraRevisions: number[] = [],
-): number {
-  const revisions = [doc?.inkColorRev, ...(doc?.srt?.map(l=>l.style?.__textColorRev) ?? []), ...(doc?.cards?.map((card) => Number(card.params.__textColorRev)) ?? []), ...extraRevisions];
-  const latest = revisions.reduce<number>((max, value) =>
-    typeof value === "number" && Number.isFinite(value) ? Math.max(max, value) : max, 0);
-  return Math.max(Date.now(), latest + 1);
-}
