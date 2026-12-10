@@ -25,7 +25,7 @@ npx.cmd puppeteer browsers install chrome
 1. 在准备页点「选择 SRT 文件」，打开 `release-demo\demo.srt`，保持竖屏 9:16。
 2. 点「复制给 Agent」，把指令交给能读取本机文件的 Codex、Claude Code 等 Agent。等它按指令写出候选 JSON，点「读取编排结果」，再点「应用到时间轴」。也可以点「选择 JSON 文件」，打开随包提供的 `release-demo\demo-candidate.json` 直接试用。
 3. 在时间轴选择一张卡，拖动画布里的卡片。点「导出编排 JSON」可以保存手调后的编排。
-4. 点「导出透明动效」，选 `720p · 24 fps` 后点「开始导出」。默认成品目录是字幕所在目录。完成后取用界面显示的透明 MOV，透明 WebM 会随同生成。
+4. 点「导出透明动效」，选 `720p · 24 fps` 后点「开始导出」。默认成品目录是字幕所在目录。默认只导出透明 MOV；需要透明 WebM 时，在开始导出前勾选 WebM。完成后按界面显示的路径取用成品。
 
 桌面版在本机渲染。接受 Agent 指令的服务如何处理字幕，取决于你选择的 Agent。字幕演示不需要源视频。
 
