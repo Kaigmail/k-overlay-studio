@@ -2,6 +2,8 @@
 
 **把口播字幕变成能叠到剪映里的动效。** 用 AI 先排一版，你再在时间轴上改字、拖位置、调节奏。导出的是一条**透明动效层**，盖到剪映里的原片上，不用重剪口播。
 
+Turn talking-head subtitles into editable motion graphics and export transparent overlays for your video editor.
+
 [▶ 看 19 秒演示](docs/media/demo.mp4) · [🪟 Windows 快速开始](WINDOWS.md) · [📦 查看发布页](https://github.com/Kaigmail/k-overlay-studio/releases)
 
 [![同一段口播的前后对比：左侧为原片，右侧加上手调后的动效。点击观看实机演示。](docs/media/before-after.png)](docs/media/demo.mp4)
@@ -42,6 +44,8 @@
 3. **把动效调到贴合台词。** 调文案、位置和出入场时间，逐帧或循环回看。支持 9:16 竖屏、16:9 横屏；竖屏安全区遮罩可以帮你留出平台按钮和字幕的位置。
 
 ![准备页：选中字幕后，可以复制编排指令给自己的 Agent。](docs/images/agent-handoff.webp)
+
+![9:16 编辑台：左侧是卡片列表，中间是画布预览，下方是时间轴。](docs/images/vertical-editor.webp)
 
 [使用说明](README-KAI.md) · [竖屏示例](motion-playground/public/demo/demo-916-overlay.json) · [更新指南](更新指南.md)
 
