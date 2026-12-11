@@ -1,5 +1,7 @@
 # 007 · 编辑台升级开发任务
 
+> 任务勾选为实现阶段留存状态；最终交付以 [PR #10](https://github.com/Kaigmail/k-overlay-studio/pull/10) 为准。
+
 [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7) · [Spec](spec.md) · [Plan](plan.md) · 分支 `codex/007-editor-roundtrip`
 
 路径以 motion-playground 为根。勾选表示已核实完成。各阶段先验证独立场景，最后串联同一份工程。T016 依赖 T011，T022 可独立开始。
@@ -49,7 +51,7 @@
 
 - [ ] T027 用同一份竖屏稿串联换卡、局部回稿、巡览和单 MOV 交付，复测旧横屏稿。检查 501 个 ID、财经色义和素材引用。
 - [ ] T028 按 AGENTS.md 执行必要的 sync:cards、build、check:cards。通过导出视图实测双画幅并对照 T002，区分自动结果、人工画面与剪映实收。
-- [ ] T029 更新使用说明与验收记录，核对提交范围，推分支、开 PR 关联 Closes #7、检查 CI，更新看板待验收。合并由 Kai 确认。
+- [ ] T029 更新使用说明与验收记录，核对提交范围，推分支、开 PR 关联 Closes #7、检查 CI。合并由维护者审阅。
 
 详见[使用与验证记录](quickstart.md)。部分实现、尚未完成全部验收的任务保留未勾选。
 

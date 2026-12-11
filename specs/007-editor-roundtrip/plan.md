@@ -1,6 +1,6 @@
 # 007 实施计划 · 编辑台改稿、导出与巡览升级
 
-2026-12-08 · 待评审 · [需求规格](spec.md) · [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7)
+2026-12-08 · 设计记录 · [需求规格](spec.md) · [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7)
 
 规划分支 `codex/007-editor-roundtrip`。依据本地 a9b5c3a 核对。沿用 React、TypeScript、Vite 本地服务、Windows 桌面宿主、Puppeteer 和 FFmpeg。下文为拟实施方案，验收尚未执行。路径相对 motion-playground。
 
@@ -53,4 +53,4 @@ vite.config.ts 目前用两个文件都存在判断成功和记忆目录。改�
 | 改稿 | 连续两轮只改指定卡。覆盖同步后手调、错字幕、重复回复、回稿被替换、归档失败和仅 SRT 情况。核对初稿与终稿可重读。 |
 | 巡览 | 图片和非零起播视频各测三点、重排、删除、撤销和重开。在两种画幅按同一时刻比较预览和导出，目标一致且无辅助线。 |
 
-最后串联换卡、局部回稿、巡览和单 MOV 交付。按 AGENTS.md 执行 npm run build、npm run check:cards；改卡表、默认值或参数时先执行 npm run sync:cards，检查四入口偏好差异。通过 ?export=1 注入文档核对竖屏安全区和横屏基线。分别记录自动检查、画面实测和剪映实收。实现 PR 关联 Closes #7，待 Kai 验收后合并。
+最后串联换卡、局部回稿、巡览和单 MOV 交付。按 AGENTS.md 执行 npm run build、npm run check:cards；改卡表、默认值或参数时先执行 npm run sync:cards，检查四入口公共 Skill 一致。通过 ?export=1 注入文档核对竖屏安全区和横屏基线。分别记录自动检查、画面实测和剪映实收。实现 PR 关联 Closes #7，待 Kai 验收后合并。

@@ -47,7 +47,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 ![9:16 编辑台：左侧是卡片列表，中间是画布预览，下方是时间轴。](docs/images/vertical-editor.webp)
 
-[使用说明](README-KAI.md) · [竖屏示例](motion-playground/public/demo/demo-916-overlay.json) · [更新指南](更新指南.md)
+[操作指南](操作指南.md) · [竖屏示例](motion-playground/public/demo/demo-916-overlay.json) · [更新指南](更新指南.md)
 
 ## 署名与许可
 

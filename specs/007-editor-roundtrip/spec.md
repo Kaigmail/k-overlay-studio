@@ -1,6 +1,6 @@
 # 007 · AI 往返改稿、无损换卡、可选 WebM 与巡览路线编辑
 
-2026-12-08 · [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7) · [实施计划](plan.md) · 待评审
+2026-12-08 · [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7) · [实施计划](plan.md) · 设计记录
 
 四项需求共用一张卡，分别验收。以下优先级和默认行为为提案。
 
