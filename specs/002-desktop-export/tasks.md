@@ -4,7 +4,7 @@
 
 ## 阶段一 · 准备
 
-- [X] T001 按 `specs/002-desktop-export/quickstart.md` 核对分支和已有改动、Node、FFmpeg/ffprobe、导出浏览器、音效与工作盘空间；只读清点佩雷斯原片、编排和旧成品，记录版本、输入校验值及修改前 build、check:cards 结果至 `baseline/environment.json`。
+- [X] T001 按 `specs/002-desktop-export/quickstart.md` 核对分支和已有改动、Node、FFmpeg/ffprobe、导出浏览器、音效与工作盘空间；只读清点本地验收素材、编排和旧成品，记录版本、输入校验值及修改前 build、check:cards 结果至 `baseline/environment.json`。
 
 ## 阶段二 · 共用验收基础
 
@@ -13,12 +13,12 @@
 
 ## 阶段三 · US1 看全口播素材（P1，首个可用成果）
 
-**独立验收**：用已有编辑台打开原片，默认完整显示。用户改变窗口大小、切换编排或离开人物框后仍能看到完整构图。
+**独立验收**：用已有编辑台打开测试原片，默认完整显示。用户改变窗口大小、切换编排或离开人物框后仍能看到完整构图。
 
-- [X] T004 [P] [US1] 在 `scripts/verify-002/preview.mjs` 实现修改前后均可运行的普通预览核验：从文件输入分别先导 MP4、先导 JSON，等待实际解码与 seek；保存同时间原片参考图、预览图和差异图，另测异画幅留边、两种窗口大小、侧栏和时间线可用性。
+- [X] T004 [P] [US1] 在 `scripts/verify-002/preview.mjs` 实现修改前后均可运行的普通预览核验：从文件输入分别先导 MP4、先导 JSON，等待实际解码与 seek；保存同时间测试原片参考图、预览图和差异图，另测异画幅留边、两种窗口大小、侧栏和时间线可用性。
 - [X] T005 [P] [US1] 在 `scripts/verify-002/geometry.mjs` 记录修改前的聚焦进场/框内/离场及两画幅导出视图截图，断言横屏几何 120/700/1220/96 与竖屏安全区；固定时间、字体和环境以供修改后对照。
 - [X] T006 [US1] 先运行 T004、T005 留存基线，再在 `src/App.css`、`src/components/Canvas.tsx` 修复普通视频实际宽高、居中等比适应；在 `src/App.tsx` 的导入/替换流程恢复默认倍率。聚焦状态继续使用 camGeom 和既有裁切。
-- [X] T007 [US1] 按 `scripts/verify-002/preview.mjs` 重跑原片、四边标记和聚焦样例，比较修改前后结果，写入 `preview/result.json`。分别记录裁切和 HEVC 解码结果；桌面引擎的原片实测由 T021 接续。
+- [X] T007 [US1] 按 `scripts/verify-002/preview.mjs` 重跑测试原片、四边标记和聚焦样例，比较修改前后结果，写入 `preview/result.json`。分别记录裁切和 HEVC 解码结果；桌面引擎的测试原片实测由 T021 接续。
 
 ## 阶段四 · US2 选择导出规格与目录（P1）
 
@@ -42,19 +42,19 @@
 - [X] T018 [US3] 在 `desktop/Program.cs` 和 `vite.config.ts` 完成具名 WinForms 窗口、WebView2 固定 profile、单实例唤醒、本地服务握手与隐藏启动；由 EXE 位置定位项目，在 localhost:5177 禁止自动打开浏览器，保留现有中间件和旧启动入口。
 - [X] T019 [US3] 在 `desktop/Program.cs` 连接来自本机顶级受信页面的原生文件夹选择，使用本次服务凭据登记目录并返回 selected/cancelled/error；恢复最近成功目录，失效可重选，默认模式关闭测试调试连接。
 - [X] T020 [US3] 在 `desktop/Program.cs` 处理运行依赖缺失、无关进程占端口及导出中退出，允许等待或取消，回收自有服务与导出子进程；用 `scripts/verify-002/desktop.ps1` 验证无关进程不受影响，窗口内有可读提示。
-- [X] T021 [US3] 在 `scripts/verify-002/desktop.ps1` 通过实际桌面引擎打开佩雷斯 HEVC 原片并取帧；若不支持解码，在 `vite.config.ts` 与 `src/App.tsx` 接入本机 FFmpeg 临时预览副本，验证时长、音轨、比例、原片完整及临时文件回收；若原生通过，记录实测即可。
-- [X] T022 [US3] 运行 `scripts/verify-002/desktop.ps1`，用真实 EXE、原生文件夹窗口及 WebView2 编辑台完成佩雷斯导入、预览、中文目录选择、实际导出和重启；复测取消与路径失效，记录至 `desktop/result.json`，核实 US2 与 US3 的完整交接。
+- [X] T021 [US3] 在 `scripts/verify-002/desktop.ps1` 通过实际桌面引擎打开本地验收 HEVC 测试原片并取帧；若不支持解码，在 `vite.config.ts` 与 `src/App.tsx` 接入本机 FFmpeg 临时预览副本，验证时长、音轨、比例、测试原片完整及临时文件回收；若原生通过，记录实测即可。
+- [X] T022 [US3] 运行 `scripts/verify-002/desktop.ps1`，用真实 EXE、原生文件夹窗口及 WebView2 编辑台完成本地验收导入、预览、中文目录选择、实际导出和重启；复测取消与路径失效，记录至 `desktop/result.json`，核实 US2 与 US3 的完整交接。
 
-## 阶段六 · 总验收和 G5 交接
+## 阶段六 · 总验收和 剪映交接
 
-- [X] T023 更新仓库根 `README-KAI.md` 的启动、目录与四档选择说明；依 `specs/002-desktop-export/quickstart.md` 在同一版本重跑 build、check:cards、build:desktop、preview/export/desktop，汇总独立结果、版本、成品位置和待验项至 `acceptance/local.json`。
-- [X] T024 在 `scripts/verify-002/g5-handoff.mjs` 实现并执行 g5-handoff；从通过检查的同一批次提取八个新 MOV，按横/竖 × 24/30 配底片、带帧号参考图、轨道偏移/起止时间、操作单和八行结果表，校验哈希与相对路径，在另一目录解包复查。交付一个包，报告路径、大小与 SHA-256，状态为“G5 剪映待验”。
-- [X] T025 Kai 在 G5 按包内 `G5/操作单.md` 集中验证四条剪映时间线，每条放入 720p 和 1080p 两份 MOV；记录剪映版本、透明、构图与进出帧，回传覆盖八档的短成片或带时间码截图。2026-11-21 已收到四份短成片，剪映具体版本号未记录。
-- [X] T026 Agent 依据 `G5/结果表.md` 和 G5 回传证据逐档对照，写入 `acceptance/g5.json` 并与本机结果汇总；证据缺失保留待验，失败项注明档位、时间点和复测方法。八档透明、构图和时间均通过，进出误差均为 0 帧。
+- [X] T023 更新公开使用说明 的启动、目录与四档选择说明；依 `specs/002-desktop-export/quickstart.md` 在同一版本重跑 build、check:cards、build:desktop、preview/export/desktop，汇总独立结果、版本、成品位置和待验项至 `acceptance/local.json`。
+- [X] T024 在 `scripts/verify-002/g5-handoff.mjs` 实现并执行 g5-handoff；从通过检查的同一批次提取八个新 MOV，按横/竖 × 24/30 配底片、带帧号参考图、轨道偏移/起止时间、操作单和八行结果表，校验哈希与相对路径，在另一目录解包复查。交付一个包，报告路径、大小与 SHA-256，状态为“Windows 剪映待验”。
+- [X] T025 在 Windows 剪映按包内 `G5/操作单.md` 集中验证四条剪映时间线，每条放入 720p 和 1080p 两份 MOV；记录剪映版本、透明、构图与进出帧，回传覆盖八档的短成片或带时间码截图。2026-11-21 已收到四份短成片，剪映具体版本号未记录。
+- [X] T026 Agent 依据 `G5/结果表.md` 和剪映实机证据逐档对照，写入 `acceptance/g5.json` 并与本机结果汇总；证据缺失保留待验，失败项注明档位、时间点和复测方法。八档透明、构图和时间均通过，进出误差均为 0 帧。
 
 ## 依赖、并行和交付顺序
 
 1. T001 → T002、T003 → 三条故事。先落地 US1 的 T004–T007，作为可在旧编辑台独立验收的最小成果。
 2. US1 可并行 T004/T005（普通视频与几何基线）；US2 可并行 T008/T009（作业流程与媒体分析）；US3 可并行 T016/T017（窗口验收器与构建准备）。同一个应用配置、服务端口或作业输出目录的写操作串行。
 3. US2 的预设、编码和文件验收可以先做；US3 可独立完成宿主启动。T019 接 T012 的目录登记；T022 依赖 T007、T015、T019–T021，补齐真实窗口的跨故事验收。执行 T008/T009 的通过判定在 T015，执行 T016 的通过判定在 T020/T022。
-4. T023 → T024 → T025 → T026。Agent 做到可迁移包交付，只有 T025 需要 Kai 使用 G5。每阶段结束汇报当前状态、改动文件、验证命令与结果、遗留问题和下一步。
+4. T023 → T024 → T025 → T026。Agent 做到可迁移包交付，只有 T025 需要一台装有剪映的 Windows 机器。每阶段结束汇报当前状态、改动文件、验证命令与结果、遗留问题和下一步。

@@ -1,6 +1,6 @@
 # 实施后轻量验证
 
-沿用[环境说明](../../README-KAI.md)，在 motion-playground 下运行：
+沿用[环境说明](../../README.md)，在 motion-playground 下运行：
 
 ```sh
 npm run build

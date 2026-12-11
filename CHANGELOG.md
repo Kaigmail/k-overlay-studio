@@ -1,6 +1,6 @@
 # Overlay Studio 上游更新记录
 
-下列记录对应原作者的 Overlay Studio。K-Overlay-Studio 的改造记录见[修订计划](修订计划-9x16竖屏融合.md)。
+下列记录对应原作者的 Overlay Studio。K-Overlay-Studio 的发布变更见 [GitHub Releases](https://github.com/Kaigmail/k-overlay-studio/releases)。
 
 ---
 

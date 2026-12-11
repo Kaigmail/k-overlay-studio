@@ -1,11 +1,11 @@
 # 006 · 修复计划
 
 日期：2026-12-07；分支：codex/006-fix-layout-update-loop；对应 [spec.md](spec.md)。
-Dot 已在本 G5 会话审核通过 spec / plan / tasks / 复现证据，授权实施。技术环境为 React 19、TypeScript 6、Vite 8、Puppeteer 与既有 verify:003 框架。
+技术环境为 React 19、TypeScript 6、Vite 8、Puppeteer 与既有 verify:003 框架。
 
 ## 证据和根因
 
-旧版合成卡在 9:16 两次自然复现，堆栈为 OverlayLayout 测量 → Canvas.updateLayout → setSelection → Canvas 重渲染 → 卡片重新测量，详见 evidence.md。
+旧版合成卡在 9:16 两次自然复现，堆栈为 OverlayLayout 测量 → Canvas.updateLayout → setSelection → Canvas 重渲染 → 卡片重新测量；交付记录见 [PR #6](https://github.com/Kaigmail/k-overlay-studio/pull/6)。
 循环尾部存在小于 0.0004 舞台像素的尺寸抖动；扩展角点缩放中还观测到约 1 像素级中间尺寸变化。JSON.stringify 精确比较放大了前一类抖动，但仅加小容差仍不能解决后一类反馈。
 App.receiveLayout 的 scale 旁路已检查，相关失败记录中 scale 恒定，没有修改它的依据。
 
@@ -19,7 +19,7 @@ App.receiveLayout 的 scale 旁路已检查，相关失败记录中 scale 恒定
 
 ## 宪法与范围检查
 
-私有仓库、独立分支、Issue #5 已认领。原工作区偏好修改及 IDEA.md 保留。产品变更仅 Canvas.tsx 与 layoutSelection.ts；没有改变几何、卡表、默认值、数据格式、错误保护、App scale、导出链或安装版本，无新依赖。未混入 005。
+使用独立分支实施 [Issue #5](https://github.com/Kaigmail/k-overlay-studio/issues/5)。产品变更仅 Canvas.tsx 与 layoutSelection.ts；没有改变几何、卡表、默认值、数据格式、错误保护、App scale、导出链或安装版本，无新依赖。未混入 005。
 卡库未变无需 sync:cards，交付前仍必须 build 和 check:cards。方案无宪法例外。
 
 ## 验证顺序
@@ -35,4 +35,4 @@ App.receiveLayout 的 scale 旁路已检查，相关失败记录中 scale 恒定
 
 ## 交付
 
-中文提交、私有草稿 PR（Closes #5）、准确 head SHA、验证命令与未跑项；看板改待验收。仅 Dot 验收通过后合并，本任务不合并、不发布。
+PR 关联 Issue #5，记录准确 head SHA、验证命令与未跑项；发布独立于代码合并。

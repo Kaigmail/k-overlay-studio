@@ -1,5 +1,7 @@
 # 004 迁移调研与取舍
 
+> 这是评审前的设计快照，仅供追溯；不是现行工作流。
+
 来源为本机 P 盘原包 Overlay Studio Pro v1.2.0 与 K 的 004 分支。下列路径从各项目的 motion-playground 目录起算。结论来自静态源码，试点实测安排在实施波次 1。
 
 | 议题 | 源码依据、选择及原因 |
@@ -9,5 +11,5 @@
 | 注册与样式依赖 | Pro 的 `src/effects/registry.ts`、libraryIndex.ts、stylePacks.ts 和 styleRecipe.ts 同时使用单卡 stylePack 与注册组的 set。专业、财经、手账和节目组按套注册。用最终展开的 ID 集合建立名录，按组件导入关系带入 CSS、素材、控件及使用到的运行依赖，审查新版 EffectDef 的 selfExit、媒体区间与交互参数。保留 K 的旧默认值，识别同名项中的可选升级。 |
 | 数据图表 | Pro 的 `src/effects/hud/narrative/CandleTicker.tsx` 提供两套红绿涨跌。迁入时提供符合 K 色义的显示，方向、标签与实际数据共同表达涨跌。保留示例数据供浏览；生成正片时从字幕或实际来源填值。 |
 | 编排与验证工具 | K 的 `src/overlay/handoff.ts` 校验画幅与字幕身份。Pro 的精编脚本 check-cues.py 会调用 `scripts/cues.ts` 和 card-landing.ts。移植落点计算及卡型使用的 cue、itemCues、cueLand 等参数，核对 Windows 本地命令解析。word-times.py 的 FFmpeg 和 Whisper 路径、估算词时间与精确对齐需区别处理。工具或素材缺失时记录句级精度。 |
-| 四入口同步 | K 的 `scripts/sync-agent-skills.mjs` 以 .claude 为来源，跳过个人文件。继续按此方向同步新版公共模板和脚本，另核对四份《我的偏好.md》完全一致。技能稿统一引用实际注册名录。 |
+| 四入口同步 | K 的 `scripts/sync-agent-skills.mjs` 以 .claude 为来源，跳过个人文件。继续按此方向同步新版公共模板和脚本，另核对四入口公共默认规则一致。技能稿统一引用实际注册名录。 |
 | 导出作业 | 上游有 blank-frame-cache、collect-video-uses、video-frame-cache、parallel-frames 和 png-stream 等独立模块。选择在 K 导出入口按功能迁入，保留 resolveExport 的画幅、帧率、stageOnly 暂存及现有交付路径。短稿合成用于检查这些适配；方案选择不依赖性能跑分。 |
