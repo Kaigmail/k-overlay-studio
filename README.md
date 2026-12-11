@@ -20,7 +20,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 ## 安装：自己来，或交给 Agent
 
-- **自己安装：**先看[发布页](https://github.com/Kaigmail/k-overlay-studio/releases)有没有 Windows x64 ZIP。有的话，按 [Windows 快速开始](WINDOWS.md) 解压和配置。**还没有安装包时**，按[源码安装指南](安装指南.md)启动，不用去旧仓找预览版。
+- **自己安装：**先看[发布页](https://github.com/Kaigmail/k-overlay-studio/releases)有没有 Windows x64 ZIP。有的话，按 [Windows 快速开始](WINDOWS.md) 完整解压后双击启动。**还没有安装包时**，按[源码安装指南](安装指南.md)启动，不用去旧仓找预览版。
 - **让 Agent 安装：**把下面整段复制给能操作你这台 Windows 电脑的 Agent，例如 Codex 或 Claude Code。
 
 ```text
@@ -30,7 +30,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 发布页：https://github.com/Kaigmail/k-overlay-studio/releases
 
 1. 先看主仓的 WINDOWS.md。选择同一 Release 里的 Windows x64 ZIP 和 SHA256SUMS.txt（允许预览版），下载后核对 ZIP 的 SHA-256。若主仓还没有可校验的安装包，告诉我并问我是否按《安装指南》从源码启动；不要改用旧公开仓或其他来源。
-2. 检查 Windows、WebView2、.NET Framework、Node.js、FFmpeg、ffprobe 和渲染用浏览器。只补缺的依赖，在新的英文无空格路径解压。遇到提权或重启，先说明原因。
+2. 检查 64 位 Windows、WebView2、.NET Framework 和 Edge。Windows ZIP 已自带 Node.js、项目依赖、FFmpeg 和 ffprobe，不要全局安装它们或改 PATH。在新的可写路径完整解压。遇到提权或重启，先说明原因。
 3. 实际启动工作台，用内置或随包示例改一张卡，导出一段透明 MOV。不要拿我的真实项目做测试。
 4. 告诉我版本、安装位置、下次如何启动，以及实测结果；如果没跑通，说清楚卡在哪一步。
 ```

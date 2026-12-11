@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { FFMPEG, FFPROBE } from "./media-binaries.mjs";
 import { readFile } from "node:fs/promises";
 import puppeteer from "puppeteer";
 import { createServer } from "vite";
@@ -51,13 +52,13 @@ try {
   assert.equal(result.frames, 12);
   for (const [format, codec] of [["mov", "prores"], ["webm", "vp9"]]) {
     const file = result[format];
-    const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0",
+    const probe = JSON.parse(execFileSync(FFPROBE, ["-v", "error", "-count_frames", "-select_streams", "v:0",
       "-show_entries", "stream=codec_name,profile,width,height,r_frame_rate,nb_read_frames", "-of", "json", file],
     { encoding: "utf8" })).streams[0];
     assert.deepEqual([probe.codec_name, probe.width, probe.height, probe.r_frame_rate, probe.nb_read_frames],
       [codec, 720, 1280, "24/1", "12"]);
     if (format === "mov") assert.equal(probe.profile, "4444");
-    const alpha = execFileSync("ffmpeg", ["-v", "error", ...(format === "webm" ? ["-c:v", "libvpx-vp9"] : []),
+    const alpha = execFileSync(FFMPEG, ["-v", "error", ...(format === "webm" ? ["-c:v", "libvpx-vp9"] : []),
       "-i", file, "-vf", "alphaextract,scale=90:160", "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"]);
     assert.ok(alpha.some(value => value < 5) && alpha.some(value => value > 80), `${format} alpha check failed`);
   }

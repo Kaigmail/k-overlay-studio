@@ -1,24 +1,25 @@
-# K-Overlay-Studio Windows 快速开始
+# Windows 快速开始
 
-把 Windows x64 ZIP 完整解压到有写权限的英文路径。需要 64 位 Windows、.NET Framework 4.6.2 或更新版本、WebView2 Evergreen Runtime、Node.js 22.12 或更新版本，以及 PATH 中的 FFmpeg 和 ffprobe。
+## 1. 下载、核对、解压
 
-从解压后的项目根目录打开 PowerShell，执行以下命令。首次安装需要联网。
-
-```powershell
-cd motion-playground
-$env:PUPPETEER_SKIP_DOWNLOAD = 'true'
-npm.cmd ci
-Remove-Item Env:PUPPETEER_SKIP_DOWNLOAD
-npx.cmd puppeteer browsers install chrome
-```
-
-双击 `motion-playground\desktop\bin\K-Overlay-Studio.exe`。启动器未做代码签名。
-
-如果 Chrome 下载失败，可以从项目根目录指定本机已安装的 Edge。按本机位置调整路径。
+从[项目发布页](https://github.com/Kaigmail/k-overlay-studio/releases)选择同一版本的 Windows x64 ZIP 和 `SHA256SUMS.txt`。不要选 GitHub 自动生成的「Source code (zip)」。可以用 PowerShell 核对下载：
 
 ```powershell
-$env:PUPPETEER_EXECUTABLE_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-Start-Process .\motion-playground\desktop\bin\K-Overlay-Studio.exe
+Get-FileHash .\K-Overlay-Studio-v0.2.4-windows-x64.zip -Algorithm SHA256
 ```
 
-在准备页选取 [示例字幕](release-demo/demo.srt)，保持 9:16，再导入 [示例编排](release-demo/demo-candidate.json) 并应用到时间轴。编辑章节条后，选择 720p、24 fps，导出透明 MOV 和 WebM。剪辑时将透明文件放在自己的底片上方。
+把结果与清单里同名 ZIP 的哈希比较。完整解压到有写权限的目录，例如 `D:\KOverlayStudio`，保留目录结构。升级时解压到新目录，先别覆盖旧版或项目。
+
+## 2. 双击启动
+
+双击 `motion-playground\desktop\bin\K-Overlay-Studio.exe`。安装包自带 Node.js、项目依赖、FFmpeg 和 ffprobe，不需要运行 npm 或更改 PATH。
+
+本机仍需 64 位 Windows、.NET Framework 4.6.2 或更新版本、[WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 和 [Microsoft Edge](https://www.microsoft.com/edge)。Edge 仅在本机用于渲染。启动器未做代码签名。
+
+## 3. 用内置示例试导出
+
+1. 准备页点「打开示例」，选一张卡改文案或挪位置。
+2. 点「导出透明动效」，先选 `720p · 24 fps` 和一个可写成品目录。默认只出透明 MOV；需要 WebM 时在导出前勾选。
+3. 把透明 MOV 放到剪映的原片上方，确认没被动效覆盖的地方还能看到原片。首次试用不需要自己的视频或 Agent。
+
+要从字幕练起，可以配对导入[示例字幕](release-demo/demo.srt)和[示例编排](release-demo/demo-candidate.json)。

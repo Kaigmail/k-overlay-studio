@@ -1,10 +1,11 @@
 import { spawn } from "node:child_process";
+import { FFMPEG } from "./media-binaries.mjs";
 
 /** FFmpeg receives the same PNGs in order, with at most one queued write per encoder. */
 export function createPngStream({ fps, formats, frames }) {
   let submitted = 0;
   const encoders = Object.entries(formats).map(([format, args]) => {
-    const child = spawn("ffmpeg", [
+    const child = spawn(FFMPEG, [
       "-y", "-hide_banner", "-loglevel", "error", "-f", "image2pipe",
       "-framerate", fps, "-c:v", "png", "-i", "pipe:0", ...args,
     ], { stdio: ["pipe", "ignore", "pipe"], windowsHide: true });

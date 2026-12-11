@@ -294,6 +294,7 @@ export function Preparation(props: Props) {
       <dialog ref={updateDialog} className="production-update-dialog" aria-labelledby="production-update-title">
         <h2 id="production-update-title">K-Overlay-Studio v{version} 更新介绍</h2>
         <ul>
+          <li>Windows ZIP 自带运行依赖，解压后可直接启动；使用系统 WebView2 和 Edge。</li>
           <li>动效卡库扩展至 501 张。可按名称搜索，或按专业、财经、手账、节目等风格筛选。</li>
           <li>新增快排和精编两种 Agent 编排方式。可从 SRT 字幕快速生成初稿，也可从制作目录交稿后再逐项微调。</li>
           <li>竖屏新增人物构图选项，可为动效卡腾出空间。</li>

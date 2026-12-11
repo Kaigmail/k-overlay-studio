@@ -2,7 +2,7 @@
   "name": "motion-playground",
   "private": true,
   "license": "MIT",
-  "version": "0.2.0-preview.3",
+  "version": "0.2.4",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -41,7 +41,7 @@
     "vite": "^8.1.1"
   },
   "allowScripts": {
-    "puppeteer@25.3.0": true,
+    "puppeteer@25.19.0": true,
     "esbuild@0.28.1": true
   }
 }
