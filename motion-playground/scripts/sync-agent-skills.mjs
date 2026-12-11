@@ -15,7 +15,8 @@ import { readSkillSettings } from "./skill-settings.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const check = args.includes("--check");
-const rootArg = args.find((arg) => arg !== "--check");
+const checkPersonal = args.includes("--check-personal");
+const rootArg = args.find((arg) => !arg.startsWith("--"));
 const ROOT = path.resolve(rootArg ?? path.join(here, "..", ".."));
 const SKILL_NAME = "overlay-fx-generator";
 const SOURCE = path.join(ROOT, ".claude", "skills", SKILL_NAME);
@@ -25,7 +26,9 @@ const TARGETS = [
   ["WorkBuddy 桌面版", path.join(ROOT, ".workbuddy", "skills", SKILL_NAME)],
 ];
 const PERSONAL = new Set(["STATUS.md", "经验规则.md", ".DS_Store"]);
-if (!readSkillSettings().syncPersonalPreferences) PERSONAL.add("我的偏好.md");
+// Public checks must not depend on machine-local settings or files.
+const includePersonal = (!check || checkPersonal) && readSkillSettings().syncPersonalPreferences;
+if (!includePersonal) PERSONAL.add("我的偏好.md");
 
 if (!fs.existsSync(path.join(SOURCE, "SKILL.md"))) {
   console.error(`找不到 Skill 真源:${path.join(SOURCE, "SKILL.md")}`);

@@ -58,9 +58,13 @@ try{
   }
   assert.equal(read(main,personal),"canonical");
   assert.deepEqual(setSkillPreferenceSync(true),{syncPersonalPreferences:true});
-  expect(1,"--check");
-  expect(0);
   expect(0,"--check");
+  expect(1,"--check","--check-personal");
+  expect(0);
+  expect(0,"--check","--check-personal");
+  fs.writeFileSync(process.env.K_OVERLAY_SKILL_SETTINGS_FILE,"invalid machine-local settings");
+  expect(0,"--check");
+  assert.deepEqual(setSkillPreferenceSync(true),{syncPersonalPreferences:true});
   console.log("008 application defaults and machine-local sync/skip/re-enable passed with isolated files.");
 
   if(process.argv.includes("--browser")){
