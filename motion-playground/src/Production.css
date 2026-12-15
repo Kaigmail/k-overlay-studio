@@ -177,6 +177,13 @@
 .production-export-dialog select { color-scheme: dark; }
 .production-export-dialog option { color: #f4f5f6; background: #23282e; }
 .production-export-dialog output { overflow-wrap: anywhere; color: var(--ink-muted); }
+.delivery-panel { border-block: 1px solid var(--hairline); padding: .85rem 0; margin-top: .8rem; font-size: .875rem; }
+.delivery-panel summary { font-weight: 600; cursor: pointer; }
+.delivery-panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.delivery-panel article { border-top: 1px solid var(--hairline); padding: .7rem 0; overflow-wrap: anywhere; }
+.delivery-panel input[type=number] { width: 8rem; }
+.delivery-panel output { display: block; margin-top: .6rem; }
+.delivery-cards { max-height: 10rem; overflow: auto; }
 .production-export-dialog .production-actions { margin-top: .75rem; }
 .production-export-dialog button.production-primary {
   color: #14251c;
