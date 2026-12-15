@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "projectId": "synthetic",
+  "cutId": "cut-01",
+  "revision": "r1",
+  "parent": null,
+  "status": "ready",
+  "scope": "all",
+  "source": {
+    "file": "source/overlay.json",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "srt": {
+    "file": "source/program.srt",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "engine": {
+    "version": "test-fixture",
+    "environment": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "canvas": [
+    1080,
+    1920
+  ],
+  "programRate": [
+    24000,
+    1001
+  ],
+  "programFrames": 2880,
+  "renderRate": [
+    24,
+    1
+  ],
+  "units": [
+    {
+      "id": "u-title",
+      "cardIds": [
+        "k1"
+      ],
+      "z": 10,
+      "mode": "flattened",
+      "reason": "独立",
+      "seconds": [
+        1,
+        4
+      ],
+      "program": {
+        "in": 24,
+        "out": 96
+      },
+      "render": {
+        "in": 24,
+        "out": 96
+      },
+      "layers": [
+        {
+          "id": "u-title-plate",
+          "type": "media",
+          "order": 0,
+          "file": "media/u-title.mov",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "frames": 72,
+          "alpha": "straight",
+          "sourceIn": 0
+        }
+      ],
+      "fingerprints": {
+        "layout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timing": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "u-focus",
+      "cardIds": [
+        "k2"
+      ],
+      "z": 20,
+      "mode": "flattened",
+      "reason": "独立",
+      "seconds": [
+        4,
+        7
+      ],
+      "program": {
+        "in": 96,
+        "out": 168
+      },
+      "render": {
+        "in": 96,
+        "out": 168
+      },
+      "layers": [
+        {
+          "id": "u-focus-plate",
+          "type": "media",
+          "order": 0,
+          "file": "media/u-focus.mov",
+          "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "frames": 72,
+          "alpha": "straight",
+          "sourceIn": 0
+        }
+      ],
+      "fingerprints": {
+        "layout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timing": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "dependsOn": []
+    },
+    {
+      "id": "u-proof",
+      "cardIds": [
+        "k3",
+        "k4"
+      ],
+      "z": 30,
+      "mode": "flattened",
+      "reason": "共享遮罩，同组交付",
+      "seconds": [
+        100,
+        102
+      ],
+      "program": {
+        "in": 2398,
+        "out": 2446
+      },
+      "render": {
+        "in": 2400,
+        "out": 2448
+      },
+      "layers": [
+        {
+          "id": "u-proof-plate",
+          "type": "media",
+          "order": 0,
+          "file": "media/u-proof.mov",
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "frames": 48,
+          "alpha": "straight",
+          "sourceIn": 0
+        }
+      ],
+      "fingerprints": {
+        "layout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timing": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "dependsOn": []
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "fixture": true,
+  "description": "用此 units 数组替换 009 的 units，装饰仅为验证候选",
+  "units": [
+    {
+      "id": "u-title",
+      "cardIds": [
+        "k1"
+      ],
+      "z": 10,
+      "mode": "native",
+      "reason": "独立",
+      "seconds": [
+        1,
+        4
+      ],
+      "program": {
+        "in": 24,
+        "out": 96
+      },
+      "render": {
+        "in": 24,
+        "out": 96
+      },
+      "layers": [
+        {
+          "id": "u-title-text",
+          "type": "text",
+          "order": 1,
+          "text": "效率",
+          "sourceField": {
+            "cardId": "k1",
+            "field": "title"
+          },
+          "box": {
+            "x": 0.1,
+            "y": 0.18,
+            "w": 0.75,
+            "h": 0.09
+          },
+          "style": {
+            "align": "center",
+            "font": "Noto Sans SC",
+            "weight": 600,
+            "sizePx": 62,
+            "color": "#FFF8E8"
+          },
+          "overflow": "review"
+        }
+      ],
+      "fingerprints": {
+        "layout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timing": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "dependsOn": [],
+      "requestedMode": "native",
+      "editableFields": [
+        "text",
+        "position"
+      ],
+      "reviewRequired": true,
+      "losses": [
+        "未保留逐字动画，已显式选择主文字"
+      ],
+      "fallbackReason": null
+    },
+    {
+      "id": "u-focus",
+      "cardIds": [
+        "k2"
+      ],
+      "z": 20,
+      "mode": "hybrid",
+      "reason": "独立",
+      "seconds": [
+        4,
+        7
+      ],
+      "program": {
+        "in": 96,
+        "out": 168
+      },
+      "render": {
+        "in": 96,
+        "out": 168
+      },
+      "layers": [
+        {
+          "id": "u-focus-plate",
+          "type": "media",
+          "order": 0,
+          "file": "media/decor.mov",
+          "sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "frames": 72,
+          "alpha": "straight",
+          "sourceIn": 0
+        },
+        {
+          "id": "u-focus-text",
+          "type": "text",
+          "order": 1,
+          "text": "一小时，交给谁",
+          "sourceField": {
+            "cardId": "k2",
+            "field": "title"
+          },
+          "box": {
+            "x": 0.1,
+            "y": 0.18,
+            "w": 0.75,
+            "h": 0.09
+          },
+          "style": {
+            "align": "center",
+            "font": "Noto Sans SC",
+            "weight": 600,
+            "sizePx": 62,
+            "color": "#FFF8E8"
+          },
+          "overflow": "review"
+        }
+      ],
+      "fingerprints": {
+        "layout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timing": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "dependsOn": [],
+      "requestedMode": "hybrid",
+      "editableFields": [
+        "text",
+        "position"
+      ],
+      "reviewRequired": true,
+      "losses": [],
+      "fallbackReason": null
+    },
+    {
+      "id": "u-proof",
+      "cardIds": [
+        "k3",
+        "k4"
+      ],
+      "z": 30,
+      "mode": "flattened",
+      "reason": "共享遮罩，同组交付",
+      "seconds": [
+        100,
+        102
+      ],
+      "program": {
+        "in": 2398,
+        "out": 2446
+      },
+      "render": {
+        "in": 2400,
+        "out": 2448
+      },
+      "layers": [
+        {
+          "id": "u-proof-plate",
+          "type": "media",
+          "order": 0,
+          "file": "media/u-proof.mov",
+          "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "frames": 48,
+          "alpha": "straight",
+          "sourceIn": 0
+        }
+      ],
+      "fingerprints": {
+        "layout": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "paint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "timing": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "assets": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "dependsOn": [],
+      "requestedMode": "flattened",
+      "editableFields": [
+        "position"
+      ],
+      "reviewRequired": true,
+      "losses": [],
+      "fallbackReason": null
+    }
+  ]
+}

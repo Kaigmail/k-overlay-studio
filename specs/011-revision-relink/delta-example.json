@@ -1,0 +1,50 @@
+{
+  "fixture": true,
+  "projectId": "synthetic",
+  "cutId": "cut-01",
+  "baseRevision": "r1",
+  "baseManifestSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "nextRevision": "r2",
+  "protected": [
+    "u-title:text",
+    "u-focus:position",
+    "music:volume"
+  ],
+  "actions": [
+    {
+      "unitId": "u-proof",
+      "layerId": "u-proof-plate",
+      "action": "rerender",
+      "reason": "关联的测试数值 70 改为 75",
+      "conflicts": [],
+      "source": [
+        2398,
+        2446
+      ],
+      "host": [
+        2398,
+        2446
+      ],
+      "hostState": "verified-unchanged",
+      "previous": {
+        "file": "media/u-proof.mov",
+        "sha256": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "candidate": {
+        "file": "media/u-proof-v2.mov",
+        "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+      },
+      "preview": "review/u-proof.png",
+      "preserve": [
+        "z",
+        "placement"
+      ],
+      "checks": [
+        "单位与数值",
+        "长度与透明",
+        "未改其他轨道"
+      ],
+      "rollback": "r1/media/u-proof.mov"
+    }
+  ]
+}
