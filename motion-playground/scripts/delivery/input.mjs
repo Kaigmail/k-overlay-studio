@@ -1,14 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { tsImport } from "tsx/esm/api";
+import { planDelivery, validateCandidate, root } from "./planner.mjs";
 import { FFMPEG, FFPROBE } from "../media-binaries.mjs";
 import { check, digest, hashFile, safe, sha, tool } from "./package.mjs";
 
-export const root = fileURLToPath(new URL("../../",import.meta.url));
+export { root };
 const text = bytes => bytes.toString("utf8").replace(/^\uFEFF/,"");
-const options = { parentURL: import.meta.url, tsconfig: path.join(root,"tsconfig.app.json") };
-const {planDelivery,validateCandidate} = await tsImport("../../src/overlay/delivery/plan.ts",options);
 
 function dependencies(doc) {
   const fonts = {};
@@ -67,7 +64,8 @@ export function prepare(job,dir) {
     node:process.version, platform:process.platform, fonts, assets,
     tools:[FFMPEG,FFPROBE].map(cmd=>tool(cmd,["-version"]).split(/\r?\n/)[0]),
     renderer:digest(["scripts/export-frames.mjs","src/ExportView.tsx","src/components/OverlayLayout.tsx",
-      "src/stage.ts","src/overlay/delivery/plan.ts"].map(f=>hashFile(path.join(root,f))))};
+      "src/stage.ts","src/overlay/placement.ts","src/overlay/types.ts","src/overlay/delivery/dependencies.ts",
+      "src/overlay/delivery/plan.ts"].map(f=>hashFile(path.join(root,f))))};
   const ids = new Set();
   const units = base.units.map(u=>{
     const cards = u.cardIds.map(id=>doc.cards.find(c=>c.id===id));
@@ -75,7 +73,7 @@ export function prepare(job,dir) {
     check(!ids.has(id),"单元 ID 冲突");
     ids.add(id);
     return {...u,id,fingerprints:{
-      layout:digest([job.aspect,doc.refinement,cards.map(c=>[c.seg,c.params])]),
+      layout:digest([job.aspect,doc.refinement,u.dependencies,cards.map(c=>[c.seg,c.params])]),
       paint:digest([doc.glow,doc.theme,doc.inkColor,doc.breath,cards.map(c=>[c.kind,c.params]),job.scale]),
       timing:digest([job.programRate,base.renderRate,cards.map(c=>[c.start,c.end]),job.speed]),
       assets:digest([fonts,assets])}};

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { fixture } from "./fixtures.mjs";
-import { planDelivery } from "../../src/overlay/delivery/plan.ts";
+import { planDelivery, validateCandidate } from "../../src/overlay/delivery/plan.ts";
+import { parseOverlay } from "../../src/overlay/types.ts";
 
 const { doc, job } = fixture();
 const plan = (selection = job.selection, source = doc, overrides = {}) =>
@@ -26,4 +27,60 @@ assert.throws(()=>plan(undefined,{...doc,cards:[...doc.cards,doc.cards[0]]}));
 assert.throws(()=>plan(undefined,doc,{preset:{resolution:"1080p",fps:"30000/1001"}}));
 assert.throws(()=>plan(undefined,{...doc,cards:doc.cards.map(c=>c.id==="title"?{...c,start:1.001,end:1.002}:c)}));
 assert.deepEqual(doc,fixture().doc);
+const pick = (source,id) => plan({type:"ids",ids:[id]},source).units;
+const subtitle = "a".repeat(64);
+const candidate = {version:1, aspect:"9:16",handoff:{srt:"test.srt",srtSha256:subtitle,missing:[]},
+  cards:["one","two"].map(id=>({id,kind:"stat-proof",start:1,end:2,params:{}}))};
+candidate.cards[0].renderDependencies = [{type:"sample",cardId:"two"}];
+const accept = () => validateCandidate(candidate,"test.srt",subtitle,"9:16").result.doc;
+assert.deepEqual(pick(accept(),"one")[0].cardIds,["one","two"]);
+candidate.cards[0].renderDependencies[0].cardId = "gone";
+assert.throws(accept,/one.*gone/);
+for (const type of ["mask","sample","layout","continuation","transform"]) {
+  const linked = structuredClone(doc);
+  linked.cards.at(-1).seg = "second";
+  linked.cards.at(-1).renderDependencies = [{type,cardId:"a"}];
+  const reopened = parseOverlay(JSON.stringify(linked)).doc;
+  const [unit] = pick(reopened,"b");
+  assert.deepEqual(unit.cardIds,["a","b","icon"]);
+  assert.deepEqual(unit.expanded,["a","icon"]);
+  assert(unit.dependencies.some(edge=>edge.type===type && edge.from==="icon" && edge.to==="a"));
+  assert.equal(pick(reopened,"icon")[0].id,unit.id);
+  assert.equal(plan({type:"group",group:"second"},linked).units[0].id,unit.id);
+  assert.equal(plan({type:"all"},linked).units[0].reason,"独立");
+}
+const cycle = structuredClone(doc);
+const link = (from,to) => cycle.cards.find(c=>c.id===from).renderDependencies = [{type:"continuation",cardId:to}];
+link("title","focus");
+link("focus","icon");
+assert.deepEqual(pick(cycle,"title")[0].cardIds,["title","focus","a","b","icon"]);
+link("icon","title");
+const loop = pick(cycle,"icon")[0];
+assert.deepEqual(loop.render,{in:24,out:2448});
+assert.match(loop.reason,/跨层/);
+assert.deepEqual(plan({type:"range",in:30,out:31},cycle).units[1].cardIds,loop.cardIds);
+const interleaved = structuredClone(doc);
+interleaved.refinement.paintOrder = ["bar","title","focus","a","icon","b"];
+assert.deepEqual(pick(interleaved,"a")[0].cardIds,["a","icon","b"]);
+const free = structuredClone(doc);
+free.refinement.byCard.b = structuredClone(free.refinement.byCard.title);
+assert.deepEqual(pick(free,"a")[0].cardIds,["a"]);
+assert.deepEqual(pick(free,"b")[0].cardIds,["b"]);
+const regrouped = structuredClone(doc);
+regrouped.refinement.byCard.icon = {frames:{"9:16":{current:{mode:"auto",group:"proof"}}}};
+assert.deepEqual(pick(regrouped,"a")[0].cardIds,["a","b","icon"]);
+for (const value of [null,{},[null],[{type:"other",cardId:"a"}],[{type:"sample",cardId:"gone"}],
+  [{type:"mask",cardId:"icon"}],[{type:"layout",cardId:"a",unknown:true}]]) {
+  const invalid = structuredClone(doc);
+  invalid.cards.at(-1).renderDependencies = value;
+  assert.throws(()=>pick(invalid,"a"),e=>e.code===3 && e.message.includes("icon"));
+}
+const camera = structuredClone(doc);
+camera.cam = "test.mp4";
+camera.cards.at(-1).kind = "focus-card";
+camera.cards.at(-1).renderDependencies = [{type:"sample",cardId:"a"}];
+assert.throws(()=>pick(camera,"b"),/icon.*口播/);
+camera.cards.at(-1).renderDependencies = [];
+camera.cards[1].params.followCardComposition = true;
+assert(plan(job.selection,camera).cameraActions.includes("title"));
 console.log("PASS selection, stable IDs, closure, timing and invalid requests");

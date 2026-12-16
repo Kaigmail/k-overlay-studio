@@ -42,7 +42,7 @@ export function tool(command,args,options={}) {
   }
 }
 
-export function verify(dir, staging = false) {
+export async function verify(dir, staging = false) {
   check((staging || !path.basename(dir).startsWith(".incomplete-")) &&
     !fs.existsSync(path.join(dir,"incomplete.json")), "未完成发布的包不可交付",4);
   const m = read(safe(dir,"manifest.json"));
@@ -57,7 +57,27 @@ export function verify(dir, staging = false) {
     seen.add(key);
     return file;
   };
-  media(m.source);
+  const source = media(m.source);
+  const {planDelivery} = await import("./planner.mjs");
+  try {
+    const doc = JSON.parse(fs.readFileSync(source,"utf8").replace(/^\uFEFF/,""));
+    const {schema,projectId,cutId,programFrames,programRate,selection} = m;
+    const preset = {resolution:Math.min(...m.canvas)+"p",fps:m.renderRate[1]===1 ? m.renderRate[0] : m.renderRate.join("/")};
+    const expected = planDelivery(doc,{schema,projectId,cutId,programFrames,programRate,selection,preset,aspect:doc.aspect ?? "16:9"});
+    check(expected.units.length === m.units.length && expected.scope === m.scope &&
+      digest(expected.canvas) === digest(m.canvas) && digest(expected.renderRate) === digest(m.renderRate),
+      "单元数量、交付范围或规格不符",4);
+    for (const [i,unit] of expected.units.entries()) {
+      const actual = m.units[i];
+      const id = "u-"+digest([projectId,cutId,unit.id]).slice(0,24);
+      const legacy = actual.dependencies === undefined && !doc.cards.some(c=>c.renderDependencies !== undefined);
+      check(actual.id === id && (legacy || (Array.isArray(actual.dependencies) && digest(actual.dependencies) === digest(unit.dependencies))) &&
+        ["cardIds","expanded","z","program","render","targetUs","dependsOn"].every(
+        key => digest(actual[key]) === digest(unit[key])),id+" 单元成员、依赖、层序或时序与源快照不符",4);
+    }
+  } catch (e) {
+    check(false,"无法复核交付计划："+e.message,4);
+  }
   if (m.srt) media(m.srt);
   for (const sound of m.sounds ?? []) media(sound);
   const ids = new Set();

@@ -6,7 +6,10 @@ import { fixture } from "./fixtures.mjs";
 
 export async function verifyDelivery(page, evidence) {
   const input = join(evidence,"手调 009.json");
-  await writeFile(input,JSON.stringify(fixture().doc));
+  const {doc} = fixture();
+  const linked = process.argv.includes("--linked");
+  if (linked) doc.cards.at(-1).renderDependencies = [{type:"sample",cardId:"b"}];
+  await writeFile(input,JSON.stringify(doc));
   page.on("dialog",dialog=>dialog.accept());
   page.on("pageerror",e=>console.error(e.message));
   const json = await page.waitForSelector('input[accept=".json,application/json"]');
@@ -34,6 +37,7 @@ export async function verifyDelivery(page, evidence) {
   const units = await page.$$eval(".delivery-panel article",nodes=>nodes.map(n=>n.textContent));
   assert.equal(units.length,2);
   assert.match(units[1],/2398, 2446.*连带 b/);
+  if (linked) assert.match(units[1],/相互采样.*连带 icon/);
   await writeFile(join(evidence,"snapshot.json"),JSON.stringify(data.doc));
   const job = join(evidence,"job.json");
   const plan = join(evidence,"plan.json");
@@ -70,7 +74,7 @@ export async function verifyDelivery(page, evidence) {
   const manifest = JSON.parse(await readFile(join(dir,"manifest.json"),"utf8"));
   assert.deepEqual(manifest.units.map(({layers,...rest})=>rest),cli.units);
   execFileSync(process.execPath,["scripts/deliver.mjs","verify","--package",dir],{windowsHide:true});
-  assert.deepEqual(manifest.units.map(u=>u.cardIds),[["title"],["a","b"]]);
+  assert.deepEqual(manifest.units.map(u=>u.cardIds),[["title"],linked ? ["a","b","icon"] : ["a","b"]]);
   assert.deepEqual(manifest.units.map(u=>u.layers[0].frames),[72,48]);
   await page.screenshot({path:join(evidence,"delivered.png")});
   console.log("PASS WebView2 delivery",evidence,dir);

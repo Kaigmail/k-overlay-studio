@@ -1,4 +1,5 @@
 import { EFFECTS } from "../../effects/registry";
+import { deliveryComponents, unsupported } from "./dependencies";
 import { aspectOfDoc, usesExplicitCamera, verticalBand, type Aspect } from "../../stage";
 import { cardGroup, frameOf, paintCards } from "../placement";
 import { parseOverlay, type OverlayCard } from "../types";
@@ -69,31 +70,13 @@ export function planDelivery(raw: unknown, job: Request) {
       (selection.type === "range" && !!span && span.first < selection.out && span.endExclusive > selection.in);
     return { card, group, z, selected };
   }).sort((a,b) => a.z - b.z);
-  const groups = new Map<string, typeof rows>();
-  for (const row of rows) {
-    const key = row.group ? "group:" + row.group : "card:" + row.card.id;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(row);
-  }
-  const sets = [...groups.values()];
-  for (let i = 0; i < sets.length; i++) {
-    const a = sets[i];
-    for (let j = i+1; j < sets.length && sets[j][0].z < a.at(-1)!.z; j++) {
-      const b = sets[j];
-      if (!a.some(x => b.some(y => x.card.start < y.card.end && y.card.start < x.card.end))) continue;
-      a.push(...b);
-      a.sort((x,y)=>x.z-y.z);
-      sets.splice(j,1);
-      j = i;
-    }
-  }
-  const units = sets.filter(items => items.some(r => r.selected)).map(items => {
+  const units = deliveryComponents(rows).map(({items, dependencies, reason}) => {
     const cards = items.map(r => r.card);
     for (const c of cards) {
       range(c.start,c.end,program,programFrames,c.id);
       range(c.start,c.end,rate,frames,c.id);
       if (usesExplicitCamera(c, EFFECTS.find(e => e.id === c.kind), !!doc.cam))
-        throw new Error(c.id + " 依赖口播画面，请使用整片导出");
+        unsupported(c.id + " 依赖口播画面，请使用整片导出");
     }
     const start = Math.max(0, Math.min(...cards.map(c => c.start)));
     const end = Math.min(duration, Math.max(...cards.map(c => c.end)));
@@ -104,7 +87,7 @@ export function planDelivery(raw: unknown, job: Request) {
     return {
       id: JSON.stringify([...cardIds].sort()), cardIds, z: items[0].z, mode: "flattened",
       names: cards.map(c => EFFECTS.find(e => e.id === c.kind)!.name),
-      reason: items.length === 1 ? "独立" : items.every(r=>r.group === items[0].group) ? "共用组布局" : "跨层合并以保留绘制顺序",
+      reason, dependencies,
       seconds: [start,end], program: p, render, targetUs: { start: micros(p.in), duration: micros(p.out)-micros(p.in) },
       dependsOn: [], expanded: items.filter(r=>!r.selected).map(r=>r.card.id),
     };

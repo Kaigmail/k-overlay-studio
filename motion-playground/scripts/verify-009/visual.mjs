@@ -5,6 +5,10 @@ import { fixture } from "./fixtures.mjs";
 import { planDelivery } from "../../src/overlay/delivery/plan.ts";
 
 const {doc,job} = fixture();
+if (process.argv.includes("--linked")) {
+  doc.cards.at(-1).renderDependencies = [{type:"layout",cardId:"a"}];
+  assert.deepEqual(planDelivery(doc,job).units[1].cardIds,["a","b","icon"]);
+}
 const {units} = planDelivery(doc,{...job,selection:{type:"all"}});
 const server = await createServer({server:{host:"127.0.0.1",port:0,strictPort:false,open:false,watch:null}});
 let browser;

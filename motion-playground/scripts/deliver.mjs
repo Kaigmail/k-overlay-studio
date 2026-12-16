@@ -97,7 +97,7 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
   write(path.join(stage,"report.json"),{manifest:digest(manifest),warnings,
     rebuild:"需匹配 K、渲染环境及清单所列外部字体与素材，未包含外部依赖",
     timing:units.map(u=>({id:u.id,deltaUs:Math.round((u.render.out-u.render.in)*1e6*renderRate[1]/renderRate[0])-u.targetUs.duration}))});
-  verify(stage,true);
+  await verify(stage,true);
   check(digest(prepare(read(jobFile),path.dirname(jobFile)).plan)===digest(plan),"渲染期间输入或依赖发生变化，请重新规划");
   for (let attempt = 0; ; attempt++) {
     check(!cancelled,"已取消",130);
@@ -117,7 +117,7 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
 
 try {
   if (action === "verify") {
-    const m = verify(arg("--package"));
+    const m = await verify(arg("--package"));
     send("result",{status:m.status,manifest:"manifest.json",units:m.units.length});
   } else {
     check(action === "plan" || action === "render","使用 plan、render 或 verify");
