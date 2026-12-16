@@ -1707,7 +1707,7 @@ export default function App() {
         exportPanel={{
           delivery: overlay && <DeliveryPanel doc={overlay} selected={selCardId} duration={duration} preset={preset}
             project={draftProject?.id || production?.directory.name || "manual"} subtitle={production?.subtitle}
-            destinationId={activeExportDirectory?.destinationId} scale={fxScale} speed={animSpeed} includeWebm={includeWebm}
+            destinationId={activeExportDirectory?.destinationId} scale={fxScale} speed={animSpeed} includeWebm={includeWebm} parallelFrames={parallelFrames}
             onLocate={id => {
               const card = overlay.cards.find(c=>c.id===id);
               if (card) { setExportOpen(false); locateCard(card); }

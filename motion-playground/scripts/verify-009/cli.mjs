@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { fork, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, copyFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fixture } from "./fixtures.mjs";
@@ -9,6 +9,7 @@ import { prepare } from "../delivery/input.mjs";
 mkdirSync("exports",{recursive:true});
 const dir = mkdtempSync(resolve("exports/009 异常验证 "));
 const {doc,job} = fixture("9:16",true);
+job.parallelFrames = true;
 const file = name=>join(dir,name);
 const put = (name,obj)=>writeFileSync(file(name),JSON.stringify(obj));
 const call = (code,...args)=>{
@@ -51,10 +52,30 @@ assert.throws(()=>prepare(bound,dir),/字幕/);
 put("overlay.json",doc);
 assert.equal(hashFile(file("overlay.json")),source);
 if (process.argv.includes("--render")) {
+  const interrupted = fork("scripts/deliver.mjs",render,{silent:true});
+  let log = "";
+  let sent = false;
+  interrupted.stdout.setEncoding("utf8").on("data",chunk=>{
+    log += chunk;
+    if (!sent && log.includes('"type":"progress"')) {
+      sent = true;
+      interrupted.send("cancel");
+    }
+  });
+  interrupted.stderr.resume();
+  assert.equal(await new Promise(r=>interrupted.on("close",r)),130,log);
+  assert(!existsSync(file("output")));
+  const failed = spawnSync(process.execPath,["scripts/deliver.mjs",...render],{
+    env:{...process.env,PUPPETEER_EXECUTABLE_PATH:file("not-a-browser.exe")},windowsHide:true,encoding:"utf8"});
+  assert.equal(failed.status,4,failed.stdout);
+  assert.equal(JSON.parse(failed.stdout.trim().split("\n").at(-1)).cardIds[0],"title");
+  assert(!existsSync(file("output")));
   call(0,...render);
   call(0,"verify","--package",file("output"));
   call(5,...render);
   const m = verify(file("output"));
+  const report = JSON.parse(readFileSync(file("output/report.json"),"utf8"));
+  for (const u of m.units) assert(report.warnings.some(w=>w.includes(u.id) && w.includes("串行")));
   for (const name of ["copy","copy/media","copy/source"]) mkdirSync(file(name));
   for (const name of ["manifest.json","report.json",m.source.file,...m.units.map(u=>u.layers[0].file)])
     copyFileSync(join(file("output"),name),join(file("copy"),name));

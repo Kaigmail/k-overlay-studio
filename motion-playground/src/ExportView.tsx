@@ -95,8 +95,8 @@ function TimelineExport({ doc, scale, speed, videoScale, compositionCam }: {
   const [t, setT] = useState(-1);
   const paintIds = useMemo(() => {
     const ids = (window as Window & { __DELIVERY_IDS?: string[] }).__DELIVERY_IDS;
-    return ids && new Set(ids);
-  }, []);
+    return new Set(ids ?? doc.cards.map(card => card.id));
+  }, [doc]);
   const composition = useMemo(() => buildCardComposition(aspectOfDoc(doc), doc.cards,
     (kind) => EFFECTS.find((def) => def.id === kind)?.vTier), [doc]);
   const explicitCameras = useMemo(() => doc.cards.filter((card) =>

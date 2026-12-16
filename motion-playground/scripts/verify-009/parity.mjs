@@ -23,7 +23,7 @@ export async function verifyDelivery(page, evidence) {
       if (input.checked !== /^(title|a) ·/.test(label.textContent.trim())) input.click();
     }
   });
-  await page.click(".delivery-panel fieldset > label.export-option input");
+  await page.click('.delivery-panel input[aria-label="确认无绑定"]');
   const request = page.waitForRequest(req=>req.url().endsWith("/api/delivery"));
   await page.click(".delivery-panel fieldset > button");
   const data = JSON.parse((await request).postData());
@@ -41,6 +41,25 @@ export async function verifyDelivery(page, evidence) {
   execFileSync(process.execPath,["scripts/deliver.mjs","plan","--job",job,"--out",plan],{windowsHide:true});
   const cli = JSON.parse(await readFile(plan,"utf8")).plan;
   assert.deepEqual(cli.units.map((u,i)=>units[i].includes(u.id)),[true,true]);
+  for (const selection of [{type:"all"},{type:"group",group:"proof"},{type:"range",in:2398,out:2400},{type:"ids",ids:["bad"]}]) {
+    const alt = {...data.job,selection};
+    const api = await page.evaluate(async payload=>{
+      const res = await fetch("/api/delivery",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      return (await res.text()).trim().split("\n").map(s=>JSON.parse(s))[0];
+    },{...data,job:alt});
+    const file = join(evidence,selection.type+".json");
+    const output = file+".plan.json";
+    await writeFile(file,JSON.stringify({...alt,source:"snapshot.json",srt:null}));
+    try {
+      execFileSync(process.execPath,["scripts/deliver.mjs","plan","--job",file,"--out",output],{windowsHide:true});
+    } catch (e) {
+      assert.equal(selection.type,"ids");
+      assert.equal(api.message,JSON.parse(e.stdout.toString()).message);
+      continue;
+    }
+    assert.equal(api.type,"plan");
+    assert.deepEqual(api.units,JSON.parse(await readFile(output,"utf8")).plan.units);
+  }
   await page.$eval(".delivery-panel h3",el=>el.scrollIntoView({block:"center"}));
   await page.screenshot({path:join(evidence,"plan.png")});
   await page.click(".delivery-panel button.production-primary");

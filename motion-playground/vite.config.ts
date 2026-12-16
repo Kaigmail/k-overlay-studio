@@ -596,9 +596,10 @@ function reviewLog(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  optimizeDeps: { entries: ["index.html"] },
   plugins: [react(), sfxFallback(), productionApi(), overlayExport(), demoUpload(), reviewLog()],
   server: {
-    watch: { ignored: ['**/.incomplete-*/**', '**/.incomplete-*'] },
+    watch: { ignored: ['**/exports/**', '**/.incomplete-*/**', '**/.incomplete-*'] },
     port: 5177, // K-Overlay-Studio 固定端口,避免和其他项目的 5173/5174 混淆
     // 端口被占时**报错退出**,不许自己顺延到 5178。
     // 顺延是个隐蔽的坑:localStorage 按 origin 隔离,5177 和 5178 是两套存档,

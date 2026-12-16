@@ -49,7 +49,9 @@ const {
 if (typeof parallelFrames !== "boolean") throw new Error("并行渲染设置必须为布尔值。");
 if (typeof includeWebm !== "boolean") throw new Error("附加 WebM 设置必须为布尔值。");
 if (typeof streamFrames !== "boolean") throw new Error("边渲染边编码设置必须为布尔值。");
-const parallel = planParallelFrames(doc, parallelFrames);
+const parallel = job.deliveryUnit && parallelFrames
+  ? { requested: true, workers: 1, reason: "独立交付尚未通过并行逐像素校验，已使用串行渲染" }
+  : planParallelFrames(doc, parallelFrames);
 const ffmpeg = spawnSync(FFMPEG, ["-version"], { encoding: "utf8" });
 const hasFfmpeg = ffmpeg.status === 0;
 const decoderVersion = ffmpeg.stdout?.split(/\r?\n/)[0];
@@ -329,9 +331,10 @@ try {
       window.__COMPOSITION_CAM = cam;
     }, JSON.stringify(doc), unit ? null : compositionCam ?? null, unit?.cardIds);
     // 页面收到首帧前保持透明。
-    await page.goto(url, { waitUntil: "networkidle0", timeout: 30000 }).catch((e) => {
+    const loadTimeout = unit ? 90000 : 30000;
+    await page.goto(url, { waitUntil: "networkidle0", timeout: loadTimeout }).catch((e) => {
       throw new Error(
-        `导出页面加载超时(30s)。常见原因:某张卡引用的录屏/图片文件已被删除,或素材过大。原始错误:${String(e).split("\n")[0]}`,
+        `导出页面加载失败（限时 ${loadTimeout / 1000} 秒），请检查依赖及素材。${String(e).split("\n")[0]}`,
       );
     });
 

@@ -2,6 +2,7 @@ import { EFFECTS } from "../../effects/registry";
 import { aspectOfDoc, usesExplicitCamera, verticalBand, type Aspect } from "../../stage";
 import { cardGroup, frameOf, paintCards } from "../placement";
 import { parseOverlay, type OverlayCard } from "../types";
+import { validateSkillHandoff } from "../handoff";
 import { frameTime, resolveExport, visibleFrameRange, type ExportPreset } from "../export-preset";
 
 export type Selection = { type: "all" } | { type: "ids"; ids: string[] } |
@@ -11,6 +12,10 @@ export type Request = {
   programFrames: number; programRate: [number, number]; selection: Selection;
   modeByCard?: Record<string, string>;
 };
+
+export function validateCandidate(doc: unknown, relative: string, sha256: string, aspect: Aspect) {
+  return validateSkillHandoff(doc, { relative, sha256 }, aspect);
+}
 
 const positive = (n: number) => Number.isSafeInteger(n) && n > 0;
 const valid = (s: unknown): s is string => typeof s === "string" && !!s.trim();
@@ -57,7 +62,7 @@ export function planDelivery(raw: unknown, job: Request) {
     const band = aspect === "9:16" && !group && verticalBand(card.kind, card.params);
     const level = doc.refinement?.paintOrder ? 10 + ranks.get(card.id)! :
       band === "caption" ? 65 : band === "chapter" ? 60 : !group && card.kind === "focus-card" ? 1 : 2;
-    const z = level * (doc.cards.length + 1) + i;
+    const z = level * (doc.cards.length + 1) + (doc.refinement?.paintOrder ? ranks.get(card.id)! : i);
     const span = visibleFrameRange(card, program, programFrames);
     const selected = selection.type === "all" || (selection.type === "group" && group === selection.group) ||
       (selection.type === "ids" && selection.ids.includes(card.id)) ||

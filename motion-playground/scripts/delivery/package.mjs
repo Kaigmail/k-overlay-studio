@@ -59,6 +59,7 @@ export function verify(dir, staging = false) {
   };
   media(m.source);
   if (m.srt) media(m.srt);
+  for (const sound of m.sounds ?? []) media(sound);
   const ids = new Set();
   for (const u of m.units) {
     try {

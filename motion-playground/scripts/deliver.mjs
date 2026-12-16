@@ -13,6 +13,7 @@ const arg = flag => {
 };
 const output = () => {
   const out = arg("--out");
+  check(!path.basename(out).startsWith(".incomplete-"),"目标名称与暂存目录冲突",5);
   safe(path.dirname(out),path.basename(out));
   check(!fs.existsSync(out),"目标已存在，请更换版本目录或计划名",5);
   return out;
@@ -26,9 +27,10 @@ process.on("SIGINT",cancel);
 process.on("SIGTERM",cancel);
 process.on("message",m=>{if(m==="cancel") cancel()});
 
-async function render(root,input,out) {
+async function render({root,soundPath,prepare},input,out,jobFile) {
   const {doc,source,srt,plan} = input;
-  const {job,engine,units,canvas,programRate,renderRate,programFrames,scope,selection,warnings} = plan;
+  const {job,engine,units,canvas,programRate,renderRate,programFrames,scope,selection} = plan;
+  const warnings = [...plan.warnings];
   const {createServer} = await import("vite");
   server = await createServer({root,logLevel:"error",server:{host:"127.0.0.1",port:0,strictPort:false,open:false,hmr:false,watch:null}});
   await server.listen();
@@ -48,7 +50,7 @@ async function render(root,input,out) {
     check(!cancelled,"已取消",130);
     const file = path.join(work,u.id+".json");
     write(file,{doc,preset:job.preset,scale:job.scale,speed:job.speed,duration:plan.duration,stageOnly:true,
-      includeWebm:job.includeWebm === true,base,deliveryUnit:u});
+      includeWebm:job.includeWebm === true,parallelFrames:job.parallelFrames === true,base,deliveryUnit:u});
     const frames = u.render.out-u.render.in;
     send("progress",{unit:u.id,frames,done:0});
     const result = await new Promise((resolve,reject)=>{
@@ -68,6 +70,8 @@ async function render(root,input,out) {
       });
     });
     check(result.ok && result.mov && result.frames === frames,"渲染或编码不完整",4);
+    const parallel = result.optimizations.parallel;
+    if (parallel?.reason) warnings.push(u.id+" "+parallel.reason);
     const save = ext => {
       const file = "media/"+u.id+"."+ext;
       const dest = path.join(stage,file);
@@ -80,6 +84,11 @@ async function render(root,input,out) {
     manifest.units.push({...u,layers:[layer]});
   }
   unit = null;
+  manifest.sounds = plan.sounds.map((sound,index)=>{
+    const file = "media/sfx-"+index+".mp3";
+    fs.copyFileSync(soundPath(sound.name),path.join(stage,file),fs.constants.COPYFILE_EXCL);
+    return {...sound,file};
+  });
   await server.close();
   server = null;
   check(!cancelled,"已取消",130);
@@ -89,6 +98,7 @@ async function render(root,input,out) {
     rebuild:"需匹配 K、渲染环境及清单所列外部字体与素材，未包含外部依赖",
     timing:units.map(u=>({id:u.id,deltaUs:Math.round((u.render.out-u.render.in)*1e6*renderRate[1]/renderRate[0])-u.targetUs.duration}))});
   verify(stage,true);
+  check(digest(prepare(read(jobFile),path.dirname(jobFile)).plan)===digest(plan),"渲染期间输入或依赖发生变化，请重新规划");
   for (let attempt = 0; ; attempt++) {
     check(!cancelled,"已取消",130);
     check(!fs.existsSync(out),"目标已存在",5);
@@ -112,7 +122,8 @@ try {
   } else {
     check(action === "plan" || action === "render","使用 plan、render 或 verify");
     const out = output();
-    const {prepare,root} = await import("./delivery/input.mjs");
+    const api = await import("./delivery/input.mjs");
+    const {prepare} = api;
     if (action === "plan") {
       const file = arg("--job");
       const {plan} = prepare(read(file),path.dirname(file));
@@ -125,7 +136,7 @@ try {
       const job = path.resolve(path.dirname(file),jobFile);
       const input = prepare(read(job),path.dirname(job));
       check(digest(input.plan)===digest(plan),"输入或环境已变化，请重新规划");
-      await render(root,input,out);
+      await render(api,input,out,job);
     }
   }
 } catch(e) {
@@ -138,6 +149,7 @@ try {
       write(path.join(stage,"incomplete.json"),{status:"incomplete",unit:unit?.id,code,message});
     } catch {}
   }
+  console.error([action,unit?.id,code,message].filter(Boolean).join(" "));
   send("error",{stage:action,unit:unit?.id,cardIds:unit?.cardIds,code,message});
   process.exitCode = code;
 } finally {

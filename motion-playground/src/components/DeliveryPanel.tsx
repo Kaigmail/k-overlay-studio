@@ -8,7 +8,7 @@ import type { Selection, planDelivery } from "../overlay/delivery/plan";
 type Props = {
   doc: OverlayDoc; selected: string | null; duration: number; preset: ExportPreset;
   project: string; subtitle?: Subtitle | null; destinationId?: string; includeWebm: boolean;
-  speed: number; scale: number; onLocate: (id: string) => void;
+  speed: number; scale: number; parallelFrames: boolean; onLocate: (id: string) => void;
 };
 type Preview = Pick<ReturnType<typeof planDelivery>,"units"|"scope"> & {token:string};
 
@@ -21,6 +21,7 @@ export function DeliveryPanel(props: Props) {
   const [end,setEnd] = useState(1);
   const [rate,setRate] = useState(String(preset.fps));
   const [unbound,setUnbound] = useState(false);
+  const [includeSfx,setIncludeSfx] = useState(false);
   const [plan,setPlan] = useState<Preview>();
   const [status,setStatus] = useState("");
   const [busy,setBusy] = useState(false);
@@ -34,7 +35,7 @@ export function DeliveryPanel(props: Props) {
     setPlan(undefined);
     setStatus("");
     setMessages([]);
-  },[mode,ids,group,start,end,rate,unbound,doc,destinationId,preset.fps,preset.resolution,includeWebm,scale,speed,subtitle,duration]);
+  },[mode,ids,group,start,end,rate,unbound,doc,destinationId,preset.fps,preset.resolution,includeWebm,includeSfx,props.parallelFrames,scale,speed,subtitle,duration]);
   useEffect(()=>()=>controller.current?.abort(),[]);
   async function run(token?: string) {
     const abort = new AbortController();
@@ -44,7 +45,7 @@ export function DeliveryPanel(props: Props) {
     setStatus(token ? "正在复核计划…" : "正在校验快照…");
     try {
       const job = {schema:1,projectId:project,cutId:subtitle?.relative || "manual",aspect:doc.aspect ?? "16:9",
-        preset,scale,speed,programFrames:total,programRate:[numerator,denominator],selection,includeWebm,
+        preset,scale,speed,programFrames:total,programRate:[numerator,denominator],selection,includeWebm,includeSfx,parallelFrames:props.parallelFrames,
         unboundReason:unbound && !subtitle ? "手工工程，无绑定字幕" : undefined};
       const response = await fetch("/api/delivery",{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({doc,subtitle,job,destinationId,token}),signal:abort.signal});
@@ -91,7 +92,9 @@ export function DeliveryPanel(props: Props) {
         <label>入帧<input type="number" min={0} value={start} onChange={e=>setStart(+e.target.value)}/></label>
         <label>出帧（不含）<input type="number" min={1} value={end} onChange={e=>setEnd(+e.target.value)}/></label>
       </div>}
-      {!subtitle && <label className="export-option"><input type="checkbox" checked={unbound}
+      <label className="export-option"><input type="checkbox" checked={includeSfx}
+        onChange={e=>setIncludeSfx(e.target.checked)}/>单独附带卡内指定音效（不含自动音效）</label>
+      {!subtitle && <label className="export-option"><input type="checkbox" aria-label="确认无绑定" checked={unbound}
         disabled={!!doc.handoff} onChange={e=>setUnbound(e.target.checked)}/>
         {doc.handoff ? "请先恢复字幕绑定" : "确认是无绑定字幕的手工工程"}</label>}
       <button disabled={!subtitle && !unbound} onClick={()=>run()}>生成快照与计划</button>
