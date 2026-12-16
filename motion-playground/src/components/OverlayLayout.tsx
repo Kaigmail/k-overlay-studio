@@ -45,7 +45,8 @@ type Group = {
   saved?: GroupFrame;
 };
 
-export function OverlayLayout({ doc, time, render, onLayout }: {
+export function OverlayLayout({ doc, time, render, onLayout, paintIds }: {
+  paintIds?: ReadonlySet<string>;
   doc: OverlayDoc;
   time: number;
   render: (card: OverlayCard, sample: number, measurement: boolean) => ReactNode;
@@ -226,18 +227,19 @@ export function OverlayLayout({ doc, time, render, onLayout }: {
       <div key={card.id} className="overlay-layout-member"
         data-seg-head={index === 0 && groups.get(group)?.order[0] === card.id ? "" : undefined}
         data-layout-probe={!active ? "" : undefined}
-        style={{ zIndex: rank === undefined ? 2 : 10 + rank }}>
+        style={{ zIndex: rank === undefined ? 2 : 10 + rank, ...paintStyle(card.id) }}>
         {render(card, active ? time : card.start, !active)}
       </div>
     );
   }
 
+  const paintStyle = (id: string) => paintIds ? { willChange: "opacity", opacity: paintIds.has(id) ? undefined : 0 } : {};
   const soloLayers = independent.map(({ card, rank, current }) => {
         const band = geom.vertical && card.kind !== "focus-card" ? verticalBand(card.kind, card.params) : undefined;
         const defaultZ = band === "caption" ? 65 : band === "chapter" ? 60 : card.kind === "focus-card" ? 1 : 2;
         const keepGroupShape = current?.mode === "free" && !!card.seg;
         return (
-          <div key={`card:${card.id}`} className="overlay-layout-card" style={{ zIndex: rank === undefined ? defaultZ : 10 + rank }}>
+          <div key={`card:${card.id}`} className="overlay-layout-card" style={{ zIndex: rank === undefined ? defaultZ : 10 + rank, ...paintStyle(card.id) }}>
             {keepGroupShape ? (
               <div className="seg-stack detached-card-shape" data-seg-head="">{render(card, time, false)}</div>
             ) : (

@@ -102,6 +102,7 @@ interface TopBarProps {
   onVideo: (file: File | null) => void;
   onExport: () => void;
   exportPanel: {
+    delivery?: ReactNode;
     open: boolean;
     preset: ExportPreset;
     includeWebm: boolean;
@@ -353,6 +354,7 @@ export function TopBar({
         </div>
       )}
       {exportPanel.directoryError && <p role="alert">{exportPanel.directoryError}</p>}
+      {exportPanel.open && !exportPanel.directoryUnavailable && exportPanel.delivery}
       <div className="production-actions">
         <button type="button" onClick={exportPanel.onClose}>取消</button>
         <button type="button" className="production-primary" disabled={exporting || exportPanel.directoryUnavailable}

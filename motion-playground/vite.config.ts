@@ -9,6 +9,7 @@ import path from 'node:path'
 import { deliverMov, deliveryTarget, describeSubtitle, importSubtitleBytes, localRequest, productionApi, publishExport, saveOverlayJson, type RenderedExport } from './scripts/production-api.ts'
 import type { Subtitle } from './src/overlay/production.ts'
 import { resolveExport } from './src/overlay/export-preset.ts'
+import { deliveryApi } from './scripts/delivery-api.ts'
 
 /** 上传落盘:写草稿 → 誊正。两件事必须守住 ——
  *
@@ -214,6 +215,20 @@ function overlayExport(): Plugin {
         } catch { /* Return the same error for replaced, missing and read-only directories. */ }
         throw new Error('所选目录已失效或不可写，请重新选择。')
       }
+      server.middlewares.use('/api/delivery', deliveryApi(server.config.root, async id => {
+        if (!id) {
+          await fs.promises.mkdir(defaultDirectory, { recursive: true })
+          return defaultDirectory
+        }
+        const dest = destinations.get(id)
+        if (!dest) throw new Error('交付目录已失效，请重新选择')
+        await verifyRegisteredDirectory(dest)
+        return dest.directory
+      }, () => {
+        if (busy || desktopClosing) return false
+        busy = true
+        return true
+      }, () => { busy = false }))
       const readSubtitleBytes = async (file: string) => {
         const handle = await fs.promises.open(file, 'r')
         try {
@@ -581,8 +596,10 @@ function reviewLog(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  optimizeDeps: { entries: ["index.html"] },
   plugins: [react(), sfxFallback(), productionApi(), overlayExport(), demoUpload(), reviewLog()],
   server: {
+    watch: { ignored: ['**/exports/**', '**/.incomplete-*/**', '**/.incomplete-*'] },
     port: 5177, // K-Overlay-Studio 固定端口,避免和其他项目的 5173/5174 混淆
     // 端口被占时**报错退出**,不许自己顺延到 5178。
     // 顺延是个隐蔽的坑:localStorage 按 origin 隔离,5177 和 5178 是两套存档,

@@ -65,6 +65,11 @@ try {
   assert.match(await page.$eval(".production-heading", (element) => element.textContent), new RegExp(`v${version.replaceAll(".", "\\.")}`));
   await page.locator('button::-p-text(打开示例)').click();
   await page.waitForSelector(".production-editactions");
+  if (process.argv.includes("--delivery")) {
+    const { verifyDelivery } = await import("./verify-009/parity.mjs");
+    console.log("009 evidence", evidence);
+    await verifyDelivery(page, evidence);
+  }
 
   const doc = JSON.parse(await readFile(join(app, "public", "demo", "demo-916-overlay.json"), "utf8"));
   doc.cards = doc.cards.slice(0, 2).map((card) => ({ ...card, end: Math.min(card.end, 1.5) }));

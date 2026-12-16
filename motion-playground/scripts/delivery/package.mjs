@@ -1,0 +1,111 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { FFMPEG, FFPROBE } from "../media-binaries.mjs";
+
+export function check(ok, message, code = 2) {
+  if (!ok) throw Object.assign(new Error(message), { code });
+}
+export const sha = data => createHash("sha256").update(data).digest("hex");
+export const digest = data => sha(JSON.stringify(data));
+export const read = file => JSON.parse(fs.readFileSync(file,"utf8").replace(/^\uFEFF/,""));
+export const write = (file, value) => fs.writeFileSync(file,JSON.stringify(value,null,2),{flag:"wx"});
+
+export function safe(root, name) {
+  check(typeof name === "string" && name.length > 0, "缺少相对路径");
+  let file = root;
+  for (const part of name.split(/[\\/]/)) {
+    check(part && !/[. ]$|[<>:"|?*\x00-\x1f]|^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(part), "路径越界或文件名无效");
+    file = path.join(file,part);
+    if (fs.existsSync(file)) check(!fs.lstatSync(file).isSymbolicLink(), "拒绝链接路径");
+  }
+  return file;
+}
+
+export function hashFile(file) {
+  const hash = createHash("sha256");
+  const fd = fs.openSync(file,"r");
+  const buffer = Buffer.alloc(1024*1024);
+  try {
+    let n;
+    while ((n = fs.readSync(fd,buffer,0,buffer.length,null))) hash.update(buffer.subarray(0,n));
+    return hash.digest("hex");
+  } finally { fs.closeSync(fd); }
+}
+
+export function tool(command,args,options={}) {
+  try {
+    return execFileSync(command,args,{windowsHide:true,encoding:"utf8",maxBuffer:16*1024*1024,...options});
+  } catch {
+    check(false, command === FFPROBE ? "ffprobe 核验失败" : "FFmpeg 不可用或解码失败", args[0] === "-version" ? 3 : 4);
+  }
+}
+
+export async function verify(dir, staging = false) {
+  check((staging || !path.basename(dir).startsWith(".incomplete-")) &&
+    !fs.existsSync(path.join(dir,"incomplete.json")), "未完成发布的包不可交付",4);
+  const m = read(safe(dir,"manifest.json"));
+  check(m.schema === 1 && m.status === "ready" && m.units?.length, "清单不可交付",4);
+  const report = read(safe(dir,"report.json"));
+  check(report.manifest === digest(m), "清单摘要不一致",4);
+  const seen = new Set();
+  const media = entry => {
+    const file = safe(dir,entry.file);
+    const key = file.toLowerCase();
+    check(!seen.has(key) && fs.existsSync(file) && hashFile(file) === entry.sha256,"文件重复、缺失或摘要不一致",4);
+    seen.add(key);
+    return file;
+  };
+  const source = media(m.source);
+  const {planDelivery} = await import("./planner.mjs");
+  try {
+    const doc = JSON.parse(fs.readFileSync(source,"utf8").replace(/^\uFEFF/,""));
+    const {schema,projectId,cutId,programFrames,programRate,selection} = m;
+    const preset = {resolution:Math.min(...m.canvas)+"p",fps:m.renderRate[1]===1 ? m.renderRate[0] : m.renderRate.join("/")};
+    const expected = planDelivery(doc,{schema,projectId,cutId,programFrames,programRate,selection,preset,aspect:doc.aspect ?? "16:9"});
+    check(expected.units.length === m.units.length && expected.scope === m.scope &&
+      digest(expected.canvas) === digest(m.canvas) && digest(expected.renderRate) === digest(m.renderRate),
+      "单元数量、交付范围或规格不符",4);
+    for (const [i,unit] of expected.units.entries()) {
+      const actual = m.units[i];
+      const id = "u-"+digest([projectId,cutId,unit.id]).slice(0,24);
+      const legacy = actual.dependencies === undefined && !doc.cards.some(c=>c.renderDependencies !== undefined);
+      check(actual.id === id && (legacy || (Array.isArray(actual.dependencies) && digest(actual.dependencies) === digest(unit.dependencies))) &&
+        ["cardIds","expanded","z","program","render","targetUs","dependsOn"].every(
+        key => digest(actual[key]) === digest(unit[key])),id+" 单元成员、依赖、层序或时序与源快照不符",4);
+    }
+  } catch (e) {
+    check(false,"无法复核交付计划："+e.message,4);
+  }
+  if (m.srt) media(m.srt);
+  for (const sound of m.sounds ?? []) media(sound);
+  const ids = new Set();
+  for (const u of m.units) {
+    try {
+      const layer = u.layers[0];
+      check(u.mode === "flattened" && u.layers.length === 1 && !ids.has(u.id) && !ids.has(layer.id) &&
+        u.id !== layer.id && u.dependsOn.every(id => m.units.some(v => v.id === id)), "单元或依赖异常",4);
+      ids.add(u.id);
+      ids.add(layer.id);
+      const file = media(layer);
+      const {streams} = JSON.parse(tool(FFPROBE,["-v","error","-count_frames","-show_streams","-of","json",file]));
+      const v = streams[0];
+      const [n,d] = m.renderRate;
+      check(streams.length === 1 && v.codec_name === "prores" && v.profile === "4444" &&
+        v.pix_fmt.startsWith("yuva") && v.width === m.canvas[0] && v.height === m.canvas[1] &&
+        v.avg_frame_rate === n+"/"+d && v.color_space === "bt709" &&
+        layer.frames === u.render.out-u.render.in && +v.nb_read_frames === layer.frames &&
+        Math.abs(+v.duration - layer.frames*d/n) < 0.0001 && layer.sourceIn === 0 &&
+        layer.alpha === "premultiplied", "编码、时长、透明通道或帧数不符",4);
+      const alpha = tool(FFMPEG,["-v","error","-xerror","-i",file,"-vf",
+        "alphaextract,scale=32:32:flags=area,format=gray","-f","rawvideo","-"],
+        {encoding:"buffer",maxBuffer:layer.frames*1024+1024});
+      check(alpha.length === layer.frames*1024 && alpha.some(v=>v>0),"全透明误片或解码帧数错误",4);
+      if (layer.webm) media(layer.webm);
+    } catch(e) {
+      check(false,u.id+" ("+u.cardIds.join(",")+") "+e.message,4);
+    }
+  }
+  return m;
+}

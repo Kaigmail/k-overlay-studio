@@ -1,4 +1,5 @@
 import { EFFECTS } from "../effects/registry";
+import type { RenderDependency } from "./delivery/dependencies";
 import type { Control } from "../effects/types";
 import type { Aspect } from "../stage";
 import { parseRefinement, type OverlayRefinement } from "./refinement";
@@ -26,6 +27,7 @@ export interface KindHistory {
   saved: Record<string, KindState>;
 }
 export interface OverlayCard {
+  renderDependencies?: RenderDependency[];
   history?: KindHistory;
   id: string; // 唯一标识,如 "card-1"
   kind: string; // 卡片类型 = 特效 id(registry 里的一种)
@@ -162,6 +164,7 @@ export function parseOverlay(raw: unknown, { preserveCardOrder = false } = {}): 
             ? (c.lintOff as string[])
             : undefined;
       const card: OverlayCard = { id, kind: c.kind, start: c.start, end: c.end, seg, lintOff, params };
+      if (c.renderDependencies !== undefined) card.renderDependencies = c.renderDependencies;
       if (c.history) {
         const restore = (state: KindState | undefined) => {
           if (!state || !state.params || typeof state.params !== "object" || Array.isArray(state.params)) return;

@@ -49,7 +49,9 @@ const {
 if (typeof parallelFrames !== "boolean") throw new Error("并行渲染设置必须为布尔值。");
 if (typeof includeWebm !== "boolean") throw new Error("附加 WebM 设置必须为布尔值。");
 if (typeof streamFrames !== "boolean") throw new Error("边渲染边编码设置必须为布尔值。");
-const parallel = planParallelFrames(doc, parallelFrames);
+const parallel = job.deliveryUnit && parallelFrames
+  ? { requested: true, workers: 1, reason: "独立交付尚未通过并行逐像素校验，已使用串行渲染" }
+  : planParallelFrames(doc, parallelFrames);
 const ffmpeg = spawnSync(FFMPEG, ["-version"], { encoding: "utf8" });
 const hasFfmpeg = ffmpeg.status === 0;
 const decoderVersion = ffmpeg.stdout?.split(/\r?\n/)[0];
@@ -60,7 +62,13 @@ const streaming = {
     streamFrames && !hasFfmpeg ? { reason: "缺少 FFmpeg" } : {}),
 };
 const settings = resolveExport(job);
-const { stage: STAGE, fps: FPS, duration, frames: totalFrames, rate, width, height } = settings;
+const { stage: STAGE, fps: FPS, duration, rate, width, height } = settings;
+const unit = job.deliveryUnit;
+if (unit && (!Array.isArray(unit.cardIds) || !unit.cardIds.length ||
+    !Number.isSafeInteger(unit.render.in) || !Number.isSafeInteger(unit.render.out) ||
+    unit.render.in < 0 || unit.render.out > settings.frames || unit.render.in >= unit.render.out))
+  throw new Error("无效的交付单元或渲染区间");
+const totalFrames = unit ? unit.render.out - unit.render.in : settings.frames;
 const FPS_ARG = rate.argument;
 const resize = settings.resolution === "720p" ? `scale=${width}:${height}:flags=bicubic` : "";
 
@@ -317,14 +325,16 @@ try {
     });
 
     // 整份编排在页面脚本运行前注入(见上面 url 处注释)
-    await page.evaluateOnNewDocument((s, cam) => {
+    await page.evaluateOnNewDocument((s, cam, ids) => {
+      window.__DELIVERY_IDS = ids;
       window.__EXPORT_DOC = s;
       window.__COMPOSITION_CAM = cam;
-    }, JSON.stringify(doc), compositionCam ?? null);
+    }, JSON.stringify(doc), unit ? null : compositionCam ?? null, unit?.cardIds);
     // 页面收到首帧前保持透明。
-    await page.goto(url, { waitUntil: "networkidle0", timeout: 30000 }).catch((e) => {
+    const loadTimeout = unit ? 90000 : 30000;
+    await page.goto(url, { waitUntil: "networkidle0", timeout: loadTimeout }).catch((e) => {
       throw new Error(
-        `导出页面加载超时(30s)。常见原因:某张卡引用的录屏/图片文件已被删除,或素材过大。原始错误:${String(e).split("\n")[0]}`,
+        `导出页面加载失败（限时 ${loadTimeout / 1000} 秒），请检查依赖及素材。${String(e).split("\n")[0]}`,
       );
     });
 
@@ -345,7 +355,7 @@ try {
   }
 
   const page = await openRenderPage(browser.defaultBrowserContext());
-  const compositionSegments = await page.evaluate((frames, rate) => window.__getCompositionSegments(frames, rate), totalFrames, rate);
+  const compositionSegments = unit ? [] : await page.evaluate((frames, rate) => window.__getCompositionSegments(frames, rate), totalFrames, rate);
   const formatSpan = ({ start, end }) => `${start.toFixed(3)}–${end.toFixed(3)} 秒`;
   const videoUses = new Map(await page.evaluate(seconds => window.__collectVideoUses(seconds), duration));
   const cam = typeof compositionCam === "string" ? compositionCam : "";
@@ -381,7 +391,7 @@ try {
     return async index => {
       if (index !== previous + 1) captureFrame = createBlankFrameCapture(frameStats);
       previous = index;
-      const time = frameTime(index, rate);
+      const time = frameTime(index + (unit?.render.in ?? 0), rate);
       try {
         const empty = await worker.evaluate(sec => {
           window.__setExportT(sec);
@@ -420,6 +430,11 @@ try {
             }
             throw new Error(message);
           }
+          if (unit) await worker.evaluate(() => {
+            if ([...document.querySelectorAll(".stage img[src]")].some(img => !img.naturalWidth))
+              throw new Error("交付画面存在解码失败的素材");
+            if ([...document.fonts].some(font => font.status === "error")) throw new Error("字体加载失败");
+          });
           return worker.screenshot({ omitBackground: true, captureBeyondViewport: false });
         });
       } catch (error) {
@@ -507,7 +522,7 @@ try {
   // ---- 音效烤入:按每张卡的出现时刻把音效混成音轨,直接封进 MOV ----
   // 每卡可用参数 sfx 覆盖:留空 = 按类型自动;"none" = 静音;其余 = public/sfx/<名>.mp3
   // public/sfx/ 里没放同名文件时,退回随仓库附带的 CC0 默认音效(public/sfx-default/)
-  if (doc?.cards?.length && result.mov && hasFfmpeg) {
+  if (!unit && doc?.cards?.length && result.mov && hasFfmpeg) {
     const SFX_DIR = path.join(ROOT, "public", "sfx");
     const SFX_DEFAULT_DIR = path.join(ROOT, "public", "sfx-default");
     const KIND_SFX = {
@@ -611,7 +626,7 @@ try {
   }
 
   // 合成说明区分自带遮挡底板的构图与既有运镜，避免误切口播底轨。
-  if ((camSegs.length || compositionSegments.length) && result.mov) {
+  if (!unit && (camSegs.length || compositionSegments.length) && result.mov) {
     const fmt2 = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
     const note = [
       `合成说明 · ${name}-${stamp}`,

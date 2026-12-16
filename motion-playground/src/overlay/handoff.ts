@@ -2,6 +2,7 @@ import { supportsCardComposition, type Aspect } from "../stage";
 import { EFFECTS } from "../effects/registry";
 import type { ProductionContext } from "./production";
 import { acceptsCardParam, parseOverlay } from "./types";
+import { validateLinks } from "./delivery/dependencies";
 
 export function handoffPrompt({ directory, subtitle }: ProductionContext, aspect: Aspect, brief: string, media: string, externalSubtitle = false, applyPersonalPreferences = true) {
   if (!subtitle) return "";
@@ -48,7 +49,7 @@ function parseJson(text: string) {
 }
 
 const TOP = new Set(["version", "aspect", "theme", "glow", "breath", "cam", "font", "inkColor", "cards", "refinement", "handoff"]);
-const CARD = new Set(["id", "kind", "start", "end", "seg", "lintOff", "params"]);
+const CARD = new Set(["id", "kind", "start", "end", "seg", "lintOff", "params", "renderDependencies"]);
 const DRAFT = new Set(["rel", "relWhy", "cue", "itemCues", "cueLand", "atCues"]);
 const COMMON = new Set(["theme", "accent", "scale", "speed", "offsetX", "offsetY", "manualX", "manualY", "dimAt", "dimMode", "breath", "sfx", "sfxVolume"]);
 const CAMERA = new Set(["vTier", "vCamX", "vCamY", "vCamW", "vCamH"]);
@@ -120,6 +121,7 @@ export function validateSkillHandoff(raw: unknown, subtitle: Pick<NonNullable<Pr
   const missing = readMissing(clean.handoff.missing);
   const { doc, error, warnings } = parseOverlay(clean);
   if (error || !doc) throw new Error(error || "无法读取编排");
+  validateLinks(doc.cards);
   if (warnings?.length) throw new Error(warnings.join("；"));
   return { clean, result: { doc: { ...doc, aspect }, warnings, missing } };
 }

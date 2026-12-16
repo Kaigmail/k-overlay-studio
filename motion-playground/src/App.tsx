@@ -1,3 +1,4 @@
+import { DeliveryPanel } from "./components/DeliveryPanel";
 import {RouteSelection} from "./components/RouteSelection";
 import {namedTourStops,tourRoutePatch} from "./effects/hud/demoTourRoute";
 import { readRoundSource } from "./overlay/round";
@@ -1704,6 +1705,13 @@ export default function App() {
         onVideo={handleVideo}
         onExport={openExport}
         exportPanel={{
+          delivery: overlay && <DeliveryPanel doc={overlay} selected={selCardId} duration={duration} preset={preset}
+            project={draftProject?.id || production?.directory.name || "manual"} subtitle={production?.subtitle}
+            destinationId={activeExportDirectory?.destinationId} scale={fxScale} speed={animSpeed} includeWebm={includeWebm} parallelFrames={parallelFrames}
+            onLocate={id => {
+              const card = overlay.cards.find(c=>c.id===id);
+              if (card) { setExportOpen(false); locateCard(card); }
+            }} />,
           open: exportOpen,
           preset,
           presets: exportPresets,

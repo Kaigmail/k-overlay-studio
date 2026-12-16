@@ -93,6 +93,10 @@ function TimelineExport({ doc, scale, speed, videoScale, compositionCam }: {
   doc: OverlayDoc; scale: number; speed: number; videoScale: number; compositionCam?: string;
 }) {
   const [t, setT] = useState(-1);
+  const paintIds = useMemo(() => {
+    const ids = (window as Window & { __DELIVERY_IDS?: string[] }).__DELIVERY_IDS;
+    return new Set(ids ?? doc.cards.map(card => card.id));
+  }, [doc]);
   const composition = useMemo(() => buildCardComposition(aspectOfDoc(doc), doc.cards,
     (kind) => EFFECTS.find((def) => def.id === kind)?.vTier), [doc]);
   const explicitCameras = useMemo(() => doc.cards.filter((card) =>
@@ -150,7 +154,7 @@ function TimelineExport({ doc, scale, speed, videoScale, compositionCam }: {
           <div style={{ position: "absolute", inset: 0, background: "var(--hud-canvas, #0b0b0d)" }} />
           <FxVideo className="composition-camera" src={compositionCam} style={cardCameraStyle(camera, videoScale)} />
         </>}
-        {t >= 0 && <OverlayLayout doc={doc} time={t}
+        {t >= 0 && <OverlayLayout doc={doc} time={t} paintIds={paintIds}
           render={(card, sample, measurement) => renderCard(card, scale, speed, sample, doc.cam, measurement)} />}
       </div>
     </BreathContext.Provider>
