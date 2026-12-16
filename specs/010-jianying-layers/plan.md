@@ -1,7 +1,7 @@
 # 010 实施计划 · 剪映原生文字与分层动效
 
 Kai 已确认 · 2026-12-16 · codex/010-jianying-layers · main a2ed21e
-依据 [规格](spec.md) 和 [协议](contract.md)。由本地 Spec 010 跟踪，未关联外部 Issue。G1、G2 已通过，停在 T014，见 [验收记录](quickstart.md)。
+依据 [规格](spec.md) 和 [协议](contract.md)。由本地 Spec 010 跟踪，未关联外部 Issue。G1、G2 真机已通过；G3 离线通过，T018 真机待验，见 [验收记录](quickstart.md)。
 基线为 Node 22.22.3、Windows 剪映 11.9.3.14945、无声合成素材。截图留在本地 motion-playground/exports/G1b/。
 
 ## 第一道真机验收 G1（P0，US1）

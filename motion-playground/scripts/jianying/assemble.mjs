@@ -5,6 +5,14 @@ import {fileURLToPath} from "node:url";
 import {execFileSync} from "node:child_process";
 import {verify,check,read,write,hashFile,safe} from "../delivery/package.mjs";
 
+if (process.argv[2] === '--g3') {
+  const {assembleG3} = await import('./assemble-g3.mjs');
+  await assembleG3(process.argv.slice(3));
+} else {
+  await assembleLegacy();
+}
+
+async function assembleLegacy() {
 const [input,base,destination] = process.argv.slice(2).map(v=>resolve(v));
 check(destination && !existsSync(destination),"请指定全新草稿目录");
 const m = await verify(input);
@@ -48,3 +56,4 @@ binding.layers = tracks.flatMap((items,i)=>{
 });
 write(join(destination,"binding.json"),{...binding,status:"written"});
 console.log(binding.manifestSha256,"草稿已写入，待实开");
+}

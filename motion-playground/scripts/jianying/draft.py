@@ -1,34 +1,53 @@
-"""G1/G2 offline writer. Requires pyJianYingDraft==0.3.1. No editor automation."""
 import json
 import sys
 import time
 import uuid
+from importlib.metadata import version
 from pathlib import Path
 
 import pyJianYingDraft as jy
 
 dest = Path(sys.argv[1])
 data = json.load(sys.stdin)
-draft = jy.DraftFolder(str(dest.parent)).create_draft(dest.name, *data["canvas"], 24)
+if version("pyJianYingDraft") != "0.3.1" or dest.exists():
+    raise ValueError("Requires pyJianYingDraft 0.3.1 and a fresh destination")
 
-for label, items in zip(["Grid", "K MOV", "K Text"], data["tracks"], strict=True):
-    native = label == "K Text"
-    kind = jy.TrackType.text if native else jy.TrackType.video
-    track = draft.append_track(jy.TrackSpec(kind, label))
-    for item in items:
-        span = jy.Timerange(item["time"]["start"], item["time"]["duration"])
-        if not native:
-            draft.add_segment(jy.VideoSegment(item["path"], span), track)
-            continue
+draft = jy.DraftFolder(str(dest.parent)).create_draft(dest.name, *data["canvas"], 24)
+tracks = data["tracks"]
+if tracks and isinstance(tracks[0], list):
+    tracks = [
+        {"label": label, "type": kind, "items": items}
+        for label, kind, items in zip(["Grid", "K MOV", "K Text"], ["video", "video", "text"], tracks, strict=True)
+    ]
+
+def duration(value):
+    return jy.Timerange(value["start"], value["duration"])
+
+def write_item(kind, item):
+    span = duration(item["time"])
+    if kind == "text":
         box = item["box"]
-        # Leave room for the G2 short-to-long edit; this is not dynamic reflow.
         limit = 0.36 if data["canvas"][0] == 1080 else 0.56
         x = max(-limit, min(limit, 2*box["x"]+box["w"]-1))
-        coords = jy.ClipSettings(transform_x=x,
-                                 transform_y=1-2*box["y"]-box["h"])
-        # Approximate host units for this build only. Check wrapping after opening.
+        coords = jy.ClipSettings(transform_x=x, transform_y=1-2*box["y"]-box["h"])
         style = jy.TextStyle(size=round(item["size"]/10, 1), bold=True, align=1)
-        draft.add_segment(jy.TextSegment(item["text"], span, style=style, clip_settings=coords), track)
+        return jy.TextSegment(item["text"], span, style=style, clip_settings=coords)
+    media = jy.VideoSegment if kind == "video" else jy.AudioSegment
+    source = duration(item["sourceTime"]) if "sourceTime" in item else None
+    segment = media(item["path"], span, source_timerange=source, volume=item.get("gain", 1.0))
+    if "transition" in item:
+        transition = jy.TransitionType["闪黑"]
+        if transition.value.resource_id != item["transition"]["resource"]:
+            raise ValueError("Transition resource mismatch")
+        segment.add_transition(transition, duration=item["transition"]["duration"])
+    if "fade" in item:
+        segment.add_fade(item["fade"]["in"], item["fade"]["out"])
+    return segment
+
+for spec in tracks:
+    track = draft.append_track(jy.TrackSpec(getattr(jy.TrackType, spec["type"]), spec["label"]))
+    for item in spec["items"]:
+        draft.add_segment(write_item(spec["type"], item), track)
 
 draft.save()
 meta_file = dest / "draft_meta_info.json"

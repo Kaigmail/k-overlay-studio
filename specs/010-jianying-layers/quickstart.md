@@ -66,6 +66,34 @@ node scripts/deliver.mjs render --plan exports/G2-test-V/plan.json --out exports
 node scripts/jianying/assemble.mjs exports/G2-test-V/package exports/G2-test-V/grid.mp4 exports/G2-test-V/draft
 ```
 
+## G3 工程完整性 · 离线通过，待剪映真机
+
+只用两份 24 fps、12 秒的合成工程（9:16、16:9），宿主目标仍为 Windows 剪映专业版 11.9.3.14945。组装器读取合成源清单和经过验证的 009/010 交付包，写全新目录。不会导入或改写个人草稿，不改剪映索引。保留两段主轨、两条独立声音轨、三条字幕片段、一个可编辑标题和一段跨切点的透明动效。已存在的原生字幕优先，同文案、同区间的输入不重复加轨；冲突不覆盖。没有显式剪辑计划时不加转场或音频包络。
+
+离线验证四种情况：正常计划在前一主轨片段尾挂 12 帧原生闪黑候选，在配乐尾部附一个 24 帧淡出，不改人声或两段主轨各 6 秒的时长；无计划不添加；资源未声明、片段太短/余量不足则不挂转场并列人工项，绝不插黑片。媒体缺失阻止组装。资源清单是测试输入，不是剪映实际已安装的证明；剪映未能加载闪黑时不可标通过。
+
+每个草稿的 binding.json 按包摘要、源指纹、目标构建和图层定位，读回轨道、片段 ID、节目区间及媒体摘要；缺 ID 用可见名称和时间并标 unverified。离线时只有「包已生成」「草稿已写入」能通过，「剪映实开」「重开修改保留」待真机，不得根据 JSON 字段把后两项打勾。剪映剪切粘贴可更换片段 ID，重开后须用真实结果核对，不能沿用旧绑定标已验。
+
+当前 G5 本地样片在 motion-playground/exports/G3V 和 exports/G3H。每组有 draft-normal、draft-plain、draft-short、draft-missing-resource 和合成音视频；不要移动它们依赖的素材。若需重新生成，在 motion-playground/ 下用新目录（横屏把画幅改成 16:9）：
+
+```powershell
+node scripts/verify-010/tracks.mjs generate exports/G3-repro 9:16
+node scripts/deliver.mjs plan --job exports/G3-repro/job.json --out exports/G3-repro/plan.json
+node scripts/deliver.mjs render --plan exports/G3-repro/plan.json --out exports/G3-repro/package
+node scripts/verify-010/tracks.mjs verify exports/G3-repro
+```
+
+最后一条需要能导入 pyJianYingDraft 0.3.1 的本地 Python，G5 先前的隔离依赖可用 `$env:PYTHONPATH="exports/G1a/deps;exports/010-tools"`。若只有本地离线草稿，使用其包、source.json 和 edits.json 调用 `node scripts/jianying/assemble.mjs --g3 <package> <source.json> <全新剪映样片目录> <edits.json>`。缺资源及短片用相应的 edits-missing-resource.json、edits-short.json，且换新目标目录。省略 edits.json 即为无剪辑计划对照。只写全新的合成样片目录，不覆盖、改索引、搬动个人项目或联网取效果。
+
+离线结果：两画幅各四套草稿写入并回读通过；旧 G1/G2 入口、009 计划与时钟、009 CLI 异常、010 字段/绑定/面板、构建和 501 卡检查通过。FFmpeg 合成对照成片验证了导出检查器（288 帧，12 秒，配乐尾部约 0.14 倍，人声约 0.99 倍）；这不是剪映导出证据。
+
+### 真机交接（T018，未执行）
+
+1. 在 Windows 剪映 11.9.3.14945 中各打开一份正常样片。核对主轨与字幕前后段、独立透明 MOV、原生标题、原人声/配乐轨。6 秒切点原生面板显示闪黑、时长约 0.5 秒、透明动效跨切点仍正常，无新增黑色片段、意外延时或黑底。检查短片、资源缺失对照的人工项与无转场结果。
+2. 把原生标题改成较长句；可将这条 2 秒标题向右移 12 **帧**（不是 12 秒）并保留独立透明段和节目总长不动。在只读对照中，初次打开时标题是 [48,96)，改后 [60,108)，MOV 仍 [120,168)。保存、退出剪映、重开同一个样片，再验证字幕不重、可继续编辑、没有素材离线。
+3. 两画幅分别导出 1080p、24 fps 的完整 12 秒成片。用 `node scripts/verify-010/export-check.mjs <实际导出文件> <9:16或16:9>` 检查 288 帧、画幅、时长、配乐尾音减弱而人声测试音仍在；再对照画面帧号（节目 0、180、287 对应 left 12、right 60、right 167），首中尾偏差都小于一节目帧。近 6 秒另观测渐暗再渐亮以及上层动效。检查语音包络用本例 440 Hz 脉冲测试音，配乐为 220 Hz；不能以静态读回代替真正导出或听辨。
+4. 记录构建、实际提交、两种画幅的包摘要、开/改/存/重开证据、三个帧点的差异、音轨检查和导出结果。证据文件留本地，只有确认实测才更新 T018；有失败先报告，不进入第四关。
+
 ## 验收场景
 
 用合成素材、同一套 009 样例 ID。卡片均从当前运行时选出，明确填入文案和空置的非必要示例项。下列数值只用于测试。
