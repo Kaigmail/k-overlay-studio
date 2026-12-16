@@ -347,6 +347,7 @@ function QuoteLockup({ params, playToken }: EffectProps<QuoteLockupParams>) {
         {leadLines.map((ln, i) => (
           <div
             key={`l${i}`}
+            data-quote-line=""
             style={{
               position: "relative", whiteSpace: "nowrap", fontSize: leadF, lineHeight: 1.4, fontWeight: 300, letterSpacing: "0.06em",
               color: `rgba(255,255,255,${qLerp(1, 0.62, dim).toFixed(3)})`,
@@ -358,6 +359,7 @@ function QuoteLockup({ params, playToken }: EffectProps<QuoteLockupParams>) {
         {mainFit.lines.map((ln, i) => (
           <div
             key={`m${i}`}
+            data-quote-line=""
             style={{
               position: "relative", whiteSpace: "nowrap", fontSize: mainF, lineHeight: 1.4, fontWeight: 600, letterSpacing: "0.04em",
               marginTop: i === 0 && leadLines.length ? 6 : 0,

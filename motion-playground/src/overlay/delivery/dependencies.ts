@@ -38,7 +38,7 @@ export function validateLinks(cards: OverlayCard[]) {
 const localPaint = new Set(["kinetic-focus","kinetic-keyword","stat-proof","chapter-bar","caption-track"]);
 const definitions = new Map(EFFECTS.map(def => [def.id,def]));
 
-export function deliveryComponents(rows: Row[], hasCamera: boolean) {
+export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery=false) {
   validateLinks(rows.map(row => row.card));
   const parent = new Map(rows.map(({card}) => [card.id, card.id]));
   const groups = new Map<string, string>();
@@ -84,6 +84,9 @@ export function deliveryComponents(rows: Row[], hasCamera: boolean) {
       continue;
     }
     if (localPaint.has(def.id)) continue;
+    // Only isolate the additional G2 types when no other card or camera can be sampled.
+    if (textDelivery && !hasCamera && ["kinetic-reveal","quote-lockup","compare-split"].includes(def.id) &&
+      !rows.some(r=>r.card.id!==card.id && r.card.start<card.end && card.start<r.card.end)) continue;
     if (hasCamera) blocked.set(card.id,label + " 无法排除底片依赖，请改用整片导出");
     for (const other of rows) {
       if (root(other.card.id) !== root(card.id)) connect(card.id,other.card.id,"uncertain");

@@ -63,7 +63,8 @@ export async function verify(dir, staging = false) {
     const doc = JSON.parse(fs.readFileSync(source,"utf8").replace(/^\uFEFF/,""));
     const {schema,projectId,cutId,programFrames,programRate,selection} = m;
     const preset = {resolution:Math.min(...m.canvas)+"p",fps:m.renderRate[1]===1 ? m.renderRate[0] : m.renderRate.join("/")};
-    const expected = planDelivery(doc,{schema,projectId,cutId,programFrames,programRate,selection,preset,aspect:doc.aspect ?? "16:9"});
+    const expected = planDelivery(doc,{schema,projectId,cutId,programFrames,programRate,selection,preset,
+      aspect:doc.aspect ?? "16:9",g1:m.g1,modeByCard:m.modeByCard,textPolicy:m.textPolicy,scale:m.scale,speed:m.speed});
     check(expected.units.length === m.units.length && expected.scope === m.scope &&
       digest(expected.canvas) === digest(m.canvas) && digest(expected.renderRate) === digest(m.renderRate),
       "单元数量、交付范围或规格不符",4);
@@ -71,9 +72,21 @@ export async function verify(dir, staging = false) {
       const actual = m.units[i];
       const id = "u-"+digest([projectId,cutId,unit.id]).slice(0,24);
       const legacy = actual.dependencies === undefined && !doc.cards.some(c=>c.renderDependencies !== undefined);
-      check(actual.id === id && (legacy || (Array.isArray(actual.dependencies) && digest(actual.dependencies) === digest(unit.dependencies))) &&
+      check(actual.mode===unit.mode && actual.id === id && (legacy || (Array.isArray(actual.dependencies) && digest(actual.dependencies) === digest(unit.dependencies))) &&
         ["cardIds","expanded","z","program","render","targetUs","dependsOn"].every(
         key => digest(actual[key]) === digest(unit[key])),id+" 单元成员、依赖、层序或时序与源快照不符",4);
+      if (m.textPolicy) check(["sourceField","fallbackReason","requestedMode","losses","editableFields","reviewRequired"]
+        .every(k=>JSON.stringify(actual[k])===JSON.stringify(unit[k])),"简化或回退信息不符",4);
+      if (unit.mode==="native") {
+        const l = actual.layers[0];
+        const {x,y,w,h} = l.box;
+        check(l.type==="text" && l.id===id+"-text" && l.order===0 && !("file" in l) &&
+          l.sourceField.cardId===unit.cardIds[0] && l.sourceField.field===(unit.sourceField??"title") &&
+          l.text===unit.text && ["text","requestedMode","losses","editableFields","reviewRequired","fallbackReason"]
+            .every(k=>digest(actual[k])===digest(unit[k])) &&
+          [x,y,w,h,l.style.sizePx].every(Number.isFinite) && l.style.sizePx>0 && l.style.font &&
+          x>=0 && y>=0 && w>0 && h>0 && x+w<=1 && y+h<=1,"原生文字或布局不符",4);
+      }
     }
   } catch (e) {
     check(false,"无法复核交付计划："+e.message,4);
@@ -84,10 +97,12 @@ export async function verify(dir, staging = false) {
   for (const u of m.units) {
     try {
       const layer = u.layers[0];
-      check(u.mode === "flattened" && u.layers.length === 1 && !ids.has(u.id) && !ids.has(layer.id) &&
+      check(u.layers.length === 1 && !ids.has(u.id) && !ids.has(layer.id) &&
         u.id !== layer.id && u.dependsOn.every(id => m.units.some(v => v.id === id)), "单元或依赖异常",4);
       ids.add(u.id);
       ids.add(layer.id);
+      if (u.mode==="native") continue;
+      check(layer.type==="media" && layer.order===0,"整卡媒体层异常",4);
       const file = media(layer);
       const {streams} = JSON.parse(tool(FFPROBE,["-v","error","-count_frames","-show_streams","-of","json",file]));
       const v = streams[0];

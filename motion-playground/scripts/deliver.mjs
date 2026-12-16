@@ -45,9 +45,24 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
     source:{file:"source/overlay.json",sha256:plan.sourceHash},
     srt:srt ? {file:"source/program.srt",sha256:plan.srtHash} : null,unboundReason:job.unboundReason,
     engine,canvas,programRate,renderRate,programFrames,cameraActions:plan.cameraActions,units:[]};
+  if (job.textPolicy) {
+    Object.assign(manifest,{textPolicy:job.textPolicy,scale:job.scale,speed:job.speed});
+    for (const u of units) if (u.fallbackReason) warnings.push(u.id+" 整卡回退："+u.fallbackReason);
+  } else if (units.some(u=>u.mode==="native")) {
+    check((job.scale??1)===1 && (job.speed??1)===1,"G1 仅支持默认比例和速度");
+    manifest.g1 = job.g1;
+    manifest.modeByCard = job.modeByCard;
+  }
   for (const u of units) {
     unit = u;
     check(!cancelled,"已取消",130);
+    if (u.mode==="native") {
+      const {measureTitle} = await import("./delivery/measure.mjs");
+      const layer = await measureTitle(base,doc,u,canvas,path.join(stage,u.id+".png"));
+      manifest.units.push({...u,layers:[layer]});
+      warnings.push(u.id+" "+u.losses.join("、"));
+      continue;
+    }
     const file = path.join(work,u.id+".json");
     write(file,{doc,preset:job.preset,scale:job.scale,speed:job.speed,duration:plan.duration,stageOnly:true,
       includeWebm:job.includeWebm === true,parallelFrames:job.parallelFrames === true,base,deliveryUnit:u});
