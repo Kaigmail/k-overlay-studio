@@ -1,6 +1,6 @@
 import { EFFECTS } from "../../effects/registry";
-import { deliveryComponents, unsupported } from "./dependencies";
-import { aspectOfDoc, usesExplicitCamera, verticalBand, type Aspect } from "../../stage";
+import { deliveryComponents } from "./dependencies";
+import { aspectOfDoc, verticalBand, type Aspect } from "../../stage";
 import { cardGroup, frameOf, paintCards } from "../placement";
 import { parseOverlay, type OverlayCard } from "../types";
 import { validateSkillHandoff } from "../handoff";
@@ -70,13 +70,11 @@ export function planDelivery(raw: unknown, job: Request) {
       (selection.type === "range" && !!span && span.first < selection.out && span.endExclusive > selection.in);
     return { card, group, z, selected };
   }).sort((a,b) => a.z - b.z);
-  const units = deliveryComponents(rows).map(({items, dependencies, reason}) => {
+  const units = deliveryComponents(rows,!!doc.cam).map(({items, dependencies, reason}) => {
     const cards = items.map(r => r.card);
     for (const c of cards) {
       range(c.start,c.end,program,programFrames,c.id);
       range(c.start,c.end,rate,frames,c.id);
-      if (usesExplicitCamera(c, EFFECTS.find(e => e.id === c.kind), !!doc.cam))
-        unsupported(c.id + " 依赖口播画面，请使用整片导出");
     }
     const start = Math.max(0, Math.min(...cards.map(c => c.start)));
     const end = Math.min(duration, Math.max(...cards.map(c => c.end)));

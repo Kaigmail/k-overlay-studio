@@ -2,15 +2,14 @@ import assert from "node:assert/strict";
 import { fork, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, copyFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { fixture } from "./fixtures.mjs";
+import { backdropFixture } from "./fixtures.mjs";
 import { digest, hashFile, sha, safe, verify } from "../delivery/package.mjs";
 import { prepare } from "../delivery/input.mjs";
 
 mkdirSync("exports",{recursive:true});
 const dir = mkdtempSync(resolve("exports/009 异常验证 "));
-const {doc,job} = fixture("9:16",true);
+const {doc,job} = backdropFixture(true);
 job.parallelFrames = true;
-doc.cards.find(c=>c.id==="icon").renderDependencies = [{type:"mask",cardId:"a"}];
 const file = name=>join(dir,name);
 const put = (name,obj)=>writeFileSync(file(name),JSON.stringify(obj));
 const call = (code,...args)=>{
@@ -37,7 +36,7 @@ const planned = call(0,...plan);
 assert.equal(planned.units,2);
 assert.deepEqual(planned.summary[1].cardIds,["a","b","icon"]);
 const dangling = structuredClone(doc);
-dangling.cards.at(-1).renderDependencies[0].cardId = "missing";
+dangling.cards.at(-1).renderDependencies = [{type:"mask",cardId:"missing"}];
 put("overlay.json",dangling);
 assert.match(call(3,"plan","--job",file("job.json"),"--out",file("bad.json")).message,/icon.*missing/);
 put("overlay.json",doc);

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { writeFile, readFile } from "node:fs/promises";
-import { fixture } from "./fixtures.mjs";
+import { backdropFixture, fixture } from "./fixtures.mjs";
 
 export async function verifyDelivery(page, evidence) {
   const input = join(evidence,"手调 009.json");
-  const {doc} = fixture();
+  const backdrop = process.argv.includes("--backdrop");
+  const {doc} = backdrop ? backdropFixture() : fixture();
   const linked = process.argv.includes("--linked");
   if (linked) doc.cards.at(-1).renderDependencies = [{type:"sample",cardId:"b"}];
   await writeFile(input,JSON.stringify(doc));
@@ -38,6 +39,7 @@ export async function verifyDelivery(page, evidence) {
   assert.equal(units.length,2);
   assert.match(units[1],/2398, 2446.*连带 b/);
   if (linked) assert.match(units[1],/相互采样.*连带 icon/);
+  if (backdrop) assert.match(units[1],/底幕可能采样.*连带 icon/);
   await writeFile(join(evidence,"snapshot.json"),JSON.stringify(data.doc));
   const job = join(evidence,"job.json");
   const plan = join(evidence,"plan.json");
@@ -74,7 +76,7 @@ export async function verifyDelivery(page, evidence) {
   const manifest = JSON.parse(await readFile(join(dir,"manifest.json"),"utf8"));
   assert.deepEqual(manifest.units.map(({layers,...rest})=>rest),cli.units);
   execFileSync(process.execPath,["scripts/deliver.mjs","verify","--package",dir],{windowsHide:true});
-  assert.deepEqual(manifest.units.map(u=>u.cardIds),[["title"],linked ? ["a","b","icon"] : ["a","b"]]);
+  assert.deepEqual(manifest.units.map(u=>u.cardIds),[["title"],linked || backdrop ? ["a","b","icon"] : ["a","b"]]);
   assert.deepEqual(manifest.units.map(u=>u.layers[0].frames),[72,48]);
   await page.screenshot({path:join(evidence,"delivered.png")});
   console.log("PASS WebView2 delivery",evidence,dir);

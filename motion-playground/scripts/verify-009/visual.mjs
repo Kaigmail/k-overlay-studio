@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createServer } from "vite";
 import puppeteer from "puppeteer";
-import { fixture } from "./fixtures.mjs";
+import { backdropFixture, fixture } from "./fixtures.mjs";
 import { planDelivery } from "../../src/overlay/delivery/plan.ts";
 
-const {doc,job} = fixture();
+const {doc,job} = process.argv.includes("--backdrop") ? backdropFixture() : fixture();
 if (process.argv.includes("--linked")) {
   doc.cards.at(-1).renderDependencies = [{type:"layout",cardId:"a"}];
   assert.deepEqual(planDelivery(doc,job).units[1].cardIds,["a","b","icon"]);

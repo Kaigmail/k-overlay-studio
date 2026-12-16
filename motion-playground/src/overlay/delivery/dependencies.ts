@@ -1,4 +1,6 @@
 import type { OverlayCard } from "../types";
+import { EFFECTS } from "../../effects/registry";
+import { usesExplicitCamera } from "../../stage";
 
 const declared = {
   mask: "共享遮罩", sample: "相互采样", layout: "链式版式",
@@ -7,6 +9,7 @@ const declared = {
 const labels = {
   ...declared,
   group: "共用组布局", order: "跨层合并以保留绘制顺序",
+  backdrop: "底幕可能采样同帧下层，已合并", uncertain: "无法证明独立，保守交付全部动效",
 };
 
 export type RenderDependency = { type: keyof typeof declared; cardId: string };
@@ -32,7 +35,10 @@ export function validateLinks(cards: OverlayCard[]) {
   }
 }
 
-export function deliveryComponents(rows: Row[]) {
+const localPaint = new Set(["kinetic-focus","kinetic-keyword","stat-proof","chapter-bar","caption-track"]);
+const definitions = new Map(EFFECTS.map(def => [def.id,def]));
+
+export function deliveryComponents(rows: Row[], hasCamera: boolean) {
   validateLinks(rows.map(row => row.card));
   const parent = new Map(rows.map(({card}) => [card.id, card.id]));
   const groups = new Map<string, string>();
@@ -58,6 +64,30 @@ export function deliveryComponents(rows: Row[]) {
       else groups.set(group, id);
     }
     for (const link of links ?? []) connect(id, link.cardId, link.type);
+  }
+  const blocked = new Map<string,string>();
+  for (const {card, z} of rows) {
+    const def = definitions.get(card.kind);
+    const label = card.id + " (" + card.kind + ")";
+    if (!def) unsupported(label + " 未注册，请恢复卡型或改用整片导出");
+    if (usesExplicitCamera(card,def,hasCamera)) {
+      blocked.set(card.id,label + " 依赖口播画面，请移除相机引用或使用整片导出");
+      continue;
+    }
+    if (def.id === "glass-pane") {
+      if (card.params.blur === 0) continue;
+      if (hasCamera) blocked.set(card.id,label + " 底幕可能采样口播画面，请关闭模糊或使用整片导出");
+      for (const other of rows) {
+        if (other.z < z && other.card.start < card.end && card.start < other.card.end)
+          connect(card.id,other.card.id,"backdrop");
+      }
+      continue;
+    }
+    if (localPaint.has(def.id)) continue;
+    if (hasCamera) blocked.set(card.id,label + " 无法排除底片依赖，请改用整片导出");
+    for (const other of rows) {
+      if (root(other.card.id) !== root(card.id)) connect(card.id,other.card.id,"uncertain");
+    }
   }
   for (;;) {
     const parts = new Map<string, Row[]>();
@@ -86,6 +116,10 @@ export function deliveryComponents(rows: Row[]) {
       byRoot.get(key)!.push(edge);
     }
     return units.filter(items => items.some(row => row.selected)).map(items => {
+      for (const {card} of items) {
+        const message = blocked.get(card.id);
+        if (message) unsupported(message);
+      }
       const dependencies = byRoot.get(root(items[0].card.id)) ?? [];
       const reason = [...new Set(dependencies.map(edge => labels[edge.type]))].join("、") || "独立";
       return { items, dependencies, reason };

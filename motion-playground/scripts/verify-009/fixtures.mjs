@@ -3,6 +3,17 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
+export function backdropFixture(short = false) {
+  const sample = fixture("9:16",short);
+  const {doc} = sample;
+  const pane = doc.cards.at(-1);
+  pane.kind = "glass-pane";
+  pane.params = {layer:"front",side:"left",width:26,strength:0.36,blur:5,sfx:"none"};
+  if (short) doc.cards[1].end = pane.start;
+  doc.refinement.paintOrder = [...doc.cards.slice(1).map(c=>c.id),"bar"];
+  return sample;
+}
+
 export function fixture(aspect = "9:16", short = false) {
   const card = (id, kind, start, end, title, seg) => ({
     id, kind, start, end, seg, params: { title, sfx: "none",

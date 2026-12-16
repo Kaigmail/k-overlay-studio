@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fixture } from "./fixtures.mjs";
+import { backdropFixture, fixture } from "./fixtures.mjs";
 import { planDelivery, validateCandidate } from "../../src/overlay/delivery/plan.ts";
 import { parseOverlay } from "../../src/overlay/types.ts";
 
@@ -28,6 +28,25 @@ assert.throws(()=>plan(undefined,doc,{preset:{resolution:"1080p",fps:"30000/1001
 assert.throws(()=>plan(undefined,{...doc,cards:doc.cards.map(c=>c.id==="title"?{...c,start:1.001,end:1.002}:c)}));
 assert.deepEqual(doc,fixture().doc);
 const pick = (source,id) => plan({type:"ids",ids:[id]},source).units;
+const glass = backdropFixture().doc;
+const pane = glass.cards.at(-1);
+pane.seg = "separate";
+assert(glass.cards.every(c=>c.renderDependencies===undefined));
+const [merged] = pick(glass,"a");
+assert.deepEqual(merged.cardIds,["a","b","icon"]);
+assert.match(merged.reason,/底幕/);
+assert.equal(pick(glass,"icon")[0].id,merged.id);
+assert.deepEqual(pick(glass,"bar")[0].cardIds,["bar"]);
+assert.throws(()=>pick({...glass,cam:"test.mp4"},"b"),e=>e.code===3 && /icon.*关闭模糊/.test(e.message));
+pane.params.blur = 0;
+assert.deepEqual(pick(glass,"a")[0].cardIds,["a","b"]);
+assert.deepEqual(pick(glass,"icon")[0].cardIds,["icon"]);
+pane.kind = "frost-screen";
+pane.params = {};
+const [fallback] = pick(glass,"a");
+assert.match(fallback.reason,/无法证明独立/);
+assert.equal(fallback.cardIds.length,glass.cards.length);
+assert.throws(()=>pick({...glass,cam:"test.mp4"},"a"),/icon.*整片导出/);
 const subtitle = "a".repeat(64);
 const candidate = {version:1, aspect:"9:16",handoff:{srt:"test.srt",srtSha256:subtitle,missing:[]},
   cards:["one","two"].map(id=>({id,kind:"stat-proof",start:1,end:2,params:{}}))};
