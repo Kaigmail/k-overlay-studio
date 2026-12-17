@@ -18,6 +18,7 @@ const output = () => {
   check(!fs.existsSync(out),"目标已存在，请更换版本目录或计划名",5);
   return out;
 };
+const optional = flag => args.includes(flag)?arg(flag):null;
 let unit, stage, server, worker, cancelled = false;
 function cancel() {
   cancelled = true;
@@ -27,7 +28,7 @@ process.on("SIGINT",cancel);
 process.on("SIGTERM",cancel);
 process.on("message",m=>{if(m==="cancel") cancel()});
 
-async function render({root,soundPath,prepare},input,out,jobFile) {
+async function render({root,soundPath,prepare},input,out,jobFile,loadJob=()=>read(jobFile),quiet=false) {
   const {doc,source,srt,plan} = input;
   const {job,engine,units,canvas,programRate,renderRate,programFrames,scope,selection} = plan;
   const warnings = [...plan.warnings];
@@ -122,7 +123,7 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
     rebuild:"需匹配 K、渲染环境及清单所列外部字体与素材，未包含外部依赖",
     timing:units.map(u=>({id:u.id,deltaUs:Math.round((u.render.out-u.render.in)*1e6*renderRate[1]/renderRate[0])-u.targetUs.duration}))});
   await verify(stage,true);
-  check(digest(prepare(read(jobFile),path.dirname(jobFile)).plan)===digest(plan),"渲染期间输入或依赖发生变化，请重新规划");
+  check(digest(prepare(loadJob(),path.dirname(jobFile)).plan)===digest(plan),"渲染期间输入或依赖发生变化，请重新规划");
   for (let attempt = 0; ; attempt++) {
     check(!cancelled,"已取消",130);
     check(!fs.existsSync(out),"目标已存在",5);
@@ -135,16 +136,76 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
     }
   }
   stage = null;
-  for (const message of warnings) send("warning",{message});
-  send("result",{status:"ready",manifest:"manifest.json",units:units.length,revision});
+  if (!quiet) {
+    for (const message of warnings) send("warning",{message});
+    send("result",{status:"ready",manifest:"manifest.json",units:units.length,revision});
+  }
+  return manifest;
 }
 
 try {
-  if (action === "verify") {
+  if (action === "diff") {
+    const {revisionInput}=await import("./delivery/revision/input.mjs");
+    const {publish,addMedia,replacement,applyReceipt}=await import("./delivery/revision/package.mjs");
+    const out=output(), baseFile=arg("--base"), planFile=arg("--plan");
+    const params=[baseFile,planFile,optional("--binding"),optional("--host")];
+    const relative=path.relative(fs.realpathSync(path.dirname(baseFile)),path.join(fs.realpathSync(path.dirname(out)),path.basename(out)));
+    check(relative.startsWith(".."+path.sep) || path.isAbsolute(relative),"返修输出不能写进原包");
+    const r=await revisionInput(...params);
+    const baselineActions=digest(r.actions);
+    const prior=optional("--prior"),previous=optional("--previous-delta");
+    check(Boolean(prior)===Boolean(previous),"确认记录和前一替换单须成对提供");
+    if(prior) applyReceipt(r,read(previous),read(prior),params[3]?read(params[3]).segments:null);
+    const api=await import("./delivery/input.mjs");
+    const target=r.actions.filter(a=>a.needsMedia);
+    const summary=await publish(out,async dir=>{
+      check(!cancelled,"已取消",130);
+      let rendered;
+      if(target.length) {
+        const ids=new Set(target.map(x=>x.unitId));
+        const cardIds=r.input.plan.units.filter(u=>ids.has(u.id)).flatMap(u=>u.cardIds);
+        const loadJob=()=>({...read(r.jobFile),includeSfx:false,selection:{type:"ids",ids:cardIds}});
+        const input=api.prepare(loadJob(),r.jobRoot);
+        check(input.plan.units.length===ids.size && input.plan.units.every(u=>ids.has(u.id)),
+          "增量范围与完整计划不一致，请复核依赖");
+        try {
+          rendered=await render(api,input,path.join(dir,"candidate"),r.jobFile,loadJob,true);
+        } catch(error) {
+          if(stage && stage.startsWith(dir+path.sep)) {
+            write(path.join(stage,"incomplete.json"),{status:"incomplete"});
+            stage=null;
+          }
+          throw error;
+        }
+      }
+      check(!cancelled,"已取消",130);
+      const latest=await revisionInput(...params);
+      check(digest(latest.actions)===baselineActions && digest(latest.input.plan)===digest(r.input.plan) && latest.hash===r.hash,
+        "返修期间输入发生变化，请重新规划");
+      addMedia(dir,path.dirname(baseFile),r.base,rendered,r.actions);
+      const delta=replacement(r,r.actions);
+      check(!cancelled,"已取消",130);
+      write(path.join(dir,"delta.json"),delta);
+      return delta;
+    });
+    send("result",{status:summary.status,manifest:"delta.json",actions:summary.actions.length,rendered:new Set(target.map(a=>a.unitId)).size});
+    if(summary.status==="needs-review") process.exitCode=5;
+  } else if (action === "confirm") {
+    const {saveReceipt}=await import("./delivery/revision/receipt.mjs");
+    const prior=optional("--prior");
+    saveReceipt(output(),read(arg("--delta")),prior?read(prior):null,read(arg("--record")));
+    send("result",{status:"receipt-saved"});
+  } else if (action === "archive-check") {
+    const {archiveReport}=await import("./delivery/revision/archive.mjs");
+    const input=arg("--input");
+    const report=archiveReport(read(input),path.dirname(input));
+    write(output(),report);
+    send("result",{status:report.status,missing:report.missing});
+  } else if (action === "verify") {
     const m = await verify(arg("--package"));
     send("result",{status:m.status,manifest:"manifest.json",units:m.units.length});
   } else {
-    check(action === "plan" || action === "render","使用 plan、render 或 verify");
+    check(action === "plan" || action === "render","使用 plan、render、verify、diff、confirm 或 archive-check");
     const out = output();
     const api = await import("./delivery/input.mjs");
     const {prepare} = api;

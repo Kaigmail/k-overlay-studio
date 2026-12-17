@@ -47,6 +47,10 @@ jobs:
           node scripts/verify-010/groups.mjs
           node scripts/verify-010/tracks.mjs
           node scripts/verify-010/hybrid.mjs
+      - name: Spec 011 revision safeguards
+        run: |
+          node scripts/verify-011/revision.mjs
+          node scripts/verify-011/native-cli.mjs
       - name: Lightweight Spec 007 regressions
         run: |
           node --import tsx scripts/verify-007/draft-order.mjs
