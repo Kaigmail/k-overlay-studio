@@ -2,7 +2,7 @@ import { check } from "../package.mjs";
 import { equal } from "./impact.mjs";
 
 export const HOST_FIELDS = ["identity","track","media","range","sourceIn","duration","speed","scale","xy","crop","z"];
-const TEXT_FIELDS = ["identity","track","range","text","style","xy","scale","z"];
+export const TEXT_FIELDS = ["identity","track","range","text","style","xy","scale","z"];
 const textStyle = {style:null,xy:null,scale:null,z:null};
 export function bind(base,hash,binding,host,hostSourceHash=null){
   if(binding){

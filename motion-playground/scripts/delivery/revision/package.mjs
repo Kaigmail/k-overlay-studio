@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { check,digest,hashFile,safe,write } from "../package.mjs";
 import { makePreview,previewFrames } from "./preview.mjs";
-import { fingerprint } from "./impact.mjs";
+import { equal,fingerprint } from "./impact.mjs";
+import { HOST_FIELDS,TEXT_FIELDS } from "./binding.mjs";
 
 export async function publish(out,work) {
   const dir=path.dirname(out);
@@ -59,8 +60,40 @@ export function addMedia(stage,beforeRoot,base,rendered,actions) {
   }
 }
 export const revisionKey = input=>fingerprint([input.doc,input.plan.units,input.plan.engine,input.plan.srtHash]);
+const nonempty = value=>typeof value==="string" && value.trim().length>0;
+const positive = value=>Number.isFinite(value) && value>0;
+const described = value=>nonempty(value) || (value && typeof value==="object" && Object.keys(value).length>0);
+
+// A receipt is historical evidence. Only a unique live match can settle the operation.
+function matchesReceipt(action,prior,actual,records) {
+  if(!action.host || !prior.host || prior.host.segment!==action.host.segment || prior.host.track!==action.host.track ||
+    !["rerender","retime"].includes(prior.action) || prior.type!==action.type ||
+    !nonempty(actual?.segment) || !nonempty(actual.track) || !Object.hasOwn(records??{},actual.segment)) return false;
+  const row=records[actual.segment], live=row?.values;
+  if(!live || row.missing || row.locked || row.unitId!==action.unitId || row.layerId!==action.layerId ||
+    Object.values(records).some(other=>other!==row && !other?.missing &&
+      (other?.values?.identity===actual.segment || (other?.unitId===row.unitId && other.layerId===row.layerId)))) return false;
+  const range=actual.range;
+  if(!Number.isSafeInteger(range?.start) || range.start<0 || !Number.isSafeInteger(range.duration) || range.duration<=0 ||
+    !equal(range,prior.targetUs?.next) || !equal(range,action.targetUs.next) ||
+    !positive(actual.scale) || !Number.isSafeInteger(actual.z) ||
+    !Array.isArray(actual.xy) || actual.xy.length!==2 || !actual.xy.every(Number.isFinite)) return false;
+
+  if(action.type==="media"){
+    const expected=prior.action==="retime"?prior.previous?.sha256:prior.candidate?.sha256;
+    if(!/^[a-f0-9]{64}$/u.test(expected) || actual.sha256!==expected ||
+      !Number.isSafeInteger(actual.sourceIn) || actual.sourceIn<0 || !Number.isSafeInteger(actual.duration) ||
+      actual.duration<=0 || !positive(actual.speed) || !described(actual.crop)) return false;
+  } else if(action.type!=="text" || typeof actual.text!=="string" || actual.text!==prior.text?.next ||
+    actual.text!==action.text?.next || !described(actual.style)) return false;
+
+  const fields=action.type==="media"?HOST_FIELDS:TEXT_FIELDS;
+  const confirmed={...actual,identity:actual.segment,media:actual.sha256};
+  return fields.every(key=>Object.hasOwn(live,key) && equal(live[key],confirmed[key]));
+}
+
 export function applyReceipt(r,previous,receipt,hostRecords) {
-  check(previous.schema===1 && receipt.schema===1 && r.host.copy && previous.hostCopy===r.host.copy &&
+  check([previous,receipt].every(d=>d.schema===1 && d.projectId===r.base.projectId && d.cutId===r.base.cutId) && r.host.copy && previous.hostCopy===r.host.copy &&
     receipt.hostCopy===r.host.copy && previous.baseManifestSha256===r.hash && receipt.baseManifestSha256===r.hash &&
     previous.nextRevision==="r-"+revisionKey(r.input).slice(0,24) &&
     receipt.nextRevision===previous.nextRevision && Array.isArray(receipt.history),"确认与本次返修不匹配");
@@ -69,14 +102,7 @@ export function applyReceipt(r,previous,receipt,hostRecords) {
     if(!p) continue;
     const settled=receipt.history.filter(e=>e.operationKey===p.operationKey).at(-1);
     if(settled?.status!=="confirmed") continue;
-    const actual=settled.actual;
-    const row=actual && Object.hasOwn(hostRecords??{},actual.segment)?hostRecords[actual.segment]:null;
-    const live=row?.values;
-    const preserved=live && row.layerId===a.layerId && row.unitId===a.unitId &&
-      live.identity===actual.segment && live.track===actual.track && fingerprint(live.range)===fingerprint(actual.range) &&
-      (actual.sha256==null || live.media===actual.sha256) && (actual.text==null || live.text===actual.text) &&
-      ["sourceIn","duration","speed","scale","xy","crop","z","style"].every(k=>
-        !Object.hasOwn(actual,k) || fingerprint(live[k])===fingerprint(actual[k]));
+    const preserved=matchesReceipt(a,p,settled.actual,hostRecords);
     a.action=preserved?"unchanged":"conflict";
     a.reason=preserved?"已确认并复核，跳过重复操作":"已确认操作的现场有偏移或无法复核";
     a.conflicts=preserved?[]:["receipt-drift"];

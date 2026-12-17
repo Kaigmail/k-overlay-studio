@@ -65,6 +65,23 @@ try {
   assert.equal(delta.actions[0].candidate,null);
   assert.equal(delta.actions[0].text.next,"真正的效率");
   assert.equal(fs.existsSync(at("delta/candidate")),false);
+  // Synthetic CLI round trip. The initial binding alone cannot prove the new text segment.
+  const actual={track:"text-t",segment:"new-title",range:unit.targetUs,text:delta.actions[0].text.next,
+    style:l.style,xy:[0,0],scale:1,z:0};
+  write(at("actual.json"),{operationKey:delta.actions[0].operationKey,status:"confirmed",copy:host.copy,actual});
+  cli(0,"confirm","--delta",at("delta/delta.json"),"--record",at("actual.json"),"--out",at("receipt.json"));
+  const {segment,...values}=actual;
+  const replay=(name,patch,code)=>{
+    write(at(name+".json"),{...host,segments:{[segment]:{unitId:unit.id,layerId:l.id,
+      values:{identity:segment,...values,...patch}}}});
+    cli(code,...args("new",name+".json"),"--prior",at("receipt.json"),
+      "--previous-delta",at("delta/delta.json"),"--out",at(name));
+    return read(at(name+"/delta.json"));
+  };
+  assert.equal(replay("confirmed",{},0).actions.length,0);
+  for(const [name,patch] of Object.entries({manual:{text:"保留手改"},restyled:{style:{sizePx:61}},unknown:{xy:null}})){
+    assert.deepEqual(replay(name,patch,5).actions[0].conflicts,["receipt-drift"]);
+  }
   const noSource = args("new").filter((_,i,a)=>a[i]!=="--host-source"&&a[i-1]!=="--host-source");
   cli(5,...noSource,"--out",at("source-unknown"));
   assert.equal(read(at("source-unknown/delta.json")).actions[0].hostState,"unknown");

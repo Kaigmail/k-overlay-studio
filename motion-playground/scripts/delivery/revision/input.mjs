@@ -30,7 +30,8 @@ export async function revisionInput(baseFile,planFile,bindingFile,hostFile,hostS
   const binding=bindingFile?read(bindingFile):null;
   const hostSourceHash=hostSourceFile?hashFile(hostSourceFile):null;
   check(!hostSourceFile || binding,"剪映源清单须与初始绑定一起提供");
-  const host=bind(base,hash,binding,hostFile?read(hostFile):null,hostSourceHash);
+  const snapshot=hostFile?read(hostFile):null;
+  const host=bind(base,hash,binding,snapshot,hostSourceHash);
   const actions=compare(impact({...base,srtKey},old,{...input.plan,srtKey},input.doc),host);
-  return {base,hash,host,actions,input,jobFile,job,jobRoot:path.dirname(jobFile)};
+  return {base,hash,host,snapshot,actions,input,jobFile,job,jobRoot:path.dirname(jobFile)};
 }

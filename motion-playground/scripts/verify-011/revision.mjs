@@ -72,7 +72,8 @@ const record={base,hash,host:bind(base,hash,binding,host,sourceSha),input:{doc:n
 selected.candidate={file:f.expected.manualReplace.candidate,sha256:"9".repeat(64)};
 const delta=replacement(record,main);
 const input={operationKey:delta.actions[0].operationKey,status:"confirmed",copy:"edit-1",
-  actual:{track:proofTrack,segment:"new-s4",range:verified.range,sha256:selected.candidate.sha256,speed:1}};
+  actual:{track:proofTrack,segment:"new-s4",range:verified.range,sha256:selected.candidate.sha256,
+    sourceIn:0,duration:verified.duration,speed:1,scale:1,xy:[0,0],crop:"none",z:0}};
 const saved=receipt(delta,null,input);
 assert.equal(receipt(delta,saved,input),saved);
 assert.throws(()=>receipt(delta,null,{...input,copy:"wrong"}));
@@ -80,6 +81,36 @@ assert.throws(()=>receipt(delta,null,{...input,actual:{...input.actual,sha256:"1
 assert.equal(receipt(delta,saved,{...input,status:"withdrawn"}).history.length,2);
 const withNew={"new-s4":{layerId:selected.layerId,unitId:selected.unitId,
   values:{...verified,identity:"new-s4",media:selected.candidate.sha256}}};
+// Always start from a fresh diff, including after withdrawal.
+function replay(edit,confirmation=saved) {
+  const rows=structuredClone(withNew), prior=structuredClone(confirmation);
+  const actions=get(), action=actions.find(a=>a.unitId===selected.unitId);
+  edit(rows["new-s4"],prior.history[0].actual,rows,action);
+  applyReceipt({...record,actions},delta,prior,rows);
+  return action;
+}
+function drift(edit,label){
+  const result=replay(edit);
+  assert.equal(result.action,"conflict",label);
+  assert.deepEqual(result.conflicts,["receipt-drift"],label);
+  assert.equal(result.needsMedia,false);
+}
+for(const [field,value] of Object.entries({identity:"other",track:"other",range:{...verified.range,start:1},
+  media:verified.media,sourceIn:1,duration:1,speed:2,scale:2,xy:[20,0],crop:"changed",z:5})){
+  const key=({identity:"segment",media:"sha256"})[field]??field;
+  drift(row=>{row.values[field]=value;},field);
+  drift(row=>{delete row.values[field];},"missing live "+field);
+  drift((row,actual)=>{delete actual[key];},"partial receipt "+key);
+  drift((row,actual)=>{row.values[field]=actual[key]=null;},"null "+field);
+}
+drift((row,actual)=>{delete actual.speed;row.values.speed=2;},"legacy receipt and speed change");
+for(const flag of ["locked","missing"]) drift(row=>{row[flag]=true;},flag);
+drift((row,actual,rows)=>{rows.duplicate=structuredClone(row);},"ambiguous");
+drift((row,actual,rows)=>{delete rows["new-s4"];},"absent");
+drift((row,actual,rows,action)=>{action.host=null;},"lost binding");
+const withdrawn=receipt(delta,saved,{...input,status:"withdrawn"});
+assert.equal(replay(()=>{},withdrawn).action,"rerender");
+assert.equal(replay(()=>{}).action,"unchanged");
 applyReceipt({...record,actions:main},delta,saved,withNew);
 assert.equal(selected.action,"unchanged");
 assert.equal(selected.needsMedia,false);

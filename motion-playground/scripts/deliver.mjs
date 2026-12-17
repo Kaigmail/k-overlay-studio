@@ -157,7 +157,7 @@ try {
     check(Boolean(prior)===Boolean(previous),"确认记录和前一替换单须成对提供");
     if(prior) {
       check(params[3] && params[4],"重放核对需要剪映现场记录和原始源清单");
-      applyReceipt(r,read(previous),read(prior),read(params[3]).segments);
+      applyReceipt(r,read(previous),read(prior),r.snapshot.segments);
     }
     const api=await import("./delivery/input.mjs");
     const target=r.actions.filter(a=>a.needsMedia);
@@ -183,7 +183,7 @@ try {
       }
       check(!cancelled,"已取消",130);
       const latest=await revisionInput(...params);
-      check(digest(latest.actions)===baselineActions && digest(latest.input.plan)===digest(r.input.plan) && latest.hash===r.hash,
+      check(digest(latest.snapshot)===digest(r.snapshot) && digest(latest.actions)===baselineActions && digest(latest.input.plan)===digest(r.input.plan) && latest.hash===r.hash,
         "返修期间输入发生变化，请重新规划");
       addMedia(dir,path.dirname(baseFile),r.base,rendered,r.actions);
       const delta=replacement(r,r.actions);
