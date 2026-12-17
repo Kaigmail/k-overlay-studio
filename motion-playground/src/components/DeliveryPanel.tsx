@@ -49,9 +49,12 @@ export function DeliveryPanel(props: Props) {
     setMessages([]);
     setStatus(token ? "正在复核计划…" : "正在校验快照…");
     try {
+      const accepted=[...choices.keys()].filter(id=>mode!=="ids" || ids.includes(id));
       const job = {schema:1,projectId:project,cutId:subtitle?.relative || "manual",aspect:doc.aspect ?? "16:9",
-        textPolicy:preferText ? {build,accept:[...choices.keys()].filter(id=>mode!=="ids" || ids.includes(id)),
-          required:[...choices].filter(([id,v])=>v==="required" && (mode!=="ids" || ids.includes(id))).map(([id])=>id)} : undefined,
+        textPolicy:preferText ? {build,accept:accepted,
+          hybrid:accepted.filter(id=>choices.get(id)?.startsWith("hybrid")),
+          requiredHybrid:accepted.filter(id=>choices.get(id)==="hybrid-required"),
+          required:accepted.filter(id=>choices.get(id)==="required")} : undefined,
         preset,scale,speed,programFrames:total,programRate:[numerator,denominator],selection,includeWebm,includeSfx,parallelFrames:props.parallelFrames,
         unboundReason:unbound && !subtitle ? "手工工程，无绑定字幕" : undefined};
       const response = await fetch("/api/delivery",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -95,6 +98,7 @@ export function DeliveryPanel(props: Props) {
         </select></label>
         <p>只要主文字会舍弃动画、装饰和混色强调。系统字体可能缺字，长文需检查换行与位置。带署名、副标题或手调布局时保留整卡。</p>
         <p>文字写入交付清单，需另行组装。当前剪映写入器仅用于合成验收。</p>
+        <p>单词重点可选装饰与文字分开。限默认下划线、无关键词、单行 1–7 个汉字、1080p 24 帧。文字居中先出现，底板渐显。移动时请同时选中两层。</p>
         <div className="delivery-cards text-choices">{doc.cards.filter(c=>variants.has(c.kind) && (mode!=="ids" || ids.includes(c.id))).map(c=>
           <label key={c.id}>{c.id} · {String(c.params[c.kind==="quote-lockup"?"quote":"title"]??"").slice(0,22)}
             <select value={choices.get(c.id)??""} onChange={e=>{
@@ -104,6 +108,10 @@ export function DeliveryPanel(props: Props) {
             }}>
               <option value="">保留整卡</option><option value="prefer">只要主文字 · 可回退</option>
               <option value="required">只要主文字 · 必须可编辑</option>
+              {c.kind==="kinetic-focus" && <>
+                <option value="hybrid">装饰与文字分开 · 可回退</option>
+                <option value="hybrid-required">装饰与文字分开 · 必须分层</option>
+              </>}
             </select>
           </label>)}</div>
       </>}
@@ -130,12 +138,12 @@ export function DeliveryPanel(props: Props) {
         {doc.handoff ? "请先恢复字幕绑定" : "确认是无绑定字幕的手工工程"}</label>}
       <button disabled={!subtitle && !unbound} onClick={()=>run()}>生成快照与计划</button>
       {plan && <>
-        <h3>{plan.scope==="all" ? "全部" : "部分"} · {plan.units.filter(u=>u.mode==="flattened").length} 个 MOV · {plan.units.filter(u=>u.mode==="native").length} 层文字</h3>
+        <h3>{plan.scope==="all" ? "全部" : "部分"} · {plan.units.filter(u=>u.mode!=="native").length} 个 MOV · {plan.units.filter(u=>u.mode!=="flattened").length} 层文字</h3>
         {plan.units.map(u=><article key={u.id}>
           <strong>{u.names.join(" + ")}</strong> · {u.reason} · 层 {u.z}
-          <p>{u.mode==="native" ? "剪映可改主文字和位置" : "整卡可移动，内部回源"}</p>
+          <p>{u.mode==="hybrid" ? "装饰和文字分开，剪映可改主文字" : u.mode==="native" ? "剪映可改主文字和位置" : "整卡可移动，内部回源"}</p>
           {"fallbackReason" in u && u.fallbackReason && <p>{u.fallbackReason}</p>}
-          {u.mode==="native" && "losses" in u && u.losses && <p>{u.losses.join("、")}</p>}
+          {u.mode!=="flattened" && "losses" in u && u.losses && <p>{u.losses.join("、")}</p>}
           <p>节目帧 [{u.program.in}, {u.program.out}) · {u.id}</p>
           {u.cardIds.map(id=><button key={id} onClick={()=>props.onLocate(id)}>
             {u.expanded.includes(id) ? "连带 " : ""}{id} ↗</button>)}

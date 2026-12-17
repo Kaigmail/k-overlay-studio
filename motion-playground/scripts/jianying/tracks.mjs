@@ -139,9 +139,9 @@ export function makeOverlayTracks(m,packageDir) {
   for (const mode of ["flattened","native"]) {
     const layers = mode==="native"?result.text:result.media;
     let prevZ;
-    for (const u of ordered.filter(u=>u.mode===mode)) {
-      const [layer] = u.layers;
-      const item = {time:u.targetUs,unitId:u.id,layerId:layer.id,editableFields:u.editableFields??["position"],
+    for (const u of ordered.filter(u=>u.mode===mode || u.mode==="hybrid")) {
+      const layer=u.layers[mode==="native" && u.mode==="hybrid"?1:0];
+      const item = {time:u.targetUs,unitId:u.id,layerId:layer.id,editableFields:mode==="native"?u.editableFields??["position"]:["position"],
         ...(mode==="native"?{text:layer.text,box:layer.box,size:layer.style.sizePx}:
           {path:safe(packageDir,layer.file),sha256:layer.sha256})};
       const last = layers.at(-1)?.at(-1);

@@ -66,7 +66,7 @@ export function prepare(job,dir) {
     renderer:digest(["scripts/export-frames.mjs","src/ExportView.tsx","src/components/OverlayLayout.tsx",
       "src/stage.ts","src/overlay/placement.ts","src/overlay/types.ts","src/overlay/delivery/dependencies.ts",
       "src/overlay/delivery/plan.ts", "src/overlay/delivery/capabilities.ts",
-      "scripts/delivery/measure.mjs"].map(f=>hashFile(path.join(root,f))))};
+      "scripts/delivery/measure.mjs","src/effects/packs/Kinetic.tsx","src/effects/packs/packs.css"].map(f=>hashFile(path.join(root,f))))};
   const ids = new Set();
   const units = base.units.map(u=>{
     const cards = u.cardIds.map(id=>doc.cards.find(c=>c.id===id));

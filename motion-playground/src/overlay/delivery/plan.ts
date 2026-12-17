@@ -49,8 +49,11 @@ export function planDelivery(raw: unknown, job: Request) {
   if (!doc || error || warnings?.length || dropped?.length || aspectOfDoc(doc) !== aspect)
     throw new Error(error || warnings?.join("、") || "工程含未知卡型或画幅不符");
   const known = new Set(doc.cards.map(c => c.id));
-  if(job.textPolicy && (job.g1 || job.modeByCard || ![job.textPolicy.accept,job.textPolicy.required]
-    .every(ids=>Array.isArray(ids) && ids.every(id=>known.has(id)))))
+  const policy=job.textPolicy;
+  if(policy && (job.g1 || job.modeByCard || ![policy.accept,policy.required,policy.hybrid??[],policy.requiredHybrid??[]]
+    .every(ids=>Array.isArray(ids) && ids.every(id=>known.has(id))) ||
+    policy.hybrid?.some(id=>!policy.accept.includes(id)) ||
+    policy.requiredHybrid?.some(id=>!policy.hybrid?.includes(id))))
     throw new Error("文字交付选择失效，请重新规划");
   if (selection.type === "ids") for (const id of selection.ids)
     if (!known.has(id)) throw new Error("找不到卡片 " + id);

@@ -8,6 +8,7 @@ import {mkdirSync,mkdtempSync,writeFileSync,rmSync} from "node:fs";
 mkdirSync("exports",{recursive:true});
 const temp=mkdtempSync("exports/panel-");
 const {doc,job}=sample2("9:16");
+Object.assign(doc.cards[0].params,{decoration:true,surface:true});
 const props={doc,selected:null,duration:16,preset:job.preset,project:job.projectId,
   scale:1,speed:1,parallelFrames:false,includeWebm:false};
 writeFileSync(temp+"/index.html",`<meta charset="utf-8"><main class="production-editor" style="width:380px;padding:18px"></main>
@@ -53,6 +54,11 @@ try {
   assert.match(await page.$eval("h3",e=>e.innerText),/4 个 MOV · 4 层文字/);
   assert.match(await page.$eval("fieldset",e=>e.innerText),/保留署名/);
   await page.screenshot({path:"exports/010-panel.png",fullPage:true});
+  await choose(0,"hybrid-required");
+  assert.match(await submit(),/已规划/);
+  assert.match(await page.$eval("h3",e=>e.innerText),/5 个 MOV · 4 层文字/);
+  assert.match(await page.$eval("article",e=>e.innerText),/装饰和文字分开/);
+  await page.screenshot({path:"exports/010-panel-g4.png",fullPage:true});
   await page.select(pref,"full");
   await page.waitForSelector("article",{hidden:true});
   console.log("PASS preference, blocking, fallback, invalidation");

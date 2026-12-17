@@ -1,4 +1,4 @@
-# 010 任务单 · G1、G2 真机通过；G3 离线通过，待 T018 真机
+# 010 任务单 · G1–G4 Windows 合成样片真机通过
 
 按 [计划](plan.md) 执行。代码路径相对 motion-playground/，文档相对本目录。新文件在实施时创建。[P] 表示前置完成后可以并行。
 
@@ -39,16 +39,16 @@
 - [x] T015 [P] [US3] 在 scripts/verify-010/tracks.mjs 测未选段、人声、配乐、原生字幕保留和去重，无剪辑计划不新增声音或转场。
 - [x] T016 [P] [US3] 在 scripts/jianying/binding.mjs 按 contract.md 写独立 binding.json 和四阶段证据，缺片段 ID 时标 unverified，复核绑定与媒体指纹。
 - [x] T017 [US3] 在 scripts/jianying/assemble.mjs 接入分轨、可读标签和绑定。仅按显式计划在前片尾设原生闪黑、按目标轨加淡化包络，检查两侧余量、叠层、增益和句尾。缺资源或余量列手工项，禁止插黑。
-- [ ] T018 [US3] 按 quickstart.md E/F 实测正常与短片、缺资源、跨切点，核对原生面板。双画幅各导出 12 秒，记录首中尾误差均小于一节目帧及音轨检查结果。
+- [x] T018 [US3] 按 quickstart.md E/F 实测正常与短片、缺资源、跨切点，核对原生面板。双画幅各导出 12 秒，记录首中尾误差均小于一节目帧及音轨检查结果。
 
 ## 6 US4 · P1 一款分层卡（FR03、05、06）
 
 独立验收为 B。未通过时保留 P0，不能标记分层可用。
 
-- [ ] T019 [US4] 在 scripts/verify-010/decor.mjs 用短、长和换行文案测 kinetic-focus 的 underline 与 frame 是否跟字。无法解耦时在 research.md 记录固定尺寸候选或无合格项。
-- [ ] T020 [US4] 仅对 T019 合格组件在 src/effects/packs/ 下增加测量后隐藏字形的绘制路径，保持阴影、几何和时钟，禁用清空参数、跟字高亮和字形遮罩拆分。
-- [ ] T021 [US4] 在 scripts/deliver.mjs 与 scripts/delivery/package.mjs 支持装饰在下文字在上的 hybrid，校验层序和共同区间。全透明退纯文字并复查必需项，禁止空片。
-- [ ] T022 [US4] 在 scripts/jianying/assemble.mjs 配对轨道，不支持锁定则提示同移或整卡。按 quickstart.md B 双画幅开关两层、验残字、改长字、同移 12 帧并重开，通过后才在 src/overlay/delivery/capabilities.ts 开放。
+- [x] T019 [US4] 在 scripts/verify-010/decor.mjs 用短、长和换行文案测 kinetic-focus 的 underline 与 frame 是否跟字。无法解耦时在 research.md 记录固定尺寸候选或无合格项。
+- [x] T020 [US4] 仅对 T019 合格组件在 src/effects/packs/ 下增加测量后隐藏字形的绘制路径，保持阴影、几何和时钟，禁用清空参数、跟字高亮和字形遮罩拆分。
+- [x] T021 [US4] 在 scripts/deliver.mjs 与 scripts/delivery/package.mjs 支持装饰在下文字在上的 hybrid，校验层序和共同区间。全透明退纯文字并复查必需项，禁止空片。
+- [x] T022 [US4] 在 scripts/jianying/assemble.mjs 配对轨道，不支持锁定则提示同移或整卡。按 quickstart.md B 双画幅开关两层、验残字、改长字、同移 12 帧并重开，通过后才在 src/overlay/delivery/capabilities.ts 开放。
 
 ## 7 交付复核
 

@@ -66,7 +66,7 @@ node scripts/deliver.mjs render --plan exports/G2-test-V/plan.json --out exports
 node scripts/jianying/assemble.mjs exports/G2-test-V/package exports/G2-test-V/grid.mp4 exports/G2-test-V/draft
 ```
 
-## G3 工程完整性 · 离线通过，待剪映真机
+## G3 工程完整性 · 离线及 Windows 剪映真机通过
 
 只用两份 24 fps、12 秒的合成工程（9:16、16:9），宿主目标仍为 Windows 剪映专业版 11.9.3.14945。组装器读取合成源清单和经过验证的 009/010 交付包，写全新目录。不会导入或改写个人草稿，不改剪映索引。保留两段主轨、两条独立声音轨、三条字幕片段、一个可编辑标题和一段跨切点的透明动效。已存在的原生字幕优先，同文案、同区间的输入不重复加轨；冲突不覆盖。没有显式剪辑计划时不加转场或音频包络。
 
@@ -87,12 +87,57 @@ node scripts/verify-010/tracks.mjs verify exports/G3-repro
 
 离线结果：两画幅各四套草稿写入并回读通过；旧 G1/G2 入口、009 计划与时钟、009 CLI 异常、010 字段/绑定/面板、构建和 501 卡检查通过。FFmpeg 合成对照成片验证了导出检查器（288 帧，12 秒，配乐尾部约 0.14 倍，人声约 0.99 倍）；这不是剪映导出证据。
 
-### 真机交接（T018，未执行）
+### 真机步骤（T018）
 
 1. 在 Windows 剪映 11.9.3.14945 中各打开一份正常样片。核对主轨与字幕前后段、独立透明 MOV、原生标题、原人声/配乐轨。6 秒切点原生面板显示闪黑、时长约 0.5 秒、透明动效跨切点仍正常，无新增黑色片段、意外延时或黑底。检查短片、资源缺失对照的人工项与无转场结果。
 2. 把原生标题改成较长句；可将这条 2 秒标题向右移 12 **帧**（不是 12 秒）并保留独立透明段和节目总长不动。在只读对照中，初次打开时标题是 [48,96)，改后 [60,108)，MOV 仍 [120,168)。保存、退出剪映、重开同一个样片，再验证字幕不重、可继续编辑、没有素材离线。
 3. 两画幅分别导出 1080p、24 fps 的完整 12 秒成片。用 `node scripts/verify-010/export-check.mjs <实际导出文件> <9:16或16:9>` 检查 288 帧、画幅、时长、配乐尾音减弱而人声测试音仍在；再对照画面帧号（节目 0、180、287 对应 left 12、right 60、right 167），首中尾偏差都小于一节目帧。近 6 秒另观测渐暗再渐亮以及上层动效。检查语音包络用本例 440 Hz 脉冲测试音，配乐为 220 Hz；不能以静态读回代替真正导出或听辨。
 4. 记录构建、实际提交、两种画幅的包摘要、开/改/存/重开证据、三个帧点的差异、音轨检查和导出结果。证据文件留本地，只有确认实测才更新 T018；有失败先报告，不进入第四关。
+
+### T018 真机结果（2026-12-17）
+
+G5，Windows 剪映专业版 11.9.3.14945，提交 `7ab9e53a454a05a9f55cd93ba65f1168cca64fd9`。仅验证本构建的合成样片，其他端和真实口播素材未测。
+
+| 画幅 | 包 SHA-256 | 导出尺寸 | 节目帧 0 / 180 / 287 实读 | 偏差（帧） | 220 / 440 Hz 尾段与前段幅度比 |
+| --- | --- | --- | --- | --- | --- |
+| 9:16 | `d8093c974793215eee6dd390e8f2dc6be8ae7b94f103e22a1d5bb4163f45942b` | 1080×1920 | left 12 / right 60 / right 167 | 0 / 0 / 0 | 0.21945 / 0.99563 |
+| 16:9 | `792a4fb82976dc49525761422877a48e258068517a66afbbd3443db52932c56e` | 1920×1080 | left 12 / right 60 / right 167 | 0 / 0 / 0 | 0.21945 / 0.99563 |
+
+- 两份 normal 主轨均为两段各 6 秒，剪映转场面板显示可调的闪黑 0.5 秒。导出帧 138、141、144、147、150 依次为蓝底、渐暗、黑、渐亮、红底，独立透明 MOV 跨切点可见，无额外黑片或黑底。两画幅的 short、missing-resource 均实开为硬切，人工项分别为 `transition_insufficient_handles`、`transition_resource_unavailable`。
+- 两份标题均由“效率”改为“效率提升，看得见”。临时锁定字幕轨，将标题从 [48,96) 剪切粘贴至 [60,108)，再解锁，避免剪映把标题并入字幕轨。MOV 保持 [120,168)，竖屏 X 改为 64，横屏为 -64。自动保存并退出剪映，重新启动打开同一草稿，文字面板与位置参数保留，字幕 A、C、B 各出现一次，无素材离线。
+- 两份重开后的 MP4 均经 `node scripts/verify-010/export-check.mjs` 按对应画幅检查通过。24 fps、288 帧，视频 12 秒，容器 12.003991 秒。工程人声、配乐各一轨，仅配乐尾部淡出。成片各一条混合音轨，听辨两份完整测试音，尾段脉冲仍在。上表幅度来自 1.76 和 11.76 秒起各 0.2 秒的检测窗。
+- 本机证据在 `motion-playground/exports/G3V/` 与 `G3H/`，包括 open、cut、short、missing、shift、move、reopen、retext、remov、settings、export、check 的 JPG。check 按行依次为帧 0、60、138、141、144、147、150、180、287。成片为 T018-V-normal.mp4 和 T018-H-normal.mp4。
+
+## G4 单卡分层 · 2026-12-17 Windows 真机通过
+
+基于 7ab9e53 的 010 本地改动，G5，剪映专业版 11.9.3.14945，pyJianYingDraft 0.3.1。各建一份 1080p、24 fps、12 秒无声网格样片。只测 kinetic-focus 的 underline，主文字系统粗体、居中。合成包清单 SHA-256 如下。
+
+| 草稿 | 画幅 | 真机使用的包摘要 |
+| --- | --- | --- |
+| T022-V-focus | 9:16 | `275cd2a50a91820b12bedaeca9a3010f9fd3f9ba7953446ece13afa69230dbc4` |
+| T022-H-focus | 16:9 | `7167b708edec2bf75a6e0596e024cd2afb7bda1d64c6ddfafd36242be64db1bd` |
+
+1. 两份草稿均为底片、独立透明 MOV、原生文字三轨。分别隐藏标题、隐藏装饰，看到无残字的底板和单独的“效率”。恢复两轨后，在文字面板改成“效率提升看得见”。两画幅均未越出底板，装饰没有随文字变形。
+2. 临时锁住唯一底片，同时选中标题和装饰，剪切后在 00:00:01:12 粘贴，解除底片锁定。两层一起从 [24,96) 移至 [36,108)。自动保存后关闭工程并退出剪映。重启再打开同一草稿，核对两层起止仍一致，长标题、底板和箭头保留，文字面板可继续编辑。
+3. 两层没有自动锁定，须同时移动。标题不继承淡入淡出，首帧会先看到字，底板随后渐显。需要同步淡入、跟字强调或多行时，选整卡。测试仅覆盖上述合成草稿，未验证其他构建、真实项目写入或 G4 成片导出。
+
+两画幅的 both、plate-only、text-only、long、selected、shift、moved、reopen、result、editable 截图留在本机 exports/G4 下的 V 和 H 目录。真机之后将清单对齐字段明确为 center，补充透明通道回退和交付面板入口。原始实测包和草稿不覆盖。
+
+最终代码另用 G4-final 重渲染，两份均通过配对、72 帧标题区残字和异常清单检查。文字框与真机包一致，竖屏 MOV 的 SHA-256 一致，横屏淡出段局部帧 59、61、63、65、67、69、71 的亮度及透明度存在微差（FFmpeg 逐帧 PSNR 最低 99.18 dB）。不承诺逐像素复现。真机证据对应上表两份包，未将重渲染包再次写进剪映。
+
+面板规划、G1 包校验、G2 文字及联动、G3 计划、009 计划与计时、画幅契约、npm run build 和 npm run check:cards 均通过。完整交付复核另列 T023–T024。
+
+在 motion-playground 下复测，使用全新目录。V 和 H 分别执行计划、渲染与组装。组装仅在有指定 Python 依赖时执行，使用全新目标。
+
+~~~sh
+node scripts/verify-010/decor.mjs
+node scripts/verify-010/hybrid.mjs exports/G4-new
+node scripts/deliver.mjs plan --job exports/G4-new/V/job.json --out exports/G4-new/V/plan.json
+node scripts/deliver.mjs render --plan exports/G4-new/V/plan.json --out exports/G4-new/V/package
+node scripts/jianying/assemble.mjs exports/G4-new/V/package exports/G4-new/V/grid.mp4 exports/G4-new/V/draft
+# 将以上三条的 V 换为 H 再运行，然后核对两个包
+node scripts/verify-010/hybrid.mjs verify exports/G4-new
+~~~
 
 ## 验收场景
 

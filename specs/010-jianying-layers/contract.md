@@ -1,5 +1,7 @@
 # 模式扩展与适配器
 
+G4 在 textPolicy.accept 中选择卡片，用可选的 hybrid 数组指定其中要拆装饰的 ID，requiredHybrid 是 hybrid 中不允许回退的 ID。required 约束文字可编辑，允许只交原生文字。未选择分层时保持既有决策。分层单元的 layers 按 media（order 0）、text（order 1）排列，均继承单元的 program、render 和 targetUs。装饰全透明时，允许回退的单元改为 native，保留 requestedMode 和原因，text 的 order 改为 0。剪映合成样片的 binding.json 用 pair 记录单元、两层 ID、未锁定状态和同移说明。
+
 沿用 009 v1 manifest。unit.mode=native 时只有原生层，hybrid 时至少一层 media 与一层 text。保真回退用 flattened。每层必须可独立定位。层的 order 在单元内唯一，跨单元按 z 再按 order；共用时间范围，局部显隐另用相对于节目原点的有效子区间。文本按 SRT 或 K 源明确绑定，不能用屏幕 OCR 代替。
 
 ~~~json

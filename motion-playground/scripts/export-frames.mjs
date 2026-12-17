@@ -325,11 +325,12 @@ try {
     });
 
     // 整份编排在页面脚本运行前注入(见上面 url 处注释)
-    await page.evaluateOnNewDocument((s, cam, ids) => {
+    await page.evaluateOnNewDocument((s, cam, ids, plate) => {
+      window.__FOCUS_PLATE = plate;
       window.__DELIVERY_IDS = ids;
       window.__EXPORT_DOC = s;
       window.__COMPOSITION_CAM = cam;
-    }, JSON.stringify(doc), unit ? null : compositionCam ?? null, unit?.cardIds);
+    }, JSON.stringify(doc), unit ? null : compositionCam ?? null, unit?.cardIds, unit?.mode==="hybrid");
     // 页面收到首帧前保持透明。
     const loadTimeout = unit ? 90000 : 30000;
     await page.goto(url, { waitUntil: "networkidle0", timeout: loadTimeout }).catch((e) => {

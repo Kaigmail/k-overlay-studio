@@ -42,6 +42,21 @@ export function tool(command,args,options={}) {
   }
 }
 
+export function hasVisibleFrame(file,frames){
+  const alpha=tool(FFMPEG,["-v","error","-xerror","-i",file,"-vf",
+    "alphaextract,scale=32:32:flags=area,format=gray","-f","rawvideo","-"],
+    {encoding:"buffer",maxBuffer:frames*1024+1024});
+  check(alpha.length===frames*1024,"解码帧数错误",4);
+  return alpha.some(v=>v>0);
+}
+
+export function emptyPlateFallback(unit,policy){
+  check(unit.mode==="hybrid" && unit.cardIds.length===1 && policy.hybrid.includes(unit.cardIds[0]) &&
+    !policy.requiredHybrid?.includes(unit.cardIds[0]),"装饰全透明，无法满足必须分层",4);
+  return {...unit,mode:"native",fallbackReason:"装饰全透明，改交原生文字",
+    losses:["仅保留居中的原生标题，系统字体替代，文字动画不保留"]};
+}
+
 export async function verify(dir, staging = false) {
   check((staging || !path.basename(dir).startsWith(".incomplete-")) &&
     !fs.existsSync(path.join(dir,"incomplete.json")), "未完成发布的包不可交付",4);
@@ -68,8 +83,10 @@ export async function verify(dir, staging = false) {
     check(expected.units.length === m.units.length && expected.scope === m.scope &&
       digest(expected.canvas) === digest(m.canvas) && digest(expected.renderRate) === digest(m.renderRate),
       "单元数量、交付范围或规格不符",4);
-    for (const [i,unit] of expected.units.entries()) {
+    for (const [i,planned] of expected.units.entries()) {
       const actual = m.units[i];
+      const unit=planned.mode==="hybrid" && actual.mode==="native" ?
+        emptyPlateFallback(planned,m.textPolicy) : planned;
       const id = "u-"+digest([projectId,cutId,unit.id]).slice(0,24);
       const legacy = actual.dependencies === undefined && !doc.cards.some(c=>c.renderDependencies !== undefined);
       check(actual.mode===unit.mode && actual.id === id && (legacy || (Array.isArray(actual.dependencies) && digest(actual.dependencies) === digest(unit.dependencies))) &&
@@ -77,10 +94,11 @@ export async function verify(dir, staging = false) {
         key => digest(actual[key]) === digest(unit[key])),id+" 单元成员、依赖、层序或时序与源快照不符",4);
       if (m.textPolicy) check(["sourceField","fallbackReason","requestedMode","losses","editableFields","reviewRequired"]
         .every(k=>JSON.stringify(actual[k])===JSON.stringify(unit[k])),"简化或回退信息不符",4);
-      if (unit.mode==="native") {
-        const l = actual.layers[0];
+      if (unit.mode==="native" || unit.mode==="hybrid") {
+        const order=unit.mode==="hybrid"?1:0;
+        const l = actual.layers[order];
         const {x,y,w,h} = l.box;
-        check(l.type==="text" && l.id===id+"-text" && l.order===0 && !("file" in l) &&
+        check(l.type==="text" && l.id===id+"-text" && l.order===order && !("file" in l) &&
           l.sourceField.cardId===unit.cardIds[0] && l.sourceField.field===(unit.sourceField??"title") &&
           l.text===unit.text && ["text","requestedMode","losses","editableFields","reviewRequired","fallbackReason"]
             .every(k=>digest(actual[k])===digest(unit[k])) &&
@@ -97,10 +115,16 @@ export async function verify(dir, staging = false) {
   for (const u of m.units) {
     try {
       const layer = u.layers[0];
-      check(u.layers.length === 1 && !ids.has(u.id) && !ids.has(layer.id) &&
-        u.id !== layer.id && u.dependsOn.every(id => m.units.some(v => v.id === id)), "单元或依赖异常",4);
+      check(u.layers.length === (u.mode==="hybrid"?2:1) && !ids.has(u.id) &&
+        u.dependsOn.every(id => m.units.some(v => v.id === id)), "单元或依赖异常",4);
       ids.add(u.id);
-      ids.add(layer.id);
+      for(const l of u.layers){
+        check(typeof l.id==="string" && l.id && !ids.has(l.id),"图层 ID 重复或缺失",4);
+        ids.add(l.id);
+        if(u.mode==="hybrid") check(!["targetUs","program","render","seconds","start","end","duration","local","z"]
+          .some(k=>k in l),"配对层须继承单元时序与层级",4);
+      }
+      if(u.mode==="hybrid") check(layer.id===u.id+"-plate","装饰层引用不符",4);
       if (u.mode==="native") continue;
       check(layer.type==="media" && layer.order===0,"整卡媒体层异常",4);
       const file = media(layer);
@@ -113,10 +137,7 @@ export async function verify(dir, staging = false) {
         layer.frames === u.render.out-u.render.in && +v.nb_read_frames === layer.frames &&
         Math.abs(+v.duration - layer.frames*d/n) < 0.0001 && layer.sourceIn === 0 &&
         layer.alpha === "premultiplied", "编码、时长、透明通道或帧数不符",4);
-      const alpha = tool(FFMPEG,["-v","error","-xerror","-i",file,"-vf",
-        "alphaextract,scale=32:32:flags=area,format=gray","-f","rawvideo","-"],
-        {encoding:"buffer",maxBuffer:layer.frames*1024+1024});
-      check(alpha.length === layer.frames*1024 && alpha.some(v=>v>0),"全透明误片或解码帧数错误",4);
+      check(hasVisibleFrame(file,layer.frames),"全透明误片",4);
       if (layer.webm) media(layer.webm);
     } catch(e) {
       check(false,u.id+" ("+u.cardIds.join(",")+") "+e.message,4);

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { check, digest, hashFile, read, safe, verify, write } from "./delivery/package.mjs";
+import { check, digest, emptyPlateFallback, hashFile, hasVisibleFrame, read, safe, verify, write } from "./delivery/package.mjs";
 
 const [action,...args] = process.argv.slice(2);
 const send = (type,data) => console.log(JSON.stringify({type,...data}));
@@ -47,7 +47,7 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
     engine,canvas,programRate,renderRate,programFrames,cameraActions:plan.cameraActions,units:[]};
   if (job.textPolicy) {
     Object.assign(manifest,{textPolicy:job.textPolicy,scale:job.scale,speed:job.speed});
-    for (const u of units) if (u.fallbackReason) warnings.push(u.id+" 整卡回退："+u.fallbackReason);
+    for (const u of units) if (u.fallbackReason) warnings.push(u.id+" 回退："+u.fallbackReason);
   } else if (units.some(u=>u.mode==="native")) {
     check((job.scale??1)===1 && (job.speed??1)===1,"G1 仅支持默认比例和速度");
     manifest.g1 = job.g1;
@@ -56,12 +56,15 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
   for (const u of units) {
     unit = u;
     check(!cancelled,"已取消",130);
-    if (u.mode==="native") {
+    let title;
+    if (u.mode==="native" || u.mode==="hybrid") {
       const {measureTitle} = await import("./delivery/measure.mjs");
-      const layer = await measureTitle(base,doc,u,canvas,path.join(stage,u.id+".png"));
-      manifest.units.push({...u,layers:[layer]});
+      title = await measureTitle(base,doc,u,canvas,path.join(stage,u.id+".png"));
       warnings.push(u.id+" "+u.losses.join("、"));
-      continue;
+      if(u.mode==="native"){
+        manifest.units.push({...u,layers:[title]});
+        continue;
+      }
     }
     const file = path.join(work,u.id+".json");
     write(file,{doc,preset:job.preset,scale:job.scale,speed:job.speed,duration:plan.duration,stageOnly:true,
@@ -85,6 +88,12 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
       });
     });
     check(result.ok && result.mov && result.frames === frames,"渲染或编码不完整",4);
+    if(title && !hasVisibleFrame(result.mov,frames)){
+      const fallback=emptyPlateFallback(u,job.textPolicy);
+      manifest.units.push({...fallback,layers:[{...title,order:0}]});
+      warnings.push(u.id+" "+fallback.fallbackReason);
+      continue;
+    }
     const parallel = result.optimizations.parallel;
     if (parallel?.reason) warnings.push(u.id+" "+parallel.reason);
     const save = ext => {
@@ -96,7 +105,7 @@ async function render({root,soundPath,prepare},input,out,jobFile) {
     const layer = {id:u.id+"-plate",type:"media",order:0,...save("mov"),frames,sourceIn:0,alpha:"premultiplied",color:"bt709"};
     if (result.webm) layer.webm = save("webm");
     else if (job.includeWebm) warnings.push(u.id+" WebM 编码失败，请使用 MOV");
-    manifest.units.push({...u,layers:[layer]});
+    manifest.units.push({...u,layers:title?[layer,title]:[layer]});
   }
   unit = null;
   manifest.sounds = plan.sounds.map((sound,index)=>{
