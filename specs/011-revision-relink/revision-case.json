@@ -1,0 +1,32 @@
+{
+  "fixture": true,
+  "description": "离线比较投影。区间为节目帧，摘要为占位值。host 和 revision 仅列相对 base 的变化，只有明确核对的字段可判未改。变体分别叠加到主例。",
+  "base": {
+    "projectId": "synthetic", "cutId": "cut-01", "revision": "r1",
+    "manifestSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "units": [
+      {"id":"u-title","cardIds":["k1"],"range":[24,96],"text":"效率","layers":[["u-title-text","track-a","s1"]]},
+      {"id":"u-focus","cardIds":["k2"],"range":[96,168],"text":"一小时，交给谁","layers":[["u-focus-plate","track-b","s2"],["u-focus-text","track-c","s3"]]},
+      {"id":"u-proof","cardIds":["k3","k4"],"range":[2398,2446],"value":70,"layers":[["u-proof-plate","track-d","s4"]],
+       "media":"media/u-proof.mov","sha256":"5555555555555555555555555555555555555555555555555555555555555555","sourceIn":0,"speed":1,"scale":1,"xy":[0,0],"crop":"none"}
+    ],
+    "audio":{"track":"track-e","segment":"s5","gain":1}
+  },
+  "host": {
+    "copy":"edit-1","evidence":"synthetic-manual-check",
+    "changes":{"s1":{"text":"效率能衡量所有价值吗？"},"s2":{"range":[108,180]},"s3":{"range":[108,180]},"s5":{"gain":0.4}},
+    "verifiedUnchanged":{"s4":["identity","track","media","range","sourceIn","duration","speed","scale","xy","crop","z"]}
+  },
+  "revision":{"nextRevision":"r2","changes":{"u-proof":{"value":75}}},
+  "expected":{
+    "actionsFile":"delta-example.json","rerender":["u-proof"],"conflicts":[],
+    "manualReplace":{"track":"track-d","segment":"s4","candidate":"media/u-proof-v2.mov","range":[2398,2446]},
+    "preserve":{"s1":{"text":"效率能衡量所有价值吗？"},"s2":{"range":[108,180]},"s3":{"range":[108,180]},"s5":{"gain":0.4}},
+    "afterConfirmation":{"repeatInstructions":0,"addedLayers":0,"offsetFrames":0}
+  },
+  "variants":[
+    {"replaceHostS4CheckWith":{"range":[2410,2458],"speed":2},"expected":{"conflict":"u-proof","fields":["range","speed"],"keep":"host","directReplace":[]}},
+    {"addRevisionChange":{"u-title":{"text":"效率与时间"}},"expected":{"conflict":"u-title","fields":["text"],"keep":"效率能衡量所有价值吗？","unaffectedCandidate":"u-proof"}},
+    {"omit":"binding","expected":{"hostState":"unknown","conflict":"u-proof","keep":"host","directReplace":[]}}
+  ]
+}
