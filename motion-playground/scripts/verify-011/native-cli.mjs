@@ -102,5 +102,22 @@ try {
   cli(2,...args("new"),"--out",at("base/not-allowed"));
   assert.equal(fs.existsSync(at("base/not-allowed")),false);
   assert.equal(hashFile(at("base/manifest.json")),hash);
+  const srt="1\n00:00:00,000 --> 00:00:01,000\n测试\n";
+  fs.mkdirSync(at("subbed"));
+  fs.copyFileSync(at("overlay.json"),at("subbed/overlay.json"));
+  fs.writeFileSync(at("subbed/a.srt"),srt);
+  const subbed={...base,srt:{file:"a.srt",sha256:hashFile(at("subbed/a.srt"))}};
+  write(at("subbed/manifest.json"),subbed);
+  write(at("subbed/report.json"),{manifest:digest(subbed)});
+  for(const [name,text,change,code] of [
+    ["crlf",srt.replaceAll("\n","\r\n"),{},0],["subtitle",srt+"改字",{},2],
+    ["recut",srt,{cutId:"another-cut"},2],["project",srt,{projectId:"another-project",modeByCard:undefined,g1:undefined},2]
+  ]){
+    fs.writeFileSync(at(name+".srt"),text);
+    plan({...job,srt:name+".srt",...change},name);
+    cli(code,"diff","--base",at("subbed/manifest.json"),"--plan",at(name+".plan.json"),"--out",at(name));
+    if(code===0) assert.deepEqual(read(at(name+"/delta.json")).actions,[]);
+    else assert.equal(fs.existsSync(at(name)),false);
+  }
 } finally {fs.rmSync(dir,{recursive:true,force:true});}
 console.log("PASS Spec 011 CLI: unchanged, native text, manual conflict, output isolation");

@@ -68,9 +68,34 @@ const partial={...base,scope:"partial",units:[base.units[2]]};
 assert.equal(get(host,binding,nextDoc,partial).length,1);
 const renamed={...base,units:[...base.units.slice(0,2),{...base.units[2],id:"u-proof-merged"}]};
 assert.deepEqual(get(host,binding,nextDoc,renamed).filter(a=>a.action==="add").map(a=>a.oldIds),[["u-proof"]]);
+for(const patch of [{missing:true},{values:{...verified,track:"another"}},{values:{...verified,identity:"split"}}]){
+  const changed=structuredClone(host);
+  Object.assign(changed.segments.s4,patch);
+  assert.equal(get(changed).find(a=>a.unitId==="u-proof").action,"conflict");
+}
+const withAsset=structuredClone(old);
+withAsset.cards.find(c=>c.id==="k3").params.image="same.png";
+const context=(asset,fonts)=>({...base,engine:{assets:{"same.png":asset},fonts}});
+const affected=next=>impact(context("a","font1"),withAsset,next,withAsset)
+  .filter(s=>s.action!=="unchanged").map(s=>s.next.id);
+assert.deepEqual(affected(context("b","font1")),["u-proof"]);
+assert.deepEqual(affected(context("a","font2")),base.units.map(u=>u.id).sort());
+const layout=structuredClone(base);
+layout.units[1].dependsOn=["persistent-bar"];
+layout.units[1].z=3;
+assert.deepEqual(impact(base,old,layout,old).filter(s=>s.action!=="unchanged").map(s=>s.next.id),["u-focus"]);
+const split={...base,units:base.units.slice(0,2).concat(["k3","k4"].map(id=>({...base.units[2],id,cardIds:[id]})))};
+assert.deepEqual(impact(base,old,split,old).find(s=>s.action==="retire").newIds,["k3","k4"]);
+assert.deepEqual(impact(split,old,base,old).find(s=>s.action==="add").oldIds,["k3","k4"]);
+const solo={...base.units[2],cardIds:["k3"]};
+const shifted={...solo,program:{in:2410,out:2458},render:{in:2410,out:2458},targetUs:{start:2410,duration:48}};
+const movement=doc=>impact({...base,units:[solo]},doc,{...base,units:[shifted]},doc)[0].action;
+assert.equal(movement(old),"retime");
+assert.equal(movement({...old,cam:{global:true}}),"rerender");
 const record={base,hash,host:bind(base,hash,binding,host,sourceSha),input:{doc:nextDoc,plan:{units:base.units}},actions:main};
 selected.candidate={file:f.expected.manualReplace.candidate,sha256:"9".repeat(64)};
 const delta=replacement(record,main);
+const handoff=JSON.stringify({base:f.base,edits:f.host.changes,delta,unbound:get(host,null)});
 const input={operationKey:delta.actions[0].operationKey,status:"confirmed",copy:"edit-1",
   actual:{track:proofTrack,segment:"new-s4",range:verified.range,sha256:selected.candidate.sha256,
     sourceIn:0,duration:verified.duration,speed:1,scale:1,xy:[0,0],crop:"none",z:0}};
@@ -81,6 +106,15 @@ assert.throws(()=>receipt(delta,null,{...input,actual:{...input.actual,sha256:"1
 assert.equal(receipt(delta,saved,{...input,status:"withdrawn"}).history.length,2);
 const withNew={"new-s4":{layerId:selected.layerId,unitId:selected.unitId,
   values:{...verified,identity:"new-s4",media:selected.candidate.sha256}}};
+const multiple=get(host,binding,both,n);
+const multiRecord={...record,input:{doc:both,plan:{units:n.units}},actions:multiple};
+multiple.find(a=>a.unitId===selected.unitId).candidate=selected.candidate;
+const batch=replacement(multiRecord,structuredClone(multiple));
+const one=receipt(batch,null,{...input,operationKey:batch.actions.find(a=>a.unitId===selected.unitId).operationKey});
+const pending=structuredClone(multiple.find(a=>a.unitId===hostTitle.id));
+applyReceipt(multiRecord,batch,one,withNew);
+assert.deepEqual(multiple.find(a=>a.unitId===hostTitle.id),pending);
+assert.equal(multiple.find(a=>a.unitId===selected.unitId).action,"unchanged");
 // Always start from a fresh diff, including after withdrawal.
 function replay(edit,confirmation=saved) {
   const rows=structuredClone(withNew), prior=structuredClone(confirmation);
@@ -119,13 +153,55 @@ applyReceipt({...record,actions:main},delta,saved,withNew);
 assert.equal(selected.action,"conflict");
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),"011-tests-"));
 try {
+  // Reconstruct the synthetic handoff from the isolated copy before any confirmation.
+  const packet=path.join(dir,"handoff.json");
+  fs.writeFileSync(packet,handoff);
+  const copy=read(packet), sheet=copy.delta;
+  assert.deepEqual([sheet.projectId,sheet.cutId,sheet.baseRevision,sheet.baseManifestSha256],
+    [copy.base.projectId,copy.base.cutId,copy.base.revision,copy.base.manifestSha256]);
+  assert.deepEqual(copy.edits,f.expected.preserve);
+  assert.deepEqual(sheet.actions.map(a=>a.unitId),f.expected.rerender);
+  const [target]=sheet.actions;
+  assert.deepEqual(target.candidate,expected.actions[0].candidate);
+  assert.equal(sheet.rollback.restoreHandEditedCopy,true);
+  assert.equal(sheet.rollback.sha256,copy.base.manifestSha256);
+  assert.equal(sheet.baseRevision+"/"+target.rollback.file,expected.actions[0].rollback);
+  assert.equal(target.rollback.sha256,expected.actions[0].previous.sha256);
+  const unknown=copy.unbound.find(a=>a.unitId===target.unitId);
+  assert.equal(unknown.hostState,"unknown");
+  assert.equal(unknown.action,"conflict");
+  assert.doesNotMatch(handoff,/[A-Za-z]:[\\/]|"\/|Bearer |node_modules|\.ttf|\.otf/i);
   const basic=path.join(dir,"review.txt"); fs.writeFileSync(basic,"synthetic");
   const e={file:"review.txt",sha256:hashFile(basic),role:"proxy",permission:"retain",proxy:{
     rate:[24,1],duration:1,orientation:"portrait",offset:0,audioChecked:false},references:["other-project"]};
+  const roles=["final","timecodes","subtitles","rationale","manifest","version","source","aroll","tools","fonts","relink-test","aroll"];
+  const files=roles.map((role,i)=>{
+    const file=role+i+".txt", full=path.join(dir,file);
+    fs.writeFileSync(full,"fixture "+i);
+    return {role,file,sha256:hashFile(full),permission:"retain"};
+  });
+  const report=(mode,items=files)=>archiveReport({schema:1,mode,files:items},dir);
+  assert.equal(report("editable").editableRecovery,"evidence-present");
+  assert.deepEqual(report("review",files.slice(1)).missing,["final"]);
+  for(const patch of [{file:"missing.txt"},{sha256:"0".repeat(64)},{permission:"unknown"},{permission:"external"}]){
+    const items=[...files.slice(0,-1),{...files.at(-1),...patch}];
+    const result=report("editable",items);
+    assert.deepEqual(result.missing,["aroll"]);
+    assert.equal(result.editableRecovery,"not-established");
+    assert.equal(result.operation,"report-only");
+    assert.equal(report("review",items).status,"verified-inventory");
+  }
+  assert.throws(()=>report("review",[{...e,proxy:{...e.proxy,rate:[24,0]}}]),/代理/);
+  for(const item of files) assert.equal(hashFile(path.join(dir,item.file)),item.sha256);
   assert.deepEqual(archiveReport({schema:1,mode:"editable",files:[e]},dir).entries[0].references,["other-project"]);
   assert.equal(archiveReport({schema:1,mode:"editable",files:[e]},dir).editableRecovery,"not-established");
   assert.throws(()=>archiveReport({schema:1,mode:"review",files:[e,{...e,file:"REVIEW.TXT"}]},dir),/碰撞/);
   assert.throws(()=>archiveReport({schema:1,mode:"review",files:[{...e,file:"../exit"}]},dir),/路径/);
+  const link=path.join(dir,"link");
+  fs.mkdirSync(path.join(dir,"other"));
+  fs.symlinkSync(path.join(dir,"other"),link,process.platform==="win32"?"junction":"dir");
+  assert.throws(()=>report("review",[{...e,file:"link/exit.txt"}]),/链接/);
+  fs.unlinkSync(link);
   const out=path.join(dir,"deliverable");
   await assert.rejects(publish(out,()=>{throw Error("hypothetical encoder failure")}));
   assert.equal(fs.existsSync(out),false);

@@ -175,6 +175,8 @@ try {
           rendered=await render(api,input,path.join(dir,"candidate"),r.jobFile,loadJob,true);
         } catch(error) {
           if(stage && stage.startsWith(dir+path.sep)) {
+            // Keep the render failure code when handing cleanup back to publish().
+            if(!Number.isInteger(error.code) && error.code!=="EEXIST") error.code=cancelled?130:4;
             write(path.join(stage,"incomplete.json"),{status:"incomplete"});
             stage=null;
           }

@@ -22,7 +22,10 @@ export function archiveReport(input,root) {
       status:!present?"missing":!verified?"unverified":permissions!=="retain"?"external-or-unknown":"verified",
       ...(e.role==="proxy"?{proxy:e.proxy}:{})};
   }).sort((a,b)=>a.file.localeCompare(b.file));
-  const missing=(input.mode==="review"?reviewRoles:editableRoles).filter(role=>!entries.some(e=>e.role===role && e.status==="verified"));
+  const missing=(input.mode==="review"?reviewRoles:editableRoles).filter(role=>{
+    const required=entries.filter(e=>e.role===role);
+    return !required.length || required.some(e=>e.status!=="verified");
+  });
   return {schema:1,mode:input.mode,status:missing.length?"incomplete":"verified-inventory",missing,
     editableRecovery:input.mode==="editable"&&!missing.length?"evidence-present":"not-established",
     entries,operation:"report-only"};

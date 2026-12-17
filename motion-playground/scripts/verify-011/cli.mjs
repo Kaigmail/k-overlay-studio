@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {spawnSync} from "node:child_process";
+import {fork,spawnSync} from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -51,6 +51,32 @@ try {
   plan({...job,source:"v2.json"},"v2");
   const args=["diff","--base",at("base/manifest.json"),"--plan",at("v2.plan.json"),
     "--binding",at("binding.json"),"--host-source",at("host-source.json"),"--host",at("host.json")];
+  const before=[at("host.json"),at("base/manifest.json"),at("base/"+layer.file)].map(file=>[file,hashFile(file)]);
+  const interrupted=fork("scripts/deliver.mjs",[...args,"--out",at("cancelled")],{silent:true,timeout:240000});
+  let log="",sent=false;
+  interrupted.stdout.setEncoding("utf8").on("data",chunk=>{
+    log+=chunk;
+    if(!sent && log.includes('"type":"progress"')){
+      sent=true;
+      interrupted.send("cancel");
+    }
+  });
+  interrupted.stderr.resume();
+  assert.equal(await new Promise(resolve=>interrupted.on("close",resolve)),130,log);
+  assert.equal(fs.existsSync(at("cancelled")),false);
+  const failed=spawnSync(process.execPath,["scripts/deliver.mjs",...args,"--out",at("failed")],{
+    env:{...process.env,PUPPETEER_EXECUTABLE_PATH:at("absent-browser")},encoding:"utf8",timeout:240000});
+  assert.equal(failed.status,4,failed.stdout);
+  assert.equal(fs.existsSync(at("failed")),false);
+  for(const name of ["damaged","missing","unsupported"]){
+    fs.cpSync(at("base"),at(name),{recursive:true});
+    if(name==="unsupported") fs.writeFileSync(at(name+"/manifest.json"),JSON.stringify({...base,schema:999}));
+    else if(name==="missing") fs.unlinkSync(at(name+"/"+base.source.file));
+    else fs.writeFileSync(at(name+"/"+layer.file),"broken");
+    cli(4,"diff","--base",at(name+"/manifest.json"),...args.slice(3),"--out",at(name+"-output"));
+    assert.equal(fs.existsSync(at(name+"-output")),false);
+  }
+  for(const [file,sha] of before) assert.equal(hashFile(file),sha);
   cli(0,...args,"--out",at("delta"));
   const delta=read(at("delta/delta.json"));
   assert.equal(delta.actions.length,1);
