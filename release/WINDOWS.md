@@ -5,7 +5,7 @@
 从[项目发布页](https://github.com/Kaigmail/k-overlay-studio/releases)选择同一版本的 Windows x64 ZIP 和 `SHA256SUMS.txt`。不要选 GitHub 自动生成的「Source code (zip)」。可以用 PowerShell 核对下载：
 
 ```powershell
-Get-FileHash .\K-Overlay-Studio-v0.2.4-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\K-Overlay-Studio-v0.3.0-windows-x64.zip -Algorithm SHA256
 ```
 
 把结果与清单里同名 ZIP 的哈希比较。完整解压到有写权限的目录，例如 `D:\KOverlayStudio`，保留目录结构。升级时解压到新目录，先别覆盖旧版或项目。
