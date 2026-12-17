@@ -1,16 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
-import { check,digest,read,safe,verify } from "../package.mjs";
+import { check,digest,hashFile,read,safe,verify } from "../package.mjs";
 import { prepare } from "../input.mjs";
 import { bind } from "./binding.mjs";
 import { equal,impact } from "./impact.mjs";
 import { compare } from "./diff.mjs";
 
 const srtText = bytes=>bytes?.toString("utf8").replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trim()??null;
-export async function revisionInput(baseFile,planFile,bindingFile,hostFile){
+export async function revisionInput(baseFile,planFile,bindingFile,hostFile,hostSourceFile){
   const root=path.dirname(baseFile);
   check(path.basename(baseFile)==="manifest.json","请选择已交付包的 manifest.json");
+  const hash=hashFile(safe(root,"manifest.json"));
   const base=await verify(root);
+  check(hashFile(baseFile)===hash,"母版清单在校验期间变化");
   check(base.scope==="all","只接受完整母版作为返修基线");
   const old=read(safe(root,base.source.file));
   const proposed=read(planFile);
@@ -25,9 +27,10 @@ export async function revisionInput(baseFile,planFile,bindingFile,hostFile){
   const oldSrt=base.srt?fs.readFileSync(safe(root,base.srt.file)):null;
   const srtKey=srtText(oldSrt);
   check(srtKey===srtText(input.srt),"节目字幕内容改变，请核对剪辑版本后重建映射");
-  const hash=digest(base);
   const binding=bindingFile?read(bindingFile):null;
-  const host=bind(base,hash,binding,hostFile?read(hostFile):null);
+  const hostSourceHash=hostSourceFile?hashFile(hostSourceFile):null;
+  check(!hostSourceFile || binding,"剪映源清单须与初始绑定一起提供");
+  const host=bind(base,hash,binding,hostFile?read(hostFile):null,hostSourceHash);
   const actions=compare(impact({...base,srtKey},old,{...input.plan,srtKey},input.doc),host);
   return {base,hash,host,actions,input,jobFile,job,jobRoot:path.dirname(jobFile)};
 }

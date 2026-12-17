@@ -4,14 +4,15 @@ import { equal } from "./impact.mjs";
 export const HOST_FIELDS = ["identity","track","media","range","sourceIn","duration","speed","scale","xy","crop","z"];
 const TEXT_FIELDS = ["identity","track","range","text","style","xy","scale","z"];
 const textStyle = {style:null,xy:null,scale:null,z:null};
-export function bind(base,hash,binding,host){
+export function bind(base,hash,binding,host,hostSourceHash=null){
   if(binding){
     check(binding.schema===1 && binding.projectId===base.projectId && binding.cutId===base.cutId &&
       binding.revision===base.revision && binding.manifestSha256===hash &&
-      binding.sourceSha256===base.source.sha256 && equal(binding.canvas,base.canvas) &&
+      /^[a-f0-9]{64}$/u.test(binding.sourceSha256??"") && equal(binding.canvas,base.canvas) &&
       binding.build===(base.textPolicy?.build??base.g1?.build) &&
       Array.isArray(binding.layers),"绑定项目、母版、画幅或剪映版本不符");
   }
+  if(hostSourceHash!==null) check(binding && binding.sourceSha256===hostSourceHash,"剪映源清单指纹与初始绑定不符");
   if(host){
     check(host.schema===1 && host.projectId===base.projectId && host.cutId===base.cutId &&
       host.baseManifestSha256===hash && typeof host.copy==="string" && host.copy.trim() &&
@@ -29,7 +30,7 @@ export function bind(base,hash,binding,host){
       const location=b?.track && b?.segment && all.filter(l=>l.segment===b.segment).length===1 &&
         equal(b.time,unit.targetUs) && (layer.type!=="media" || b.sha256===layer.sha256) ?
         {track:b.track,segment:b.segment} : null;
-      const record=location && Object.hasOwn(host?.segments??{},location.segment)?host.segments[location.segment]:null;
+      const record=hostSourceHash!==null && location && Object.hasOwn(host?.segments??{},location.segment)?host.segments[location.segment]:null;
       const checks=layer.type==="text"?TEXT_FIELDS:HOST_FIELDS;
       const baseline=layer.type==="text"?{...textStyle,style:layer.style,text:layer.text,range:unit.targetUs,track:b?.track,identity:b?.segment}:
         {identity:b?.segment,track:b?.track,media:layer.sha256,range:unit.targetUs,sourceIn:0,duration:unit.targetUs.duration,

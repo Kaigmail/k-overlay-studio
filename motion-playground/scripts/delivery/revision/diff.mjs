@@ -28,7 +28,7 @@ export function compare(slots,host) {
         hostState:h.state,host:h.location?{...h.location,range:h.values?.range??null}:null,
         program:{previous:base?.program??null,next:next?.program??null},
         targetUs:{previous:base?.targetUs??null,next:next?.targetUs??null},
-        previous:l.file?{file:l.file,sha256:l.sha256}:null,
+        previous:l.file?{file:l.file,sha256:l.sha256,frames:l.frames}:null,
         candidate:null,text:l.type==="text"?{base:l.text??null,host:h.values?.text??null,next:next?.text??null}:null,
         needsMedia:l.type==="media" && planned.some(a=>a.id===l.id) && ["add","rerender"].includes(action) && !textOnly,
         preserve:["字幕","转场","声音","其余轨道及人工调整"],

@@ -35,9 +35,13 @@ try {
   const layer=u.layers[0];
   const v={identity:"s4",track:"t4",media:layer.sha256,range:u.targetUs,sourceIn:0,
     duration:u.targetUs.duration,speed:1,scale:1,xy:[0,0],crop:"none",z:u.z};
-  const hash=digest(base);
+  const hash=hashFile(at("base/manifest.json"));
+  write(at("host-source.json"),{schema:1,kind:"K010-G3-synthetic"});
+  const hostSourceSha=hashFile(at("host-source.json"));
+  assert.notEqual(hash,digest(base));
+  assert.notEqual(hostSourceSha,base.source.sha256);
   const header={schema:1,projectId:base.projectId,cutId:base.cutId};
-  write(at("binding.json"),{...header,revision:base.revision,manifestSha256:hash,sourceSha256:base.source.sha256,canvas:base.canvas,
+  write(at("binding.json"),{...header,revision:base.revision,manifestSha256:hash,sourceSha256:hostSourceSha,canvas:base.canvas,
     layers:[{unitId:u.id,layerId:layer.id,track:"t4",segment:"s4",time:u.targetUs,status:"verified",sha256:layer.sha256}]});
   write(at("host.json"),{...header,copy:"copy-1",evidence:"synthetic-manual-check",baseManifestSha256:hash,
     segments:{s4:{unitId:u.id,layerId:layer.id,values:v}}});
@@ -46,7 +50,7 @@ try {
   write(at("v2.json"),change);
   plan({...job,source:"v2.json"},"v2");
   const args=["diff","--base",at("base/manifest.json"),"--plan",at("v2.plan.json"),
-    "--binding",at("binding.json"),"--host",at("host.json")];
+    "--binding",at("binding.json"),"--host-source",at("host-source.json"),"--host",at("host.json")];
   cli(0,...args,"--out",at("delta"));
   const delta=read(at("delta/delta.json"));
   assert.equal(delta.actions.length,1);

@@ -36,10 +36,14 @@ try {
     programRate:p.programRate,renderRate:p.renderRate,engine:p.engine,srt:null,
     source:{file:"overlay.json",sha256:hashFile(at("base/overlay.json"))},units:[{...unit,layers:[l]}]};
   write(at("base/manifest.json"),base);
-  const hash=digest(base);
-  write(at("base/report.json"),{manifest:hash});
+  const hash=hashFile(at("base/manifest.json"));
+  write(at("host-source.json"),{schema:1,kind:"K010-G3-synthetic"});
+  const hostSourceSha=hashFile(at("host-source.json"));
+  assert.notEqual(hash,digest(base));
+  assert.notEqual(hostSourceSha,base.source.sha256);
+  write(at("base/report.json"),{manifest:digest(base)});
   const header={schema:1,projectId:job.projectId,cutId:job.cutId,build:job.g1.build};
-  write(at("binding.json"),{...header,revision:base.revision,manifestSha256:hash,sourceSha256:base.source.sha256,canvas:base.canvas,
+  write(at("binding.json"),{...header,revision:base.revision,manifestSha256:hash,sourceSha256:hostSourceSha,canvas:base.canvas,
     layers:[{unitId:unit.id,layerId:l.id,status:"verified",track:"text-t",segment:"title-s",time:unit.targetUs}]});
   const host={...header,baseManifestSha256:hash,copy:"synthetic-edit",evidence:"核对",
     segments:{"title-s":{unitId:unit.id,layerId:l.id,values:{
@@ -47,7 +51,7 @@ try {
   write(at("host.json"),host);
   plan(job,"original");
   const args=(name,hostName)=>["diff","--base",at("base/manifest.json"),"--plan",at(name+".plan.json"),
-    "--binding",at("binding.json"),"--host",at(hostName??"host.json")];
+    "--binding",at("binding.json"),"--host-source",at("host-source.json"),"--host",at(hostName??"host.json")];
   cli(0,...args("original"),"--out",at("nochange"));
   assert.equal(read(at("nochange/delta.json")).actions.length,0);
   doc.cards[0].params.title="真正的效率";
@@ -61,6 +65,13 @@ try {
   assert.equal(delta.actions[0].candidate,null);
   assert.equal(delta.actions[0].text.next,"真正的效率");
   assert.equal(fs.existsSync(at("delta/candidate")),false);
+  const noSource = args("new").filter((_,i,a)=>a[i]!=="--host-source"&&a[i-1]!=="--host-source");
+  cli(5,...noSource,"--out",at("source-unknown"));
+  assert.equal(read(at("source-unknown/delta.json")).actions[0].hostState,"unknown");
+  assert.equal(read(at("source-unknown/delta.json")).actions[0].host.track,"text-t");
+  write(at("wrong-source.json"),{schema:1,kind:"not-the-source"});
+  cli(2,...args("new").map(x=>x===at("host-source.json")?at("wrong-source.json"):x),"--out",at("mismatch"));
+  assert.equal(fs.existsSync(at("mismatch")),false);
   const userEdit=structuredClone(host);
   userEdit.segments["title-s"].values.text="我的手改标题";
   write(at("changed.json"),userEdit);
@@ -73,6 +84,6 @@ try {
   assert.equal(read(at("delta/delta.json")).status,"ready");
   cli(2,...args("new"),"--out",at("base/not-allowed"));
   assert.equal(fs.existsSync(at("base/not-allowed")),false);
-  assert.equal(digest(read(at("base/manifest.json"))),hash);
+  assert.equal(hashFile(at("base/manifest.json")),hash);
 } finally {fs.rmSync(dir,{recursive:true,force:true});}
 console.log("PASS Spec 011 CLI: unchanged, native text, manual conflict, output isolation");

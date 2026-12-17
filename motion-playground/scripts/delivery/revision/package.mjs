@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { check,digest,hashFile,safe,tool,write } from "../package.mjs";
-import { FFMPEG } from "../../media-binaries.mjs";
+import { check,digest,hashFile,safe,write } from "../package.mjs";
+import { makePreview,previewFrames } from "./preview.mjs";
 import { fingerprint } from "./impact.mjs";
 
 export async function publish(out,work) {
@@ -47,10 +47,12 @@ export function addMedia(stage,beforeRoot,base,rendered,actions) {
     }
     if(a.action!=="unchanged" && (a.previous || a.candidate)){
       fs.mkdirSync(path.join(stage,"review"),{recursive:true});
+      const samples=previewFrames(a.previous?[beforeRoot,a.previous]:null,a.candidate?[stage,a.candidate]:null);
+      a.previewFrames=samples;
       a.preview=Object.fromEntries([["before",a.previous,beforeRoot],["after",a.candidate,stage]].flatMap(([side,entry,root])=>{
         if(!entry) return [];
         const file="review/"+side+"-"+a.layerId+".png";
-        tool(FFMPEG,["-v","error","-nostdin","-i",safe(root,entry.file),"-frames:v","1","-threads","1","-n",safe(stage,file)]);
+        makePreview(root,entry,stage,file,samples[side]);
         return [[side,file]];
       }));
     }

@@ -148,14 +148,17 @@ try {
     const {revisionInput}=await import("./delivery/revision/input.mjs");
     const {publish,addMedia,replacement,applyReceipt}=await import("./delivery/revision/package.mjs");
     const out=output(), baseFile=arg("--base"), planFile=arg("--plan");
-    const params=[baseFile,planFile,optional("--binding"),optional("--host")];
+    const params=[baseFile,planFile,optional("--binding"),optional("--host"),optional("--host-source")];
     const relative=path.relative(fs.realpathSync(path.dirname(baseFile)),path.join(fs.realpathSync(path.dirname(out)),path.basename(out)));
     check(relative.startsWith(".."+path.sep) || path.isAbsolute(relative),"返修输出不能写进原包");
     const r=await revisionInput(...params);
     const baselineActions=digest(r.actions);
     const prior=optional("--prior"),previous=optional("--previous-delta");
     check(Boolean(prior)===Boolean(previous),"确认记录和前一替换单须成对提供");
-    if(prior) applyReceipt(r,read(previous),read(prior),params[3]?read(params[3]).segments:null);
+    if(prior) {
+      check(params[3] && params[4],"重放核对需要剪映现场记录和原始源清单");
+      applyReceipt(r,read(previous),read(prior),read(params[3]).segments);
+    }
     const api=await import("./delivery/input.mjs");
     const target=r.actions.filter(a=>a.needsMedia);
     const summary=await publish(out,async dir=>{
