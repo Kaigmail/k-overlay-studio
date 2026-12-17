@@ -50,6 +50,13 @@ for spec in tracks:
         draft.add_segment(write_item(spec["type"], item), track)
 
 draft.save()
+content_file = dest / "draft_content.json"
+content = json.loads(content_file.read_text(encoding="utf-8"))
+for kind in ("videos", "audios"):
+    for item in content["materials"].get(kind, []):
+        if item.get("path"):
+            item["path"] = Path(item["path"]).as_posix()
+content_file.write_text(json.dumps(content, ensure_ascii=False), encoding="utf-8")
 meta_file = dest / "draft_meta_info.json"
 meta = json.loads(meta_file.read_text(encoding="utf-8"))
 now = time.time_ns() // 1000
