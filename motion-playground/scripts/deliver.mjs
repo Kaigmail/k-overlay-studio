@@ -205,7 +205,7 @@ try {
     const input=arg("--input");
     const report=archiveReport(read(input),path.dirname(input));
     write(output(),report);
-    send("result",{status:report.status,missing:report.missing});
+    send("result",{status:report.status,missing:report.missing,missingDependencies:report.missingDependencies});
   } else if (action === "verify") {
     const m = await verify(arg("--package"));
     send("result",{status:m.status,manifest:"manifest.json",units:m.units.length});

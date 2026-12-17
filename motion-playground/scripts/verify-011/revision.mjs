@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import {spawnSync} from "node:child_process";
 import { digest,hashFile,read } from "../delivery/package.mjs";
 import { HOST_FIELDS,bind } from "../delivery/revision/binding.mjs";
 import { equal,impact } from "../delivery/revision/impact.mjs";
@@ -191,6 +192,32 @@ try {
     assert.equal(result.operation,"report-only");
     assert.equal(report("review",items).status,"verified-inventory");
   }
+  const dependency={file:"old-overlay.mov",role:"evidence",permission:"retain",
+    references:["working","previous"],sha256:hashFile(basic)};
+  const preview={...dependency,file:"preview.png",references:[],required:false};
+  const inventory=(name,items,mode="editable")=>{
+    const input=path.join(dir,name+".json"), out=path.join(dir,name+".report.json");
+    fs.writeFileSync(input,JSON.stringify({schema:1,mode,files:[...files,...items]}),{flag:"wx"});
+    const result=spawnSync(process.execPath,["scripts/deliver.mjs","archive-check","--input",input,"--out",out],
+      {encoding:"utf8",timeout:15000});
+    assert.ifError(result.error);
+    assert.equal(result.status,0,result.stderr);
+    return {report:read(out),summary:JSON.parse(result.stdout.trim())};
+  };
+  const missingMedia=inventory("missing-media",[dependency,preview]);
+  assert.equal(missingMedia.report.status,"incomplete");
+  assert.equal(missingMedia.report.editableRecovery,"not-established");
+  assert.deepEqual(missingMedia.report.missingDependencies,[dependency.file]);
+  assert.deepEqual(missingMedia.summary.missingDependencies,[dependency.file]);
+  assert.equal(missingMedia.report.entries.find(x=>x.file===preview.file).status,"missing");
+  assert.equal(inventory("review-only",[dependency,preview],"review").report.status,"verified-inventory");
+  assert.equal(inventory("referenced-not-optional",[{...dependency,required:false}]).report.status,"incomplete");
+  assert.equal(inventory("retain-by-default",[{...dependency,references:undefined}]).report.status,"incomplete");
+  assert.equal(inventory("explicitly-required",[{...preview,required:true}],"review").report.status,"incomplete");
+  fs.copyFileSync(basic,path.join(dir,dependency.file));
+  assert.equal(inventory("restored-media",[dependency,preview]).report.editableRecovery,"evidence-present");
+  assert.equal(inventory("wrong-media-hash",[{...dependency,sha256:"0".repeat(64)}]).report.status,"incomplete");
+  assert.equal(inventory("external-media",[{...dependency,permission:"external"}]).report.status,"incomplete");
   assert.throws(()=>report("review",[{...e,proxy:{...e.proxy,rate:[24,0]}}]),/代理/);
   for(const item of files) assert.equal(hashFile(path.join(dir,item.file)),item.sha256);
   assert.deepEqual(archiveReport({schema:1,mode:"editable",files:[e]},dir).entries[0].references,["other-project"]);
