@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {existsSync,mkdirSync,writeFileSync} from "node:fs";
-import {join,resolve} from "node:path";
+import {isAbsolute,join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {hashFile,read,tool,write} from "../delivery/package.mjs";
 import {FFMPEG} from "../media-binaries.mjs";
@@ -122,6 +122,11 @@ async function verifyDrafts(dir) {
     assert.equal(bind.layers.filter(l=>l.role==="editable").length,1);
     assert.equal(draft.materials.audios.length,2);
     assert.equal(draft.materials.videos.length,3);
+    if (process.platform==="win32") {
+      for (const {path: mediaPath} of [...draft.materials.videos,...draft.materials.audios]) {
+        assert.ok(isAbsolute(mediaPath) && !mediaPath.includes("\\") && existsSync(mediaPath), "Invalid Jianying media path");
+      }
+    }
     assert.equal(draft.materials.transitions.length,name==="normal"?1:0);
     assert.equal(draft.materials.audio_fades.length,name==="plain"?0:1);
     if (name==="normal") assert.ok(bind.changes.find(c=>c.type==="transition").crossesOverlay);
