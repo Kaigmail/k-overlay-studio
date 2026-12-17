@@ -20,6 +20,11 @@ export function Kinetic({ params: p, playToken, component }: PackProps) {
     else groups.push([{ char, i }]);
   });
   const titleStyle: CSSProperties = {};
+  // Export-only paint switch. Keep the title in layout for line metrics and anchoring.
+  if (component === "focus" && typeof window !== "undefined" &&
+      (window as Window & {__FOCUS_PLATE?: boolean}).__FOCUS_PLATE) {
+    titleStyle.visibility = "hidden";
+  }
   if (component === "keyword") titleStyle.transform = `scale(${1 - (1 - pop(active ? t / .7 : 1)) * .28 * m})`;
   if (component === "stretch") titleStyle.transform = p.variant === "compress"
     ? `scale(${1 + (1 - q) * .36 * m}, ${1 - (1 - q) * .55 * m})`

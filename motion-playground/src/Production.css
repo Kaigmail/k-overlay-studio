@@ -184,6 +184,18 @@
 .delivery-panel input[type=number] { width: 8rem; }
 .delivery-panel output { display: block; margin-top: .6rem; }
 .delivery-cards { max-height: 10rem; overflow: auto; }
+.delivery-panel .text-choices { max-height: 15rem; padding-right: .3rem; }
+.delivery-panel .text-choices label,
+.delivery-panel fieldset > label:not(.export-option) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .3rem;
+  margin-block: .55rem;
+  overflow-wrap: anywhere;
+}
+.delivery-panel select { max-width: 100%; min-width: 0; }
+.delivery-panel .text-choices label { border-top: 1px solid var(--hairline, #64748b55); padding-top: .5rem; }
+.delivery-panel article p { margin: .4rem 0; }
 .production-export-dialog .production-actions { margin-top: .75rem; }
 .production-export-dialog button.production-primary {
   color: #14251c;

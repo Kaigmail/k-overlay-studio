@@ -1,4 +1,5 @@
 import { EFFECTS } from "../../effects/registry";
+import { decideText, type TextPolicy } from "./capabilities";
 import { deliveryComponents } from "./dependencies";
 import { aspectOfDoc, verticalBand, type Aspect } from "../../stage";
 import { cardGroup, frameOf, paintCards } from "../placement";
@@ -12,6 +13,9 @@ export type Request = {
   schema: 1; projectId: string; cutId: string; aspect: Aspect; preset: ExportPreset;
   programFrames: number; programRate: [number, number]; selection: Selection;
   modeByCard?: Record<string, string>;
+  g1?: {build:string; mainTextOnly:boolean};
+  textPolicy?: TextPolicy;
+  scale?: number; speed?: number;
 };
 
 export function validateCandidate(doc: unknown, relative: string, sha256: string, aspect: Aspect) {
@@ -45,10 +49,17 @@ export function planDelivery(raw: unknown, job: Request) {
   if (!doc || error || warnings?.length || dropped?.length || aspectOfDoc(doc) !== aspect)
     throw new Error(error || warnings?.join("、") || "工程含未知卡型或画幅不符");
   const known = new Set(doc.cards.map(c => c.id));
+  const policy=job.textPolicy;
+  if(policy && (job.g1 || job.modeByCard || ![policy.accept,policy.required,policy.hybrid??[],policy.requiredHybrid??[]]
+    .every(ids=>Array.isArray(ids) && ids.every(id=>known.has(id))) ||
+    policy.hybrid?.some(id=>!policy.accept.includes(id)) ||
+    policy.requiredHybrid?.some(id=>!policy.hybrid?.includes(id))))
+    throw new Error("文字交付选择失效，请重新规划");
   if (selection.type === "ids") for (const id of selection.ids)
     if (!known.has(id)) throw new Error("找不到卡片 " + id);
   for (const [id, mode] of Object.entries(job.modeByCard ?? {}))
-    if (!known.has(id) || mode !== "flattened") throw new Error(id + " 仅支持整卡交付");
+    if (!known.has(id) || (mode !== "flattened" && !(mode==="native" && job.g1)))
+      throw new Error(id + " 仅支持整卡交付");
   const program = { numerator: programRate[0], denominator: programRate[1] };
   const duration = frameTime(programFrames, program);
   const { rate, width, height, frames } = resolveExport({ doc, preset, duration });
@@ -70,7 +81,7 @@ export function planDelivery(raw: unknown, job: Request) {
       (selection.type === "range" && !!span && span.first < selection.out && span.endExclusive > selection.in);
     return { card, group, z, selected };
   }).sort((a,b) => a.z - b.z);
-  const units = deliveryComponents(rows,!!doc.cam).map(({items, dependencies, reason}) => {
+  const units = deliveryComponents(rows,!!doc.cam,!!job.textPolicy).map(({items, dependencies, reason}) => {
     const cards = items.map(r => r.card);
     for (const c of cards) {
       range(c.start,c.end,program,programFrames,c.id);
@@ -84,6 +95,7 @@ export function planDelivery(raw: unknown, job: Request) {
     const micros = (i: number) => Math.round(frameTime(i,program) * 1e6);
     return {
       id: JSON.stringify([...cardIds].sort()), cardIds, z: items[0].z, mode: "flattened",
+      ...decideText(job,cards,source.cards,!!frameOf(doc,cards[0],aspect)?.current),
       names: cards.map(c => EFFECTS.find(e => e.id === c.kind)!.name),
       reason, dependencies,
       seconds: [start,end], program: p, render, targetUs: { start: micros(p.in), duration: micros(p.out)-micros(p.in) },

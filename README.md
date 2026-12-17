@@ -49,6 +49,15 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 [操作指南](操作指南.md) · [竖屏示例](motion-playground/public/demo/demo-916-overlay.json) · [更新指南](更新指南.md)
 
+## 剪映协作（Spec 010 · Windows 源码版）
+
+在工作台打开「导出透明 MOV → 交给剪映」，默认以整卡透明 MOV 保留外观。单卡、联动组和图表数据照旧在工作台修改后重新导出。
+
+- **P0：原生文字与分轨。** 选择「文字优先」并逐卡确认，合格卡可单独交付主文字。改成原生文字会失去原卡的逐字动画、装饰或混色强调；遇到署名、复杂布局、缺字体等情况，保留整卡或按提示回工作台。满足条件时才交付原生闪黑和配乐淡出；缺资源或余量不足可手动补转场或保留硬切。
+- **P1：单卡分层试验。** 仅「单词重点」的默认下划线变体，支持单行 1–7 个汉字、无关键词、1080p/24 fps。文字先出现，底板渐显；在剪映移动时要同时选中装饰和文字两层。需要两层同步淡入或保留完整排版时，请改用整卡 MOV。
+
+工作台生成交付包；直接写入剪映草稿的适配器仅用于合成验收，不覆盖正式工程。实测剪映专业版 **11.9.3.14945** 的 9:16 和 16:9；其他构建（包括 12.0）、真实口播工程及 P1 成片导出未验证。详见 [Spec 010 验收和人工替代步骤](specs/010-jianying-layers/quickstart.md)。
+
 ## 署名与许可
 
 K-Overlay-Studio 基于一页枝鸥（Jessie Zhou）的 [Overlay Studio](https://github.com/jeszhou/overlay-studio) 获授权二次开发。上游项目最初的思路受茂茂AI 的公开分享启发。项目源码采用 [MIT 许可证](LICENSE)，可商用、修改和再分发。版权署名及第三方许可见 [NOTICE.md](NOTICE.md)。
