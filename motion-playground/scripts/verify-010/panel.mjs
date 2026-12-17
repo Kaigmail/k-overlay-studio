@@ -53,12 +53,13 @@ try {
   assert.match(await submit(),/已规划/);
   assert.match(await page.$eval("h3",e=>e.innerText),/4 个 MOV · 4 层文字/);
   assert.match(await page.$eval("fieldset",e=>e.innerText),/保留署名/);
-  await page.screenshot({path:"exports/010-panel.png",fullPage:true});
+  const prefix=process.argv[2]??"exports/010-panel";
+  await page.screenshot({path:prefix+".png",fullPage:true});
   await choose(0,"hybrid-required");
   assert.match(await submit(),/已规划/);
   assert.match(await page.$eval("h3",e=>e.innerText),/5 个 MOV · 4 层文字/);
   assert.match(await page.$eval("article",e=>e.innerText),/装饰和文字分开/);
-  await page.screenshot({path:"exports/010-panel-g4.png",fullPage:true});
+  await page.screenshot({path:prefix+"-g4.png",fullPage:true});
   await page.select(pref,"full");
   await page.waitForSelector("article",{hidden:true});
   console.log("PASS preference, blocking, fallback, invalidation");

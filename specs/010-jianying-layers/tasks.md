@@ -52,8 +52,8 @@
 
 ## 7 交付复核
 
-- [ ] T023 在 scripts/verify-010/ 汇总测试，运行新增用例、scripts/verify-009/ 相关回归、npm run build 和 npm run check:cards，记录 Windows/WebView2 与 002 双画幅基线结果。
-- [ ] T024 在 ../../README.md 和 quickstart.md 列出适用构建、损失、人工替代步骤、验收提交和未测边界，分开报告 P0 与 P1，检查无私人素材、路径或字体入库。
+- [x] T023 在 scripts/verify-010/ 汇总测试，运行新增用例、scripts/verify-009/ 相关回归、npm run build 和 npm run check:cards，记录 Windows/WebView2 与 002 双画幅基线结果。
+- [x] T024 在 ../../README.md 和 quickstart.md 列出适用构建、损失、人工替代步骤、验收提交和未测边界，分开报告 P0 与 P1，检查无私人素材、路径或字体入库。
 
 ## 依赖与交付顺序
 
