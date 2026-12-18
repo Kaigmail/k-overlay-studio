@@ -144,7 +144,15 @@ async function render({root,soundPath,prepare},input,out,jobFile,loadJob=()=>rea
 }
 
 try {
-  if (action === "diff") {
+  if (["manual-kit","manual-bind","manual-host","manual-review"].includes(action)) {
+    const m=await import("./delivery/revision/manual.mjs");
+    const out=output();
+    const result=action==="manual-kit"?await m.makeManualKit(arg("--package"),out):
+      action==="manual-bind"?await m.makeManualBinding(arg("--package"),arg("--record"),out):
+      action==="manual-host"?await m.makeManualHost(arg("--package"),arg("--binding"),arg("--host-source"),arg("--record"),out):
+      await m.makeManualReview(arg("--delta"),out);
+    send("result",result);
+  } else if (action === "diff") {
     const {revisionInput}=await import("./delivery/revision/input.mjs");
     const {publish,addMedia,replacement,applyReceipt}=await import("./delivery/revision/package.mjs");
     const out=output(), baseFile=arg("--base"), planFile=arg("--plan");
@@ -210,7 +218,7 @@ try {
     const m = await verify(arg("--package"));
     send("result",{status:m.status,manifest:"manifest.json",units:m.units.length});
   } else {
-    check(action === "plan" || action === "render","使用 plan、render、verify、diff、confirm 或 archive-check");
+    check(action === "plan" || action === "render","使用 plan、render、verify、diff、confirm、archive-check 或 manual-kit/manual-bind/manual-host/manual-review");
     const out = output();
     const api = await import("./delivery/input.mjs");
     const {prepare} = api;
