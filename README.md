@@ -85,4 +85,6 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 ## 署名与许可
 
-K-Overlay-Studio 基于一页枝鸥（Jessie Zhou）的 [Overlay Studio](https://github.com/jeszhou/overlay-studio) 获授权二次开发。上游项目最初的思路受茂茂AI 的公开分享启发。项目源码采用 [MIT 许可证](LICENSE)，可商用、修改和再分发。版权署名及第三方许可见 [NOTICE.md](NOTICE.md)。
+K-Overlay-Studio 基于 Jessie Zhou、茂茂AI 的项目思路进行的二次开发。项目源码采用MIT 许可证，可商用、修改和再开发。
+
+[MIT 许可证原文](LICENSE) · [第三方许可与署名](NOTICE.md)
