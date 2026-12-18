@@ -58,6 +58,7 @@ jobs:
       - name: Spec 011 revision safeguards
         run: |
           node scripts/verify-011/revision.mjs
+          node scripts/verify-011/issue31.mjs
           node scripts/verify-011/native-cli.mjs
           node scripts/verify-011/preview.mjs
       - name: Lightweight Spec 007 regressions

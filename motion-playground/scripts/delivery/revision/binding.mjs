@@ -22,6 +22,7 @@ export function bind(base,hash,binding,host,hostSourceHash=null){
   }
   return {
     copy:host?.copy??null,
+    evidence:host?.evidence==="manual-reopen"?"manual-reopen":null,
     protected:(binding?.layers??[]).filter(l=>!l.unitId).map(l=>({role:l.role,sourceId:l.sourceId,track:l.track,segment:l.segment})),
     layer(unit,layer){
       const all=binding?.layers??[];

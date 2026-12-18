@@ -102,9 +102,10 @@ export function applyReceipt(r,previous,receipt,hostRecords) {
     if(!p) continue;
     const settled=receipt.history.filter(e=>e.operationKey===p.operationKey).at(-1);
     if(settled?.status!=="confirmed") continue;
-    const preserved=matchesReceipt(a,p,settled.actual,hostRecords);
+    const manual=settled.evidence==="manual-reopen";
+    const preserved=(!manual || r.snapshot?.evidence==="manual-reopen")&&matchesReceipt(a,p,settled.actual,hostRecords);
     a.action=preserved?"unchanged":"conflict";
-    a.reason=preserved?"已确认并复核，跳过重复操作":"已确认操作的现场有偏移或无法复核";
+    a.reason=preserved?(manual?"人工重开确认与本次人工现场核对一致，跳过重复操作":"已确认并复核，跳过重复操作"):"已确认操作的现场有偏移或无法复核";
     a.conflicts=preserved?[]:["receipt-drift"];
     a.needsMedia=false;
   }
@@ -116,7 +117,7 @@ export function replacement(record,actions) {
   for(const a of actionable) a.operationKey=digest([hash,host.copy,revised,a.unitId,a.layerId,a.action,a.targetUs,a.candidate?.sha256??null]);
   return {schema:1,status:actionable.some(a=>a.action==="conflict")?"needs-review":"ready",projectId:base.projectId,
     cutId:base.cutId,baseRevision:base.revision,baseManifestSha256:hash,nextRevision:"r-"+revised.slice(0,24),
-    hostCopy:host.copy,protected:host.protected,actions:actionable,
+    hostCopy:host.copy,...(host.evidence==="manual-reopen"?{hostEvidence:"manual-reopen"}:{}),protected:host.protected,actions:actionable,
     unchanged:actions.filter(a=>a.action==="unchanged").map(a=>({unitId:a.unitId,layerId:a.layerId})),
     rollback:{base:"manifest.json",sha256:hash,restoreHandEditedCopy:true},hostWrites:false};
 }
