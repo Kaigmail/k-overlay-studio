@@ -1,12 +1,24 @@
 # K-Overlay-Studio
 
-**把口播字幕变成能叠到剪映里的动效。** 用 AI 先排一版，你再在时间轴上改字、拖位置、调节奏。导出的是一条**透明动效层**，盖到剪映里的原片上，不用重剪口播。
+**开源 AI 口播动效工作台 · 501 种动效卡 · v0.3.0**
+
+把口播字幕交给 AI Agent 生成初稿，再在时间轴上改字、拖位置、调节奏。导出的是透明动效层，盖到剪映里的原片上，不用重剪口播。适合财经解读、知识科普、教程和产品介绍。
 
 Turn talking-head subtitles into editable motion graphics and export transparent overlays for your video editor.
 
 [▶ 看 19 秒演示](docs/media/demo.mp4) · [🪟 Windows 快速开始](WINDOWS.md) · [📦 下载 v0.3.0 Windows x64 便携包](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/K-Overlay-Studio-v0.3.0-windows-x64.zip)
 
-[![同一段口播的前后对比：左侧为原片，右侧加上手调后的动效。点击观看实机演示。](docs/media/before-after.png)](docs/media/demo.mp4)
+![真实口播前后对照：左侧添加动效，右侧原片](docs/media/sgr-real/before-after.png)
+
+*真实制作案例：《SGR：企业增速只有一半》。左侧为叠加动效后的画面，右侧为同一帧原片。*
+
+<p>
+  <a href="docs/media/sgr-real/SGR-35.jpg"><img src="docs/media/sgr-real/SGR-35.jpg" width="31%" alt="公式药丸"></a>
+  <a href="docs/media/sgr-real/SGR-65.jpg"><img src="docs/media/sgr-real/SGR-65.jpg" width="31%" alt="条形数据对比"></a>
+  <a href="docs/media/sgr-real/SGR-95.jpg"><img src="docs/media/sgr-real/SGR-95.jpg" width="31%" alt="数值对比信息板"></a>
+</p>
+
+*公式解释、条形数据对比、数值对比 · 均为同一期真实成片的截图，点击可看大图。*
 
 ## v0.3.0 有什么新变化？
 
@@ -66,6 +78,10 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 3. **剪完只改一处，走增量返修。** 保留上次完整交付包和剪映手调备份。按 [Spec 011 协议](specs/011-revision-relink/contract.md) 生成替换单，先看变化和冲突，再在剪映副本手工替换。保存、关闭并重开后人工核对；目标已经是新版就不再替换，位置或变换不清楚就保留现场。需要撤回，回到手调备份另存。可编辑归档报告“不完整”时，不应当成已验证的无损恢复包。
 
 **实测边界：**增量返修的替换、重开和撤回在 Windows 剪映专业版 **12.0.0.15020** 的横竖屏短样中验证。这不等于 12.0 入列「文字优先」面板，更不代表所有卡、长片或其他版本都已验。v0.3.0 不自动改写正式剪映工程，也不会自动判定重开后的片段已替换。
+
+## 反馈与交流
+
+有使用问题、功能建议或 Bug，欢迎在 [GitHub Issues](https://github.com/Kaigmail/k-overlay-studio/issues) 提出。
 
 ## 署名与许可
 
