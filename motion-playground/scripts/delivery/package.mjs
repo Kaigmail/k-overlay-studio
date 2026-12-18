@@ -78,8 +78,9 @@ export async function verify(dir, staging = false) {
     const doc = JSON.parse(fs.readFileSync(source,"utf8").replace(/^\uFEFF/,""));
     const {schema,projectId,cutId,programFrames,programRate,selection} = m;
     const preset = {resolution:Math.min(...m.canvas)+"p",fps:m.renderRate[1]===1 ? m.renderRate[0] : m.renderRate.join("/")};
+    check(m.dependencyPolicy === undefined || m.dependencyPolicy === "local-paint-v2", "未知交付依赖策略",4);
     const expected = planDelivery(doc,{schema,projectId,cutId,programFrames,programRate,selection,preset,
-      aspect:doc.aspect ?? "16:9",g1:m.g1,modeByCard:m.modeByCard,textPolicy:m.textPolicy,scale:m.scale,speed:m.speed});
+      aspect:doc.aspect ?? "16:9",g1:m.g1,modeByCard:m.modeByCard,textPolicy:m.textPolicy,scale:m.scale,speed:m.speed},m.dependencyPolicy ?? "legacy-v1");
     check(expected.units.length === m.units.length && expected.scope === m.scope &&
       digest(expected.canvas) === digest(m.canvas) && digest(expected.renderRate) === digest(m.renderRate),
       "单元数量、交付范围或规格不符",4);

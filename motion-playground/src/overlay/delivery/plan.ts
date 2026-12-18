@@ -36,7 +36,7 @@ function validateSelection(s: Selection, total: number) {
   throw new Error("请选择一种有效的交付范围，卡 ID 不可重复");
 }
 
-export function planDelivery(raw: unknown, job: Request) {
+export function planDelivery(raw: unknown, job: Request, dependencyPolicy:"legacy-v1"|"local-paint-v2"="local-paint-v2") {
   const { selection, programFrames, programRate, aspect, preset } = job;
   if (job.schema !== 1 || !valid(job.projectId) || !valid(job.cutId) || !positive(programFrames) ||
       !Array.isArray(programRate) || programRate.length !== 2 || !programRate.every(positive) ||
@@ -81,7 +81,7 @@ export function planDelivery(raw: unknown, job: Request) {
       (selection.type === "range" && !!span && span.first < selection.out && span.endExclusive > selection.in);
     return { card, group, z, selected };
   }).sort((a,b) => a.z - b.z);
-  const units = deliveryComponents(rows,!!doc.cam,!!job.textPolicy).map(({items, dependencies, reason}) => {
+  const units = deliveryComponents(rows,!!doc.cam,!!job.textPolicy,dependencyPolicy).map(({items, dependencies, reason}) => {
     const cards = items.map(r => r.card);
     for (const c of cards) {
       range(c.start,c.end,program,programFrames,c.id);

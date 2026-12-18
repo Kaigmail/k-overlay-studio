@@ -44,6 +44,7 @@ jobs:
       - name: Spec 009 selection and clocks
         run: |
           node --import tsx scripts/verify-009/plan.mjs
+          node --import tsx scripts/verify-009/issue30.mjs
           node --import tsx scripts/verify-009/timing.mjs
       - name: Spec 010 planners and native package
         run: |
