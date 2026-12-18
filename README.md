@@ -1,12 +1,12 @@
 # K-Overlay-Studio
 
-**开源 AI 口播动效工作台 · 501 种动效卡 · v0.3.0**
+**开源 AI 口播动效工作台 · 501 种动效卡 · v0.3.1**
 
 把口播字幕交给 AI Agent 生成初稿，再在时间轴上改字、拖位置、调节奏。导出的是透明动效层，盖到剪映里的原片上，不用重剪口播。适合财经解读、知识科普、教程和产品介绍。
 
 Turn talking-head subtitles into editable motion graphics and export transparent overlays for your video editor.
 
-[▶ 看 19 秒演示](docs/media/demo.mp4) · [🪟 Windows 快速开始](WINDOWS.md) · [📦 下载 v0.3.0 Windows x64 便携包](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/K-Overlay-Studio-v0.3.0-windows-x64.zip)
+[▶ 看 19 秒演示](docs/media/demo.mp4) · [🪟 Windows 快速开始](WINDOWS.md) · [📦 下载 v0.3.1 Windows x64 便携包](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.1/K-Overlay-Studio-v0.3.1-windows-x64.zip)
 
 ![真实口播前后对照：左侧添加动效，右侧原片](docs/media/sgr-real/before-after.png)
 
@@ -20,7 +20,15 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 *公式解释、条形数据对比、数值对比 · 均为同一期真实成片的截图，点击可看大图。*
 
-## v0.3.0 有什么新变化？
+## v0.3.1 实战修补
+
+- 修复竖屏手动缩放后，动效在导出中可能逐帧漂移出画布的问题（#29）。
+- 已验证可独立绘制的公式卡可以安全分段交付；联动、未知依赖仍保守处理，旧交付包仍可校验（#30）。
+- 普通口播项目可通过公开 CLI 和人工核对清单完成落轨、单段返修及撤回，保留人工修改和字幕（#31）。
+
+[查看 v0.3.1 发布说明](https://github.com/Kaigmail/k-overlay-studio/releases/tag/v0.3.1) · [下载 SHA-256 校验文件](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.1/SHA256SUMS.txt)
+
+## v0.3.0 引入的剪映协作功能
 
 | 想做什么 | 用哪条路 |
 | --- | --- |
@@ -28,7 +36,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 | 在剪映里改字，不连装饰一起重做 | **原生文字与分层（Spec 010）**：仅支持条件满足且逐卡确认的样式；其余建议用整卡 MOV 保留外观。 |
 | 已剪好的稿只改一个数字 | **增量返修（Spec 011，CLI）**：对比旧交付和新版，不覆盖原工程，按变动准备候选片段、前后对照和撤回依据。 |
 
-[查看 v0.3.0 发布说明](https://github.com/Kaigmail/k-overlay-studio/releases/tag/v0.3.0) · [下载 SHA-256 校验文件](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/SHA256SUMS.txt) · [查看操作指南](操作指南.md)
+[查看 v0.3.0 发布说明](https://github.com/Kaigmail/k-overlay-studio/releases/tag/v0.3.0) · [查看操作指南](操作指南.md)
 
 ## 第一次用：先改一张卡
 
@@ -42,7 +50,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 ## 安装：自己来，或交给 Agent
 
-- **自己安装：**下载 [Windows x64 便携 ZIP](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/K-Overlay-Studio-v0.3.0-windows-x64.zip)，按 [Windows 快速开始](WINDOWS.md) 校验、解压并双击启动。Node.js 与 FFmpeg 已随包提供。只想用软件，不要点 GitHub 的 `Source code`。想改代码，再看[源码安装指南](安装指南.md)。
+- **自己安装：**下载 [Windows x64 便携 ZIP](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.1/K-Overlay-Studio-v0.3.1-windows-x64.zip)，按 [Windows 快速开始](WINDOWS.md) 校验、解压并双击启动。Node.js 与 FFmpeg 已随包提供。只想用软件，不要点 GitHub 的 `Source code`。想改代码，再看[源码安装指南](安装指南.md)。
 - **让 Agent 安装：**把下面整段复制给能操作你这台 Windows 电脑的 Agent，例如 Codex 或 Claude Code。
 
 ```text
@@ -74,10 +82,10 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 ## 如何交给剪映
 
 1. **先选整条还是按卡。** 「导出透明 MOV」适合把整条动效叠在原片上；只想交出一段，在导出面板展开「交给剪映 · 按卡或联动组」，默认选「保真优先 · 整卡」。导出前确认实际包含哪些卡，导入后按清单对齐节目时间。按卡包默认无声。
-2. **想在剪映改字，再选分层。** 「文字优先 · 逐卡确认」只在面板支持的构建及卡片上使用。面板列出的已验证构建为 Windows 剪映专业版 **11.9.3.14945**；选「其他或未知」时保留整卡。装饰与文字分开的试验仅支持「单词重点」的指定下划线样式，单行 1–7 个汉字、无关键词、1080p/24 fps。原生文字不会完全还原动画、字体和装饰；如两层需要一起移动，在剪映里同时选中。详见 [Spec 010 验收](specs/010-jianying-layers/quickstart.md)。
-3. **剪完只改一处，走增量返修。** 保留上次完整交付包和剪映手调备份。按 [Spec 011 协议](specs/011-revision-relink/contract.md) 生成替换单，先看变化和冲突，再在剪映副本手工替换。保存、关闭并重开后人工核对；目标已经是新版就不再替换，位置或变换不清楚就保留现场。需要撤回，回到手调备份另存。可编辑归档报告“不完整”时，不应当成已验证的无损恢复包。
+2. **想在剪映改字，再选分层。** 「文字优先 · 逐卡确认」只在面板支持的构建及卡片上使用。面板列出的已验证构建为 Windows 剪映专业版 **11.9.3.14945**；选「其他或未知」时保留整卡。装饰与文字分开的试验仅支持「单词重点」的指定下划线样式，单行 1–7 个汉字、无关键词、1080p/24 fps。原生文字不会完全还原动画、字体和装饰；如两层需要一起移动，在剪映里同时选中。详见 [Spec 010 验收](specs/010-jianying-layers/quickstart.md)。当前剪映 12.0 按保真整卡回落，不承诺原生文字或分层。
+3. **剪完只改一处，走增量返修。** 保留上次完整交付包和剪映手调备份。按 [Spec 011 协议](specs/011-revision-relink/contract.md) 生成替换单，先看变化和冲突，再在剪映副本手工替换。保存、关闭并重开后人工核对；目标已经是新版就不再替换，位置或变换不清楚就保留现场。需要撤回，回到手调备份另存。可编辑归档报告“不完整”时，不应当成已验证的无损恢复包。普通项目请按[落轨、核对与返修指南](docs/剪映普通项目交付与返修.md)操作。
 
-**实测边界：**增量返修的替换、重开和撤回在 Windows 剪映专业版 **12.0.0.15020** 的横竖屏短样中验证。这不等于 12.0 入列「文字优先」面板，更不代表所有卡、长片或其他版本都已验。v0.3.0 不自动改写正式剪映工程，也不会自动判定重开后的片段已替换。
+**实测边界：**v0.3.1 在 Windows 剪映专业版 **12.0.0.15020** 完成三分钟竖屏普通合成项目的单段替换、字幕保护、重开和回退验证；横屏通过渲染与协议测试，未做同等长片真机验收。12.0 不属于已验证的「文字优先」构建。软件不会自动改写正式剪映工程，重开后仍需人工核对。
 
 ## 反馈与交流
 

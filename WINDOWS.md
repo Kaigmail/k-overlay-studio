@@ -2,10 +2,10 @@
 
 ## 1. 下载、核对、解压
 
-下载 [v0.3.0 Windows x64 便携 ZIP](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/K-Overlay-Studio-v0.3.0-windows-x64.zip) 及同版 [SHA256SUMS.txt](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/SHA256SUMS.txt)。其他版本从[项目发布页](https://github.com/Kaigmail/k-overlay-studio/releases)选择。不要选 GitHub 自动生成的「Source code (zip)」。可以用 PowerShell 核对下载：
+下载 [v0.3.1 Windows x64 便携 ZIP](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.1/K-Overlay-Studio-v0.3.1-windows-x64.zip) 及同版 [SHA256SUMS.txt](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.1/SHA256SUMS.txt)。其他版本从[项目发布页](https://github.com/Kaigmail/k-overlay-studio/releases)选择。不要选 GitHub 自动生成的「Source code (zip)」。可以用 PowerShell 核对下载：
 
 ```powershell
-Get-FileHash .\K-Overlay-Studio-v0.3.0-windows-x64.zip -Algorithm SHA256
+Get-FileHash .\K-Overlay-Studio-v0.3.1-windows-x64.zip -Algorithm SHA256
 ```
 
 把结果与清单里同名 ZIP 的哈希比较。完整解压到有写权限的目录，例如 `D:\KOverlayStudio`，保留目录结构。升级时解压到新目录，先别覆盖旧版或项目。
