@@ -277,7 +277,7 @@ const LAUNCH_OPTS = {
   pipe: true,
   protocolTimeout: 35_000,
   args: [
-    "--force-color-profile=srgb",
+    "--force-color-profile=srgb", "--disable-gpu",
     ...(path.basename(process.env.PUPPETEER_EXECUTABLE_PATH ?? "").toLowerCase() === "msedge.exe"
       ? ["--edge-skip-compat-layer-relaunch"] : []),
     ...(process.argv.includes("--no-sandbox") ? ["--no-sandbox", "--disable-dev-shm-usage"] : []),
