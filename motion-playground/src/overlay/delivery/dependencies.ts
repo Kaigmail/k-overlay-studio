@@ -7,6 +7,7 @@ const declared = {
   continuation: "图形延续", transform: "共同变换",
 };
 const labels = {
+  localOverlap: "\u540c\u5e27\u5408\u6210\u672a\u5355\u72ec\u8bc1\u660e\uff0c\u4fdd\u5b88\u5408\u5e76",
   ...declared,
   group: "共用组布局", order: "跨层合并以保留绘制顺序",
   backdrop: "底幕可能采样同帧下层，已合并", uncertain: "无法证明独立，保守交付全部动效",
@@ -36,9 +37,12 @@ export function validateLinks(cards: OverlayCard[]) {
 }
 
 const localPaint = new Set(["kinetic-focus","kinetic-keyword","stat-proof","chapter-bar","caption-track"]);
+const localPaintV3 = new Set(["bar-race","blur-text","info-board","term-card","punch-pill","pin-board","type-shift"]);
 const definitions = new Map(EFFECTS.map(def => [def.id,def]));
 
-export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery=false, policy:"legacy-v1"|"local-paint-v2"="local-paint-v2") {
+export type DependencyPolicy = "legacy-v1" | "local-paint-v2" | "local-paint-v3";
+
+export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery=false, policy:DependencyPolicy="local-paint-v3") {
   validateLinks(rows.map(row => row.card));
   const parent = new Map(rows.map(({card}) => [card.id, card.id]));
   const groups = new Map<string, string>();
@@ -83,7 +87,17 @@ export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery
       }
       continue;
     }
-    if (localPaint.has(def.id) || (policy === "local-paint-v2" && def.id === "formula-pill")) continue;
+    if (localPaint.has(def.id) || (policy !== "legacy-v1" && def.id === "formula-pill") ) continue;
+    if (policy === "local-paint-v3" && localPaintV3.has(def.id)) {
+      if (hasCamera && card.params.followCardComposition === true) {
+        blocked.set(card.id,label + " \u4ecd\u6709\u53e3\u64ad\u6784\u56fe\u4f9d\u8d56\uff0c\u8bf7\u4f7f\u7528\u6574\u7247\u5bfc\u51fa");
+      }
+      for (const other of rows) {
+        if (other.card.id !== card.id && other.card.start < card.end && card.start < other.card.end && root(other.card.id) !== root(card.id))
+          connect(card.id, other.card.id, "localOverlap");
+      }
+      continue;
+    }
     // Only isolate the additional G2 types when no other card or camera can be sampled.
     if (textDelivery && !hasCamera && ["kinetic-reveal","quote-lockup","compare-split"].includes(def.id) &&
       !rows.some(r=>r.card.id!==card.id && r.card.start<card.end && card.start<r.card.end)) continue;
@@ -124,7 +138,8 @@ export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery
         if (message) unsupported(message);
       }
       const dependencies = byRoot.get(root(items[0].card.id)) ?? [];
-      const reason = [...new Set(dependencies.map(edge => labels[edge.type]))].join("、") || "独立";
+      const reason = [...new Set(dependencies.map(edge => policy === "local-paint-v3"
+        ? labels[edge.type] + " (" + edge.from + " -> " + edge.to + ")" : labels[edge.type]))].join("、") || "独立";
       return { items, dependencies, reason };
     });
   }

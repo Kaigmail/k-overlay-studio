@@ -36,7 +36,7 @@ export async function verifyColorControl({base,doc,root,full,unit,file,frame}){
   assert.equal(actual.length,pixels*4);
   assert(actual.subarray(pixels*3).every(x=>x===0),"Alpha differs");
   const samples={full:new Map(),unit:new Map()};
-  const browser=await puppeteer.launch({headless:"new",pipe:true,args:["--force-color-profile=srgb",
+  const browser=await puppeteer.launch({headless:"new",pipe:true,args:["--force-color-profile=srgb", "--disable-gpu",
     ...(path.basename(process.env.PUPPETEER_EXECUTABLE_PATH??"").toLowerCase()==="msedge.exe"?["--edge-skip-compat-layer-relaunch"]:[]),
     "--disable-background-timer-throttling","--disable-lcd-text"]});
   try{

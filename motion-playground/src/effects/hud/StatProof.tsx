@@ -115,6 +115,18 @@ const spxGlyph = (ch: string, mono: boolean) =>
   /[⺀-￿]/.test(ch) ? 1 : mono ? 0.6 : /[A-Z0-9%]/.test(ch) ? 0.66 : ch === " " ? 0.3 : 0.56;
 const spxTextW = (s: string, fs: number, ls: number, mono = false) =>
   Array.from(s).reduce((w, ch) => w + (spxGlyph(ch, mono) + ls) * fs, 0);
+let labelContext: CanvasRenderingContext2D | null | undefined;
+function spxLabelWidth(s: string, fs: number) {
+  if (labelContext === undefined && typeof document !== "undefined") {
+    labelContext = document.createElement("canvas").getContext("2d");
+  }
+  if (!labelContext) return spxTextW(s, fs, 0.16, true) * 1.2;
+  labelContext.font = `600 ${fs}px ${SPX_MONO}`;
+  return Array.from(s).reduce((sum, ch) => {
+    const m = labelContext!.measureText(ch);
+    return sum + Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight, spxGlyph(ch, true) * fs) + fs * 0.16 + 0.75;
+  }, 0);
+}
 const spxIsWord = (c: string) => /[A-Za-z0-9]/.test(c);
 type SpxChar = { ch: string; hot: boolean };
 /** 断成两行:最均衡处断;不拆英文单词、标点不放行首、尽量不拆强调段;在空格处断就丢掉空格 */
@@ -247,7 +259,7 @@ function StatProof({ params, playToken }: EffectProps<StatProofParams>) {
     (pre ? spxTextW(pre, U, 0) + 8 : 0) + nDig * F * (118 / 206) + nSep * F * 0.3 + (unit ? (/^[%％+＋]/.test(unit) ? 4 : 14) + spxTextW(unit, U, 0) : 0) - 6;
   const uOf = (F: number) => Math.max(36, Math.round(F * (SPX_U0 / SPX_F0)));
   const need = Math.max(
-    labelCs.length ? 20 + spxTextW(labelText, 19, 0.16, true) : 0,
+    labelCs.length ? 20 + spxLabelWidth(labelText, 19) : 0,
     numRowW(SPX_F0, SPX_U0),
     spxTextW(footCs.map((c) => c.ch).join(""), SPX_FOOT0, 0.04),
     spxTextW((footEn ?? "").trim(), SPX_SMALL_MIN, 0.12, true),
@@ -266,33 +278,35 @@ function StatProof({ params, playToken }: EffectProps<StatProofParams>) {
   // 标签:一行放不下时,有英文 kicker + 中文小注就在两者之间断(去掉中间的「·」),否则按通用规则断
   const kParts = [kicker, kickerZh].map((x) => (x ?? "").trim()).filter(Boolean);
   const labelFit = (() => {
-    const maxW = CW - 20 + 1;
-    const one = spxFit(labelCs, maxW, 19, 19, 0.16, true);
-    if (one.lines.length === 1 && spxTextW(labelText, 19, 0.16, true) <= maxW) return one;
-    const fitsAll = (f: { fs: number; lines: SpxChar[][] }) =>
-      f.lines.every((l) => spxTextW(l.map((c) => c.ch).join(""), f.fs, 0.16, true) <= maxW);
+    const maxW = Math.max(1, CW - 20 - 4);
+    const width = (chars: SpxChar[], fs: number) => spxLabelWidth(chars.map(c => c.ch).join(""), fs);
+    if (width(labelCs, 19) <= maxW) return { fs: 19, lines: [labelCs] };
+    const make = (text: string) => Array.from(text).map(ch => ({ ch, hot: false }));
     if (kParts.length === 2) {
-      const a = Array.from(kParts[0]).map((ch) => ({ ch, hot: false }));
-      const b = Array.from(kParts[1]).map((ch) => ({ ch, hot: false }));
-      let fs = 19;
-      while (fs > SPX_SMALL_MIN && Math.max(spxTextW(kParts[0], fs, 0.16, true), spxTextW(kParts[1], fs, 0.16, true)) > maxW) fs--;
-      if (fitsAll({ fs, lines: [a, b] })) return { fs, lines: [a, b] };
+      const lines = kParts.map(make);
+      for (let fs=19; fs>=SPX_SMALL_MIN; fs--) {
+        if (lines.every(line => width(line,fs)<=maxW)) return { fs, lines };
+      }
     }
-    const two = spxFit(labelCs, maxW, 19, SPX_SMALL_MIN, 0.16, true);
-    if (fitsAll(two)) return two;
-    // 字号到下限两行还放不下(很长的英文 kicker):按词贪心折成多行,宁可多一行也不出板
+    const fs=SPX_SMALL_MIN;
     const lines: SpxChar[][] = [];
     let cur: SpxChar[] = [];
-    (labelText.match(/[A-Za-z0-9'’-]+ ?|./gu) ?? []).forEach((word) => {
-      const wc = Array.from(word).map((ch) => ({ ch, hot: false }));
-      const tryW = spxTextW((cur.map((c) => c.ch).join("") + word).trimEnd(), SPX_SMALL_MIN, 0.16, true);
-      if (cur.length && tryW > maxW) {
+    for (const token of labelText.match(/[A-Za-z0-9'_-]+ ?|./gsu) ?? []) {
+      const chars=make(token);
+      if (cur.length && width(cur.concat(chars),fs)>maxW) {
         lines.push(cur);
-        cur = wc;
-      } else cur = cur.concat(wc);
-    });
-    if (cur.length) lines.push(cur);
-    return { fs: SPX_SMALL_MIN, lines: lines.map((l) => { const c = l.slice(); while (c.length && c[c.length - 1].ch === " ") c.pop(); return c; }) };
+        cur=[];
+      }
+      for (const ch of chars) {
+        if (cur.length && width(cur.concat(ch),fs)>maxW) {
+          lines.push(cur);
+          cur=[];
+        }
+        cur.push(ch);
+      }
+    }
+    if(cur.length) lines.push(cur);
+    return {fs,lines};
   })();
   const label = labelFit;
   const foot = spxFit(footCs, CW, SPX_FOOT0, SPX_SMALL_MIN, 0.04);
@@ -423,6 +437,7 @@ function StatProof({ params, playToken }: EffectProps<StatProofParams>) {
               {labelChars.length > 0 && (
                 <div
                   data-fx-role="label"
+                  data-stat-proof-title=""
                   style={{
                     position: "absolute", left: 0, top: 0, fontSize: label.fs, lineHeight: "26px", letterSpacing: "0.16em",
                     fontWeight: 600, color: acc, whiteSpace: "nowrap", fontFamily: SPX_MONO, marginTop: -2,

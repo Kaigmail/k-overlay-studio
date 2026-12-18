@@ -1,6 +1,6 @@
 import { EFFECTS } from "../../effects/registry";
 import { decideText, type TextPolicy } from "./capabilities";
-import { deliveryComponents } from "./dependencies";
+import { deliveryComponents, type DependencyPolicy } from "./dependencies";
 import { aspectOfDoc, verticalBand, type Aspect } from "../../stage";
 import { cardGroup, frameOf, paintCards } from "../placement";
 import { parseOverlay, type OverlayCard } from "../types";
@@ -36,7 +36,7 @@ function validateSelection(s: Selection, total: number) {
   throw new Error("请选择一种有效的交付范围，卡 ID 不可重复");
 }
 
-export function planDelivery(raw: unknown, job: Request, dependencyPolicy:"legacy-v1"|"local-paint-v2"="local-paint-v2") {
+export function planDelivery(raw: unknown, job: Request, dependencyPolicy:DependencyPolicy="local-paint-v3") {
   const { selection, programFrames, programRate, aspect, preset } = job;
   if (job.schema !== 1 || !valid(job.projectId) || !valid(job.cutId) || !positive(programFrames) ||
       !Array.isArray(programRate) || programRate.length !== 2 || !programRate.every(positive) ||
