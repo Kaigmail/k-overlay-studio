@@ -4,6 +4,7 @@ import path from "node:path";
 import {execFile,spawnSync} from "node:child_process";
 import {promisify} from "node:util";
 import {createServer} from "vite";
+import {verifyColorControl} from "./issue30-color-control.mjs";
 import {fixture30} from "./issue30.mjs";
 import {hashFile,read,write} from "../delivery/package.mjs";
 import {FFMPEG,FFPROBE} from "../media-binaries.mjs";
@@ -67,7 +68,11 @@ try{
   assert([...covered].some(f=>refs[1][f]!==blank));
   for(let f=0;f<288;f++) if(!covered.has(f))assert.equal(refs[1][f],blank);
   console.log(JSON.stringify(report));
-  assert(report.every(r=>!r.mismatches.length&&!r.alphaMismatches.length));
+  assert(report.every(r=>!r.alphaMismatches.length));
+  for(const [i,r] of report.entries()) for(const frame of r.mismatches) {
+    const unit=base.units[i];
+    console.log(JSON.stringify(await verifyColorControl({base:server.resolvedUrls.local[0],doc,root,full,unit,file:at("base/"+unit.layers[0].file),frame})));
+  }
 }finally{await server.close();}
 const header={schema:1,projectId:base.projectId,cutId:base.cutId};
 const manifestSha256=hashFile(at("base/manifest.json"));
