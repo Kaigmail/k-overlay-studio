@@ -1,12 +1,34 @@
 # K-Overlay-Studio
 
-**把口播字幕变成能叠到剪映里的动效。** 用 AI 先排一版，你再在时间轴上改字、拖位置、调节奏。导出的是一条**透明动效层**，盖到剪映里的原片上，不用重剪口播。
+**开源 AI 口播动效工作台 · 501 种动效卡 · v0.3.0**
+
+把口播字幕交给 AI Agent 生成初稿，再在时间轴上改字、拖位置、调节奏。导出的是透明动效层，盖到剪映里的原片上，不用重剪口播。适合财经解读、知识科普、教程和产品介绍。
 
 Turn talking-head subtitles into editable motion graphics and export transparent overlays for your video editor.
 
-[▶ 看 19 秒演示](docs/media/demo.mp4) · [🪟 Windows 快速开始](WINDOWS.md) · [📦 查看发布页](https://github.com/Kaigmail/k-overlay-studio/releases)
+[▶ 看 19 秒演示](docs/media/demo.mp4) · [🪟 Windows 快速开始](WINDOWS.md) · [📦 下载 v0.3.0 Windows x64 便携包](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/K-Overlay-Studio-v0.3.0-windows-x64.zip)
 
-[![同一段口播的前后对比：左侧为原片，右侧加上手调后的动效。点击观看实机演示。](docs/media/before-after.png)](docs/media/demo.mp4)
+![真实口播前后对照：左侧添加动效，右侧原片](docs/media/sgr-real/before-after.png)
+
+*真实制作案例：《SGR：企业增速只有一半》。左侧为叠加动效后的画面，右侧为同一帧原片。*
+
+<p>
+  <a href="docs/media/sgr-real/SGR-35.jpg"><img src="docs/media/sgr-real/SGR-35.jpg" width="31%" alt="公式药丸"></a>
+  <a href="docs/media/sgr-real/SGR-65.jpg"><img src="docs/media/sgr-real/SGR-65.jpg" width="31%" alt="条形数据对比"></a>
+  <a href="docs/media/sgr-real/SGR-95.jpg"><img src="docs/media/sgr-real/SGR-95.jpg" width="31%" alt="数值对比信息板"></a>
+</p>
+
+*公式解释、条形数据对比、数值对比 · 均为同一期真实成片的截图，点击可看大图。*
+
+## v0.3.0 有什么新变化？
+
+| 想做什么 | 用哪条路 |
+| --- | --- |
+| 只交出一张卡或一组联动 | **按卡导出（Spec 009）**：生成独立透明 MOV 和时间清单。不安全拆分的卡会按组或整片交付，也可能提示无法拆分。 |
+| 在剪映里改字，不连装饰一起重做 | **原生文字与分层（Spec 010）**：仅支持条件满足且逐卡确认的样式；其余建议用整卡 MOV 保留外观。 |
+| 已剪好的稿只改一个数字 | **增量返修（Spec 011，CLI）**：对比旧交付和新版，不覆盖原工程，按变动准备候选片段、前后对照和撤回依据。 |
+
+[查看 v0.3.0 发布说明](https://github.com/Kaigmail/k-overlay-studio/releases/tag/v0.3.0) · [下载 SHA-256 校验文件](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/SHA256SUMS.txt) · [查看操作指南](操作指南.md)
 
 ## 第一次用：先改一张卡
 
@@ -20,7 +42,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 ## 安装：自己来，或交给 Agent
 
-- **自己安装：**先看[发布页](https://github.com/Kaigmail/k-overlay-studio/releases)有没有 Windows x64 ZIP。有的话，按 [Windows 快速开始](WINDOWS.md) 完整解压后双击启动。**还没有安装包时**，按[源码安装指南](安装指南.md)启动，不用去旧仓找预览版。
+- **自己安装：**下载 [Windows x64 便携 ZIP](https://github.com/Kaigmail/k-overlay-studio/releases/download/v0.3.0/K-Overlay-Studio-v0.3.0-windows-x64.zip)，按 [Windows 快速开始](WINDOWS.md) 校验、解压并双击启动。Node.js 与 FFmpeg 已随包提供。只想用软件，不要点 GitHub 的 `Source code`。想改代码，再看[源码安装指南](安装指南.md)。
 - **让 Agent 安装：**把下面整段复制给能操作你这台 Windows 电脑的 Agent，例如 Codex 或 Claude Code。
 
 ```text
@@ -29,7 +51,7 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 主仓：https://github.com/Kaigmail/k-overlay-studio
 发布页：https://github.com/Kaigmail/k-overlay-studio/releases
 
-1. 先看主仓的 WINDOWS.md。选择同一 Release 里的 Windows x64 ZIP 和 SHA256SUMS.txt（允许预览版），下载后核对 ZIP 的 SHA-256。若主仓还没有可校验的安装包，告诉我并问我是否按《安装指南》从源码启动；不要改用旧公开仓或其他来源。
+1. 先看主仓的 WINDOWS.md。选择同一 Release 里的 Windows x64 ZIP 和 SHA256SUMS.txt（优先选正式版），下载后核对 ZIP 的 SHA-256。若主仓还没有可校验的便携包，告诉我并问我是否按《安装指南》从源码启动；不要改用旧公开仓或其他来源。
 2. 检查 64 位 Windows、WebView2、.NET Framework 和 Edge。Windows ZIP 已自带 Node.js、项目依赖、FFmpeg 和 ffprobe，不要全局安装它们或改 PATH。在新的可写路径完整解压。遇到提权或重启，先说明原因。
 3. 实际启动工作台，用内置或随包示例改一张卡，导出一段透明 MOV。不要拿我的真实项目做测试。
 4. 告诉我版本、安装位置、下次如何启动，以及实测结果；如果没跑通，说清楚卡在哪一步。
@@ -49,15 +71,20 @@ Turn talking-head subtitles into editable motion graphics and export transparent
 
 [操作指南](操作指南.md) · [竖屏示例](motion-playground/public/demo/demo-916-overlay.json) · [更新指南](更新指南.md)
 
-## 剪映协作（Spec 010 · Windows 源码版）
+## 如何交给剪映
 
-在工作台打开「导出透明 MOV → 交给剪映」，默认以整卡透明 MOV 保留外观。单卡、联动组和图表数据照旧在工作台修改后重新导出。
+1. **先选整条还是按卡。** 「导出透明 MOV」适合把整条动效叠在原片上；只想交出一段，在导出面板展开「交给剪映 · 按卡或联动组」，默认选「保真优先 · 整卡」。导出前确认实际包含哪些卡，导入后按清单对齐节目时间。按卡包默认无声。
+2. **想在剪映改字，再选分层。** 「文字优先 · 逐卡确认」只在面板支持的构建及卡片上使用。面板列出的已验证构建为 Windows 剪映专业版 **11.9.3.14945**；选「其他或未知」时保留整卡。装饰与文字分开的试验仅支持「单词重点」的指定下划线样式，单行 1–7 个汉字、无关键词、1080p/24 fps。原生文字不会完全还原动画、字体和装饰；如两层需要一起移动，在剪映里同时选中。详见 [Spec 010 验收](specs/010-jianying-layers/quickstart.md)。
+3. **剪完只改一处，走增量返修。** 保留上次完整交付包和剪映手调备份。按 [Spec 011 协议](specs/011-revision-relink/contract.md) 生成替换单，先看变化和冲突，再在剪映副本手工替换。保存、关闭并重开后人工核对；目标已经是新版就不再替换，位置或变换不清楚就保留现场。需要撤回，回到手调备份另存。可编辑归档报告“不完整”时，不应当成已验证的无损恢复包。
 
-- **P0：原生文字与分轨。** 选择「文字优先」并逐卡确认，合格卡可单独交付主文字。改成原生文字会失去原卡的逐字动画、装饰或混色强调；遇到署名、复杂布局、缺字体等情况，保留整卡或按提示回工作台。满足条件时才交付原生闪黑和配乐淡出；缺资源或余量不足可手动补转场或保留硬切。
-- **P1：单卡分层试验。** 仅「单词重点」的默认下划线变体，支持单行 1–7 个汉字、无关键词、1080p/24 fps。文字先出现，底板渐显；在剪映移动时要同时选中装饰和文字两层。需要两层同步淡入或保留完整排版时，请改用整卡 MOV。
+**实测边界：**增量返修的替换、重开和撤回在 Windows 剪映专业版 **12.0.0.15020** 的横竖屏短样中验证。这不等于 12.0 入列「文字优先」面板，更不代表所有卡、长片或其他版本都已验。v0.3.0 不自动改写正式剪映工程，也不会自动判定重开后的片段已替换。
 
-工作台生成交付包；直接写入剪映草稿的适配器仅用于合成验收，不覆盖正式工程。实测剪映专业版 **11.9.3.14945** 的 9:16 和 16:9；其他构建（包括 12.0）、真实口播工程及 P1 成片导出未验证。详见 [Spec 010 验收和人工替代步骤](specs/010-jianying-layers/quickstart.md)。
+## 反馈与交流
+
+有使用问题、功能建议或 Bug，欢迎在 [GitHub Issues](https://github.com/Kaigmail/k-overlay-studio/issues) 提出。
 
 ## 署名与许可
 
-K-Overlay-Studio 基于一页枝鸥（Jessie Zhou）的 [Overlay Studio](https://github.com/jeszhou/overlay-studio) 获授权二次开发。上游项目最初的思路受茂茂AI 的公开分享启发。项目源码采用 [MIT 许可证](LICENSE)，可商用、修改和再分发。版权署名及第三方许可见 [NOTICE.md](NOTICE.md)。
+K-Overlay-Studio 基于 Jessie Zhou、茂茂AI 的项目思路进行的二次开发。项目源码采用MIT 许可证，可商用、修改和再开发。
+
+[MIT 许可证原文](LICENSE) · [第三方许可与署名](NOTICE.md)
