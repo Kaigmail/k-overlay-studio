@@ -36,6 +36,11 @@ jobs:
       - run: npm run check:cards
       - name: Stage geometry contract
         run: node --import tsx scripts/verify-stage-contract.mjs
+      - name: Manual card frame stability (Issue 29)
+        run: |
+          export PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$PUPPETEER_EXECUTABLE_PATH"
+          node scripts/verify-issue29.mjs
       - name: Spec 009 selection and clocks
         run: |
           node --import tsx scripts/verify-009/plan.mjs
