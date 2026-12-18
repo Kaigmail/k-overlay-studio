@@ -4,12 +4,12 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {withEditor} from "../verify-002/editor.mjs";
 import {openEditorPage} from "../verify-002/preview.mjs";
-import {fixture30} from "./issue30.mjs";
+import {fixture30,mixedFixture30} from "./issue30.mjs";
 import {read,write} from "../delivery/package.mjs";
 
 fs.mkdirSync("exports",{recursive:true});
 const evidenceDir=fs.mkdtempSync(path.resolve("exports/issue30-ui-"));
-const {doc}=fixture30();
+const {doc}=process.argv.includes("--mixed")?mixedFixture30():fixture30();
 const file=path.join(evidenceDir,"overlay.json");
 write(file,doc);
 await withEditor({evidenceDir,signal:new AbortController().signal},editor=>openEditorPage(editor,async page=>{
@@ -23,7 +23,7 @@ await withEditor({evidenceDir,signal:new AbortController().signal},editor=>openE
   const selectors=await page.$$(".delivery-panel select");
   const selection=selectors[2];
   await page.click('.delivery-panel input[aria-label="确认无绑定"]');
-  for(const [mode,expected] of [["all",[["c0"],["c1"],["c2"]]],["ids",[["c0"]]]]){
+  for(const [mode,expected] of [["all",doc.cards.map(c=>[c.id])],["ids",[["c0"]]]]){
     await selection.select(mode);
     if(mode==="ids"){
       await page.waitForSelector(".delivery-cards input");

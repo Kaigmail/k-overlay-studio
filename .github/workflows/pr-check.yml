@@ -41,6 +41,7 @@ jobs:
           export PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$PUPPETEER_EXECUTABLE_PATH"
           node scripts/verify-issue29.mjs
+          node scripts/verify-issue36.mjs
       - name: Spec 009 selection and clocks
         run: |
           node --import tsx scripts/verify-009/plan.mjs

@@ -42,7 +42,7 @@ async function render({root,soundPath,prepare},input,out,jobFile,loadJob=()=>rea
   const work = path.join(stage,"work");
   fs.writeFileSync(path.join(stage,"source/overlay.json"),source);
   if (srt) fs.writeFileSync(path.join(stage,"source/program.srt"),srt);
-  const manifest = {schema:1,dependencyPolicy:"local-paint-v2",projectId:job.projectId,cutId:job.cutId,revision,parent:null,status:"ready",scope,selection,
+  const manifest = {schema:1,dependencyPolicy:"local-paint-v3",projectId:job.projectId,cutId:job.cutId,revision,parent:null,status:"ready",scope,selection,
     source:{file:"source/overlay.json",sha256:plan.sourceHash},
     srt:srt ? {file:"source/program.srt",sha256:plan.srtHash} : null,unboundReason:job.unboundReason,
     engine,canvas,programRate,renderRate,programFrames,cameraActions:plan.cameraActions,units:[]};

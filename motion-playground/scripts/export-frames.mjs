@@ -355,7 +355,34 @@ try {
     return page;
   }
 
-  const page = await openRenderPage(browser.defaultBrowserContext());
+  let page = await openRenderPage(browser.defaultBrowserContext());
+  const statCards = (doc?.cards ?? []).filter(c => c.kind === "stat-proof" && (!unit || unit.cardIds.includes(c.id)) &&
+    c.start < duration && c.end > 0 && (c.params?.kicker || c.params?.kickerZh));
+  if (statCards.length) {
+    for (const card of statCards) {
+      const t = (Math.max(0, card.start) + Math.min(duration, card.end))/2;
+      const overflow = await page.evaluate(async ({id,t}) => {
+        window.__setExportT(t);
+        await document.fonts.ready;
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        window.__setExportT(t + 0.000001);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const root = document.querySelector(`[data-card-id="${CSS.escape(id)}"] .spfx`);
+        const title = root?.querySelector("[data-stat-proof-title]");
+        if (!title) return false;
+        const content = title.parentElement.getBoundingClientRect();
+        const board = title.closest('[data-fx-role="group"]').getBoundingClientRect();
+        const reading = root.querySelector('[data-fx-role="reading"]').getBoundingClientRect();
+        const glyphs = [...title.querySelectorAll("span")].filter(s => s.textContent).map(s => s.getBoundingClientRect());
+        const stage = document.querySelector(".stage.is-export").getBoundingClientRect();
+        return title.children.length > 8 || glyphs.some(g => g.right > content.right + 1 || g.left < content.left - 1 || g.bottom > reading.top + 1) ||
+          board.height > stage.height || glyphs.some(g => g.height > board.height);
+      }, {id:card.id,t});
+      if (overflow) throw new Error(`StatProof (${card.id}): \u6807\u9898\u8d85\u8fc7\u516b\u884c\u6216\u8d85\u51fa\u5e95\u677f\u6216\u753b\u5e03\uff0c\u8bf7\u7f29\u77ed\u6807\u9898\u6216\u8c03\u6574\u5361\u7247\u5e03\u5c40\u540e\u91cd\u8bd5\u5bfc\u51fa\u3002`);
+    }
+    await page.close();
+    page = await openRenderPage(browser.defaultBrowserContext());
+  }
   const compositionSegments = unit ? [] : await page.evaluate((frames, rate) => window.__getCompositionSegments(frames, rate), totalFrames, rate);
   const formatSpan = ({ start, end }) => `${start.toFixed(3)}–${end.toFixed(3)} 秒`;
   const videoUses = new Map(await page.evaluate(seconds => window.__collectVideoUses(seconds), duration));
