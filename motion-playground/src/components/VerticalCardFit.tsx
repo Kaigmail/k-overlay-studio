@@ -31,30 +31,37 @@ export function VerticalCardFit({ band, placement, manuallyPlaced, children }: {
       const stageBox = stage.getBoundingClientRect();
       const zoom = stageBox.width / STAGE.w;
       if (!zoom || !roots.length) return;
-      // 在未自动位移的画布上测量，避免前一帧的亚像素取整影响当前帧。
-      const previous = layer.style.transform;
-      layer.style.transform = "";
-      const [manualX = 0, manualY = 0] = layer.style.translate.split(" ").map(parseFloat);
-      const boxes = roots.map((root) => root.getBoundingClientRect());
-      const left = (Math.min(...boxes.map((b) => b.left)) - stageBox.left) / zoom - manualX;
-      const right = (Math.max(...boxes.map((b) => b.right)) - stageBox.left) / zoom - manualX;
-      const top = (Math.min(...boxes.map((b) => b.top)) - stageBox.top) / zoom - manualY;
-      const bottom = (Math.max(...boxes.map((b) => b.bottom)) - stageBox.top) / zoom - manualY;
-      if (right <= left || bottom <= top) {
-        layer.style.transform = previous;
-        return;
-      }
-      const box = { x: left, y: top, w: right - left, h: bottom - top };
-      const fitted = fitBox(box, region);
-      let { scale: nextScale, x: nextX, y: nextY } = fitted;
-      if (layer.querySelector("[data-library-card]")) {
-        // Layout measurements can drift by a fraction of a CSS pixel when revisiting a frame.
-        nextX = Math.round(nextX * 16) / 16;
-        nextY = Math.round(nextY * 16) / 16;
-      }
-      layer.dataset.fit = String(nextScale);
-      if (nextX !== 0 || nextY !== 0 || nextScale !== 1) {
-        layer.style.transform = `translate(${nextX}px, ${nextY}px) scale(${nextScale})`;
+      const outer = layer.closest<HTMLElement>(".overlay-layout-card");
+      const outerTransform = outer?.style.transform;
+      if (outer) outer.style.transform = "";
+      try {
+        // 在未自动位移的画布上测量，避免前一帧的亚像素取整影响当前帧。
+        const previous = layer.style.transform;
+        layer.style.transform = "";
+        const [manualX = 0, manualY = 0] = layer.style.translate.split(" ").map(parseFloat);
+        const boxes = roots.map((root) => root.getBoundingClientRect());
+        const left = (Math.min(...boxes.map((b) => b.left)) - stageBox.left) / zoom - manualX;
+        const right = (Math.max(...boxes.map((b) => b.right)) - stageBox.left) / zoom - manualX;
+        const top = (Math.min(...boxes.map((b) => b.top)) - stageBox.top) / zoom - manualY;
+        const bottom = (Math.max(...boxes.map((b) => b.bottom)) - stageBox.top) / zoom - manualY;
+        if (right <= left || bottom <= top) {
+          layer.style.transform = previous;
+          return;
+        }
+        const box = { x: left, y: top, w: right - left, h: bottom - top };
+        const fitted = fitBox(box, region);
+        let { scale: nextScale, x: nextX, y: nextY } = fitted;
+        if (layer.querySelector("[data-library-card]")) {
+          // Layout measurements can drift by a fraction of a CSS pixel when revisiting a frame.
+          nextX = Math.round(nextX * 16) / 16;
+          nextY = Math.round(nextY * 16) / 16;
+        }
+        layer.dataset.fit = String(nextScale);
+        if (nextX !== 0 || nextY !== 0 || nextScale !== 1) {
+          layer.style.transform = `translate(${nextX}px, ${nextY}px) scale(${nextScale})`;
+        }
+      } finally {
+        if (outer) outer.style.transform = outerTransform ?? "";
       }
     };
 
