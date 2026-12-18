@@ -87,10 +87,10 @@ export function DeliveryPanel(props: Props) {
   }
   return <details className="delivery-panel">
     <summary>交给剪映 · 按卡或联动组</summary>
-    <p>按当前快照交付，默认无声。整卡可移动，内部文字回工作台修改。</p>
+    <p>按当前快照交付，默认无声。整卡保真不等于整片合并：独立卡单独交付，存在渲染依赖才按实际规划合组。内部文字回工作台修改。</p>
     <fieldset disabled={busy}>
       <label>交付偏好<select value={preferText?"text":"full"} onChange={e=>setPreferText(e.target.value==="text")}>
-        <option value="full">保真优先 · 整卡</option><option value="text">文字优先 · 逐卡确认</option>
+        <option value="full">保真优先 · 独立卡或联动组</option><option value="text">文字优先 · 逐卡确认</option>
       </select></label>
       {preferText && <>
         <label>目标剪映版本<select value={build} onChange={e=>setBuild(e.target.value)}>
@@ -138,7 +138,7 @@ export function DeliveryPanel(props: Props) {
         {doc.handoff ? "请先恢复字幕绑定" : "确认是无绑定字幕的手工工程"}</label>}
       <button disabled={!subtitle && !unbound} onClick={()=>run()}>生成快照与计划</button>
       {plan && <>
-        <h3>{plan.scope==="all" ? "全部" : "部分"} · {plan.units.filter(u=>u.mode!=="native").length} 个 MOV · {plan.units.filter(u=>u.mode!=="flattened").length} 层文字</h3>
+        <h3>{plan.scope==="all" ? "全部" : "部分"} · {plan.units.length} 个交付单元 · {plan.units.filter(u=>u.mode!=="native").length} 个 MOV · {plan.units.filter(u=>u.mode!=="flattened").length} 层文字</h3>
         {plan.units.map(u=><article key={u.id}>
           <strong>{u.names.join(" + ")}</strong> · {u.reason} · 层 {u.z}
           <p>{u.mode==="hybrid" ? "装饰和文字分开，剪映可改主文字" : u.mode==="native" ? "剪映可改主文字和位置" : "整卡可移动，内部回源"}</p>

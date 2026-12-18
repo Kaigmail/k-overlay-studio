@@ -38,7 +38,7 @@ export function validateLinks(cards: OverlayCard[]) {
 const localPaint = new Set(["kinetic-focus","kinetic-keyword","stat-proof","chapter-bar","caption-track"]);
 const definitions = new Map(EFFECTS.map(def => [def.id,def]));
 
-export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery=false) {
+export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery=false, policy:"legacy-v1"|"local-paint-v2"="local-paint-v2") {
   validateLinks(rows.map(row => row.card));
   const parent = new Map(rows.map(({card}) => [card.id, card.id]));
   const groups = new Map<string, string>();
@@ -83,7 +83,7 @@ export function deliveryComponents(rows: Row[], hasCamera: boolean, textDelivery
       }
       continue;
     }
-    if (localPaint.has(def.id)) continue;
+    if (localPaint.has(def.id) || (policy === "local-paint-v2" && def.id === "formula-pill")) continue;
     // Only isolate the additional G2 types when no other card or camera can be sampled.
     if (textDelivery && !hasCamera && ["kinetic-reveal","quote-lockup","compare-split"].includes(def.id) &&
       !rows.some(r=>r.card.id!==card.id && r.card.start<card.end && card.start<r.card.end)) continue;
