@@ -62,6 +62,7 @@ export async function makeManualKit(packageDir,out){
       "画布："+m.canvas.join("×")+"；节目："+m.programFrames+" 帧 / "+m.programRate.join("/")+" fps；规划剪映："+(buildOf(m)??"整卡，不限定原生文字版本"),
       "先复制原剪辑工程；保留原片、字幕、音乐、转场及未列出的所有轨道。不要运行合成专用组装器。所有媒体仅导入副本。",
       "按下列节目入帧（含）/出帧（不含）落轨，时间单位为节目帧而非 MOV 内部帧。层序 z 从小到大由下往上。hybrid 的文字与装饰须同移；系统字体替代、主文字不保留原动画，手动核对排版。",
+      "实际 z 使用从下到上的轨道序号（主轨 0）；非重叠片段可共用轨道，重叠片段保持清单相对层序。",
       ...form.layers.map(r=>"- "+idOf(r)+" | "+r.expected.mode+" | ["+r.expected.program.in+","+r.expected.program.out+") | 层 "+r.expected.z+" / "+r.expected.order+" | "+(r.type==="media"?r.expected.file+" | SHA256 "+r.expected.sha256:"原生文字："+JSON.stringify(r.expected.text)+"；样式和区域见 JSON")),
       "落轨后保存退出并重开，复制 observation.template.json 为 placed.json，仅在 actual 中填写实际看到的字段。expected 只是参考，不得复制来冒充实际。轨道和片段可用本项目唯一且可重新定位的人工别名；若核不准留 null，勿填猜测。protected 记录其他人工保护轨道。",
       "执行 manual-bind 建立初始记录。继续人工精修并另存手改备份，再从新的 reopened.template.json 记录实际值，执行 manual-host。字段不完整的目标将保持未知，不能自动替换。",
@@ -85,6 +86,18 @@ function checkedRows(m,record){
   });
 }
 
+const validZ=a=>Number.isSafeInteger(a.z)&&a.z>=0;
+export function validateRelativeOrder(rows){
+  for(const [i,a] of rows.entries())for(const b of rows.slice(i+1)){
+    const ar=a.actual.range,br=b.actual.range;
+    if(!ar||!br||!validZ(a.actual)||!validZ(b.actual)||a.row.missing||b.row.missing||
+       ar.start>=br.start+br.duration||br.start>=ar.start+ar.duration)continue;
+    const order=a.u.z-b.u.z||a.l.order-b.l.order;
+    check(order!==0&&a.actual.track!==b.actual.track&&Math.sign(order)===Math.sign(a.actual.z-b.actual.z),
+      "Overlapping manual layers require the expected relative track order");
+  }
+}
+
 export async function makeManualBinding(packageDir,recordFile,out){
   outside(packageDir,out);
   const m=await verify(packageDir),hash=hashFile(safe(packageDir,"manifest.json")),record=read(recordFile);
@@ -92,10 +105,11 @@ export async function makeManualBinding(packageDir,recordFile,out){
   const rows=checkedRows(m,record),protectedRows=protect(record.protected);
   const seen=new Set(protectedRows.map(r=>r.segment));
   check(seen.size===protectedRows.length,"保护片段重复");
+  validateRelativeOrder(rows);
   const bindings=rows.map(({u,l,row,actual:a})=>{
     const known=nonempty(a.identity)&&nonempty(a.track);
     if(known){check(!seen.has(a.identity),"片段标识重复："+l.id);seen.add(a.identity);}
-    const matched=known&&!row.missing&&!row.locked&&equal(a.range,u.targetUs)&&
+    const matched=known&&validZ(a)&&!row.missing&&!row.locked&&equal(a.range,u.targetUs)&&
       (l.type==="media"?sha(a.media)&&a.media===l.sha256:a.text===l.text);
     return {unitId:u.id,layerId:l.id,track:a.track??null,segment:a.identity??null,time:a.range??null,
       ...(l.type==="media"?{sha256:a.media??null}:{}),status:matched?"verified":"unverified",evidence:"manual-reopen"};

@@ -7,6 +7,8 @@ import {planDelivery} from "../delivery/planner.mjs";
 import {read,write,hashFile,verify,tool} from "../delivery/package.mjs";
 import {receipt} from "../delivery/revision/receipt.mjs";
 import {FFMPEG,FFPROBE} from "../media-binaries.mjs";
+import {validateRelativeOrder} from "../delivery/revision/manual.mjs";
+import {bind} from "../delivery/revision/binding.mjs";
 import {revisionInput} from "../delivery/revision/input.mjs";
 
 export function ordinary(aspect="9:16",build="11.9.3.14945"){
@@ -47,6 +49,23 @@ for(const bad of [
   {...sampleRecord,actual:{...sampleRecord.actual,speed:0}},
   {...sampleRecord,actual:{...sampleRecord.actual,sha256:"4".repeat(64)}}])
   assert.throws(()=>receipt(sampleDelta,null,bad));
+const manualUnit={id:"u",z:14,targetUs:range}, manualLayer={id:"plate",type:"media",sha256:sha};
+const manualActual={identity:"s",track:"overlay-1",media:sha,range,sourceIn:0,duration:range.duration,speed:1,scale:1,xy:[0,0],crop:"none",z:1};
+const manualBase={projectId:"p",cutId:"c",revision:"r",canvas:[1080,1920],textPolicy:{build:"12"}};
+const h="a".repeat(64), sh="b".repeat(64);
+const manualBinding={schema:1,projectId:"p",cutId:"c",revision:"r",manifestSha256:h,sourceSha256:sh,canvas:manualBase.canvas,build:"12",
+  evidence:"manual-reopen",layers:[{unitId:"u",layerId:"plate",track:"overlay-1",segment:"s",time:range,sha256:sha,status:"verified"}]};
+const initial={recordKind:"manual-initial-placement",hostCopy:"copy",baseManifestSha256:h,layers:[{unitId:"u",layerId:"plate",actual:manualActual}]};
+const manualHost={schema:1,projectId:"p",cutId:"c",baseManifestSha256:h,copy:"copy",evidence:"manual-reopen",build:"12",segments:{s:{unitId:"u",layerId:"plate",values:manualActual}}};
+assert.equal(bind(manualBase,h,manualBinding,manualHost,sh,initial).layer(manualUnit,manualLayer).state,"verified-unchanged");
+assert.equal(bind(manualBase,h,manualBinding,manualHost,sh,null).layer(manualUnit,manualLayer).state,"unknown");
+const shifted=structuredClone(manualHost);shifted.segments.s.values.z=2;
+assert.equal(bind(manualBase,h,manualBinding,shifted,sh,initial).layer(manualUnit,manualLayer).state,"changed");
+const orderRow=(z,order,track,actualZ,start)=>({u:{z},l:{order},row:{},actual:{track,z:actualZ,range:{start,duration:10}}});
+assert.doesNotThrow(()=>validateRelativeOrder([orderRow(12,0,"overlay",1,0),orderRow(14,0,"overlay",1,20)]));
+assert.doesNotThrow(()=>validateRelativeOrder([orderRow(15,0,"plate",1,0),orderRow(15,1,"text",2,0)]));
+assert.throws(()=>validateRelativeOrder([orderRow(15,0,"plate",2,0),orderRow(15,1,"text",1,0)]));
+assert.throws(()=>validateRelativeOrder([orderRow(15,0,"overlay",1,0),orderRow(15,1,"overlay",1,0)]));
 const withdrawn=receipt(sampleDelta,firstReceipt,{...sampleRecord,status:"withdrawn"});
 assert.equal(withdrawn.history.at(-1).status,"withdrawn");
 console.log("PASS explicit manual evidence, incomplete and drifted confirmation rejected");
@@ -102,9 +121,17 @@ Object.assign(placed,{hostCopy:"ordinary-synthetic-copy",backup:"synthetic-initi
   protected:[{role:"subtitle",sourceId:"SRT",track:"subtitle",segment:"sub-01"}]});
 for(const [i,r] of placed.layers.entries()){
   const e=r.expected;
-  Object.assign(r.actual,{identity:"segment-"+i,track:"overlay-"+i,range:e.range});
-  if(r.type==="media")Object.assign(r.actual,{media:e.sha256,sourceIn:e.sourceIn,duration:e.duration,speed:1,scale:1,xy:[0,0],crop:"none",z:e.z});
-  else Object.assign(r.actual,{text:e.text,style:e.style,xy:[0,0],scale:1,z:e.z});
+  const actualZ=r.type==="text"&&e.mode==="hybrid"?2:1;
+  Object.assign(r.actual,{identity:"segment-"+i,track:"overlay-"+actualZ,range:e.range});
+  if(r.type==="media")Object.assign(r.actual,{media:e.sha256,sourceIn:e.sourceIn,duration:e.duration,speed:1,scale:1,xy:[0,0],crop:"none",z:actualZ});
+  else Object.assign(r.actual,{text:e.text,style:e.style,xy:[0,0],scale:1,z:actualZ});
+}
+if(build==="11.9.3.14945"){
+  const reversed=structuredClone(placed);
+  const hybridText=reversed.layers.find(r=>r.type==="text"&&r.expected.mode==="hybrid");
+  hybridText.actual.track="overlay-0";hybridText.actual.z=0;
+  write(at("bad-order.json"),reversed);
+  cli(2,"manual-bind","--package",at("base"),"--record",at("bad-order.json"),"--out",at("bad-order"));
 }
 write(at("placed.json"),placed);
 cli(0,"manual-bind","--package",at("base"),"--record",at("placed.json"),"--out",at("binding"));
@@ -144,7 +171,7 @@ const input=(h)=>revisionInput(at("base/manifest.json"),at("new.plan.json"),at("
 const r=await input("host");
 assert.equal(r.actions.filter(a=>a.needsMedia).length,1);
 assert.equal(r.actions.find(a=>a.needsMedia).unitId,targetId);
-for(const [k,v] of Object.entries({scale:.85,speed:2,range:{start:85000001,duration:5500000},media:null})){
+for(const [k,v] of Object.entries({scale:.85,speed:2,z:3,range:{start:85000001,duration:5500000},media:null})){
   const conflict=structuredClone(reopened);
   conflict.layers.find(x=>x.unitId===targetId).actual[k]=v;
   host(conflict,"bad-"+k);
