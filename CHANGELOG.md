@@ -1,4 +1,17 @@
-# Overlay Studio 上游更新记录
+# K-Overlay-Studio 更新日志
+
+## v0.3.2 · 2026-12-19
+
+- **Spec 009（#30）**：扩大可独立绘制卡型范围，混合卡型可按实际依赖分段；未知依赖、相机和重叠仍保守处理。SGR 实战 25 卡得到 25 条独立 MOV，修改一张只生成一条 132 帧候选。
+- **Spec 010/011（#31）**：完善剪映 12.0 同一精修副本原轨原位替换、保存重开、可编辑备份回退和人工核对流程，保留人工修改。
+- **#36**：数据卡长标题按字形测量、换行；横竖屏回归通过，极端长度在导出前阻止越界。
+- **兼容与边界**：保留旧交付包校验；渲染指纹或依赖策略变化后需建立新版母版，不自动认定旧媒体可复用。剪映 12.0 优先整卡，不承诺自动回写或原生文字分层。SGR 逐帧比较存在细微文字边缘透明度差异，已验收接受，不影响本次交付。
+
+实战复验 [#30](https://github.com/Kaigmail/k-overlay-studio/issues/30)、[#31](https://github.com/Kaigmail/k-overlay-studio/issues/31)、[#36](https://github.com/Kaigmail/k-overlay-studio/issues/36) 均已通过并关闭；修补对应 [PR #37](https://github.com/Kaigmail/k-overlay-studio/pull/37)。
+
+---
+
+## Overlay Studio 上游更新记录
 
 下列记录对应原作者的 Overlay Studio。K-Overlay-Studio 的发布变更见 [GitHub Releases](https://github.com/Kaigmail/k-overlay-studio/releases)。
 
