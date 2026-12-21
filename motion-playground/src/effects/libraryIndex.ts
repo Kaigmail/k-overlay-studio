@@ -1,6 +1,6 @@
 /**
  * 效果库的检索索引:给每张卡算好「内容大类 / 用途组 / 风格包 / 批次 / 能被搜到的字」。
- * 侧栏和 check:topics 共用这一份,保证「脚本查的 = 界面看到的」。
+ * 侧栏检索使用这一份索引，保证界面看到的分类与卡表一致。
  */
 import { CARD_FN } from "./cardFn";
 import { effectLabels } from "./labels";
@@ -39,7 +39,7 @@ for (const g of EFFECT_GROUPS) {
   }
 }
 
-/** 这张卡的用途组:在用途组里就是那组;风格卡按 fn 或手工表认;都没有 = null(check:topics 会拦) */
+/** 这张卡的用途组:在用途组里就是那组;风格卡按 fn 或手工表认;都没有 = null */
 export function usageOf(e: EffectDef<any>): UsageGroup | null {
   return autoUsageOf(e) ?? STYLE_CARD_GROUP[e.id] ?? (e.id === "pro-bars" ? "数据图表" : null);
 }

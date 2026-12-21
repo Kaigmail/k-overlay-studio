@@ -1,6 +1,6 @@
 # 011 · 人工精修后的单卡返工与归档
 
-状态为待复审。首版基于 009 交付包和可选的 010 初始绑定，提供只读差异与替换包，不后台改稿。剪映重开后由操作者按[核对单](quickstart.md)确认，证据不足保持未知。[自动识别](host-readback-followup.md)独立为后续专项。
+状态为已实现并合入主分支（[PR #26](https://github.com/Kaigmail/k-overlay-studio/pull/26)）；普通项目人工落轨与返修经 [#34](https://github.com/Kaigmail/k-overlay-studio/pull/34)、[#37](https://github.com/Kaigmail/k-overlay-studio/pull/37) 收口。首版基于 009 交付包和可选的 010 初始绑定，提供只读差异与替换包，不后台改稿。剪映重开后由操作者按[核对单](quickstart.md)确认，证据不足保持未知。[自动识别](host-readback-followup.md)独立为后续专项，尚未实现。
 
 ## 故事与成功标准
 

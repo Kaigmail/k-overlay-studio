@@ -16,7 +16,7 @@
 
 ## 交付约定
 
-- 每个编号可单独一个 PR。仓库提供的 release-demo 或本包合成示例即可复测。所有路径在下文均相对于上游根，命令行实现属于提案。
+- 每个编号可单独一个 PR。仓库提供的 release-demo 或本包合成示例即可复测。所有路径在下文均相对于上游根。009 命令行现已实现为 `scripts/deliver.mjs`。
 - [009](./spec.md) 定义公共 v1 契约。[010](../010-jianying-layers/spec.md) 只对经验证的卡增加可编辑能力。[011](../011-revision-relink/spec.md) 只消费版本清单与显式人修记录。用同一组 ID 和素材，避免三个互不兼容的导出器。
 - 核对 motion-playground 下 src/overlay/{types,handoff,refinement,export-preset}.ts、src/effects/registry.ts、src/ExportView.tsx、scripts/export-frames.mjs 与 desktop 现有路径。复用真实解析、布局、时钟、帧渲染和编码。以实际分支为准，不硬编码卡数。
 - 保留 OverlayDoc v1、Projects/overlay-studio、原有存储键、普通导出、横竖屏、手动工作台和准备页单文件约定。新清单写在独立制作阶段，不往 AI 回稿里塞元数据。不能把本机 Python 服务变为 K 主程序或常规导出的前置条件。
