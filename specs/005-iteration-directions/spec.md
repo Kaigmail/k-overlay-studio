@@ -9,7 +9,7 @@
 ## 评审依据（2026-11-30 实测事实）
 
 - 编排技能 `.claude/skills/overlay-fx-generator/SKILL.md`（四入口同内容）已达 **335,700 字节**，第 141 行起为 501 张卡的目录，占文件绝大部分；Agent 每次编排会话须先完整载入。
-- 编辑器与 Agent 已共用同一份卡表 `motion-playground/public/style-packs/catalog.json`（937,702 字节，7 个风格包），分片检索的地基存在。
+- 编辑器与 Agent 已共用同一份卡表 `motion-playground/public/style-packs/catalog.json`（937,702 字节，7 个风格包），分片检索的地基存在。该静态目录已在后续清理中删除；此句保留 2026-11-30 评审当时的实测记录。
 - 卡库 501 种（`check:cards` 口径：498 张默认文案过审、501 种注册）。481 张新卡源自 Overlay Studio Pro v1.2.0 的通用/横屏设计；竖屏适配层 `src/components/VerticalCardFit.tsx` 仅 105 行，逐卡竖屏验证深度有限。
 - 导出管线为无头 Chrome 逐帧 PNG → ffmpeg；004 已交付空白帧复用、按区间抽帧缓存、可选并行渲染与流式编码。AGENTS.md 自认 1 分钟成片约 4.5GB 中间 PNG。仓库内未见固定样片的导出耗时基线记录。
 - Windows 预览版安装（WINDOWS.md）：用户须自备 Node.js 22.12+、ffmpeg/ffprobe、.NET Framework 4.6.2、WebView2，并经 `npm ci` + puppeteer 下载 Chrome（失败时改指系统 Edge）；项目路径须纯英文无空格。
