@@ -2,7 +2,7 @@
 
 2026-12-08 · 设计记录 · [需求规格](spec.md) · [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7)
 
-规划分支 `codex/007-editor-roundtrip`。依据本地 a9b5c3a 核对。沿用 React、TypeScript、Vite 本地服务、Windows 桌面宿主、Puppeteer 和 FFmpeg。下文为拟实施方案，验收尚未执行。路径相对 motion-playground。
+规划分支 `codex/007-editor-roundtrip`。依据本地 a9b5c3a 核对。沿用 React、TypeScript、Vite 本地服务、Windows 桌面宿主、Puppeteer 和 FFmpeg。方案已按 [PR #10](https://github.com/Kaigmail/k-overlay-studio/pull/10) 落地；未勾选任务以 tasks.md 留存记录为准。路径相对 motion-playground。
 
 ## 实施顺序与依赖
 

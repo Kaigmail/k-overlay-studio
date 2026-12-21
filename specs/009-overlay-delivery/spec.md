@@ -1,6 +1,6 @@
 # 009 · 按卡或关联组交付透明动效
 
-状态为开发提案。优先级 P0。前置为现有 K 工程、导出和精修能力。交付 [契约](contract.md)、[任务](tasks.md) 与 [验收](quickstart.md)。
+状态为已实现并合入主分支（[PR #21](https://github.com/Kaigmail/k-overlay-studio/pull/21)）。可拆卡范围随后由 [#33](https://github.com/Kaigmail/k-overlay-studio/pull/33) 与 [#37](https://github.com/Kaigmail/k-overlay-studio/pull/37) 扩大；新包默认 `local-paint-v3`，旧包按清单策略核验。优先级 P0。前置为现有 K 工程、导出和精修能力。交付 [契约](contract.md)、[任务](tasks.md) 与 [验收](quickstart.md)。未完成任务仍以 tasks.md 为准。
 
 ## 用户故事
 

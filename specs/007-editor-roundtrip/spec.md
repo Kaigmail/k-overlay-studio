@@ -2,7 +2,7 @@
 
 2026-12-08 · [Issue #7](https://github.com/Kaigmail/k-overlay-studio/issues/7) · [实施计划](plan.md) · 设计记录
 
-四项需求共用一张卡，分别验收。以下优先级和默认行为为提案。
+四项需求共用一张卡，分别验收。状态为已实现并合入主分支（[PR #10](https://github.com/Kaigmail/k-overlay-studio/pull/10)）。
 
 ## 目标与兼容范围
 

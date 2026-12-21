@@ -1,6 +1,6 @@
 # 006 · 编辑台布局更新循环崩溃修复
 
-分支：codex/006-fix-layout-update-loop；日期：2026-12-07；Issue：#5；状态：Dot 已审核通过，修复验证完成，待 PR 验收。
+分支：codex/006-fix-layout-update-loop；日期：2026-12-07；Issue：#5；状态：已通过 [PR #6](https://github.com/Kaigmail/k-overlay-studio/pull/6) 合入，Issue #5 已关闭。
 基线：a9b5c3a47bab43e39ef25c8a3ab18e771b03e8f1（当时的 main）。
 
 ## 用户场景与测试

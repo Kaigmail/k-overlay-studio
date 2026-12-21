@@ -6,7 +6,7 @@
  * 风格包里的卡不在这些组里,这里替它们认一个用途组:
  *   1. 标了 fn(节目组/手账/财经/专业)→ 按 FN_GROUP 自动认
  *   2. 没标 fn 的老风格包 → 查 STYLE_CARD_GROUP 手工表
- * 新卡要么放进用途组,要么写 fn,要么进手工表 —— `npm run check:topics` 一张不漏地查。
+ * 新卡要么放进用途组,要么写 fn,要么进手工表。卡表同步与 `npm run check:cards` 会核对这些归属。
  */
 import type { CardFn } from "./cardFn";
 import type { EffectDef } from "./types";
